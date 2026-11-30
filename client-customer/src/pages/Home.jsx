@@ -4,7 +4,6 @@ import ProductCard from '../components/ProductCard';
 import CategoryBar from '../components/CategoryBar';
 import { useLocation } from '../context/LocationContext';
 import {
-  Store,
   Clock,
   Sparkles,
   MapPin,
@@ -190,54 +189,6 @@ const Home = ({ search, setSearch }) => {
         ) : (
           /* CONDITION 2: SERVICE ALLOWED (SHOPS AVAILABLE WITHIN 2KM) */
           <>
-            {/* Active Dark Store Bar */}
-            {activeShop && (
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold shrink-0">
-                    <Store className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h4 className="font-extrabold text-slate-900 text-sm">{activeShop.name}</h4>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-800">
-                        ★ {activeShop.rating || '4.8'}
-                      </span>
-                      {activeShop.distanceKm && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full font-extrabold bg-blue-50 text-blue-700 border border-blue-200">
-                          📍 {activeShop.distanceKm} km away (&le; 2km)
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-slate-500 font-medium truncate">
-                      {activeShop.address?.street}, {activeShop.address?.city} &bull; Delivering in {activeShop.deliveryTime || '10-15 mins'}
-                    </p>
-                  </div>
-                </div>
-
-                {/* If multiple shops within 2km, show selector */}
-                {shops.length > 1 && (
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="text-slate-500 font-semibold">Change Store:</span>
-                    <select
-                      value={activeShop._id}
-                      onChange={(e) => {
-                        const chosen = shops.find((s) => s._id === e.target.value);
-                        if (chosen) setActiveShop(chosen);
-                      }}
-                      className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800"
-                    >
-                      {shops.map((s) => (
-                        <option key={s._id} value={s._id}>
-                          {s.name} ({s.distanceKm || '1.0'} km)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
-            )}
-
             {/* Products Grid */}
             <div>
               <div className="flex items-center justify-between mb-4">
@@ -248,7 +199,7 @@ const Home = ({ search, setSearch }) => {
                       : activeCategory.replace(/-/g, ' ').toUpperCase()}
                   </h3>
                   <p className="text-xs text-slate-500 font-medium">
-                    {filteredProducts.length} items in stock for 10-min dispatch from {activeShop?.name || 'Local Dark Store'}
+                    {filteredProducts.length} items in stock for instant 10-minute delivery
                   </p>
                 </div>
               </div>
