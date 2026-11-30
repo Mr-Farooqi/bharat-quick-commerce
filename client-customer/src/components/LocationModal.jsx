@@ -95,7 +95,7 @@ const LocationModal = ({ isOpen, onClose }) => {
               Exact Delivery Address
             </h3>
             <p className="text-[11px] text-slate-500 font-medium">
-              Gali, Area, Gaon & City identification for 10-min sub-2km dispatch
+              Gali, Area, Gaon & City identification for 10-min sub-5km dispatch
             </p>
           </div>
         </div>
@@ -235,7 +235,7 @@ const LocationModal = ({ isOpen, onClose }) => {
                   onClick={handleConfirmDetected}
                   className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer mt-2"
                 >
-                  <span>Confirm This Exact Location & Verify 2km Stores</span>
+                  <span>Confirm This Exact Location & Verify 5km Stores</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               )}
@@ -343,7 +343,7 @@ const LocationModal = ({ isOpen, onClose }) => {
                 <span>Locating Exact Coordinates on Map...</span>
               ) : (
                 <>
-                  <span>Save Exact Location & Check 2km Dark Stores</span>
+                  <span>Save Exact Location & Check 5km Dark Stores</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}

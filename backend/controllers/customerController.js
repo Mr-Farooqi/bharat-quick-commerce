@@ -16,13 +16,13 @@ function getDistanceFromLatLonInKm(lat1, lon1, lat2, lon2) {
   return R * c;
 }
 
-// @desc    Get nearby shops for customer (Strict 2km Radius)
+// @desc    Get nearby shops for customer (Configurable 5km Radius)
 // @route   GET /api/customer/shops
 // @access  Public
 exports.getNearbyShops = async (req, res, next) => {
   try {
-    const { lng, lat, distance = 2 } = req.query; // 2km limit default
-    const radiusLimit = parseFloat(distance) || 2;
+    const { lng, lat, distance = 5 } = req.query; // 5km limit default
+    const radiusLimit = parseFloat(distance) || 5;
 
     if (!lng || !lat || isNaN(parseFloat(lng)) || isNaN(parseFloat(lat))) {
       return res.json({
@@ -30,7 +30,7 @@ exports.getNearbyShops = async (req, res, next) => {
         count: 0,
         isServiceAvailable: false,
         radiusKm: radiusLimit,
-        message: 'Location coordinates required to find nearby sellers within 2km',
+        message: 'Location coordinates required to find nearby sellers within 5km',
         shops: [],
       });
     }

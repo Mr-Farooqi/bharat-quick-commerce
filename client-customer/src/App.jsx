@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AuthProvider } from './context/AuthContext';
 import { LocationProvider, useLocation } from './context/LocationContext';
+import { ShopProvider } from './context/ShopContext';
 import { CartProvider, useCart } from './context/CartContext';
 import Header from './components/Header';
 import CartDrawer from './components/CartDrawer';
@@ -8,6 +9,7 @@ import BottomCartBar from './components/BottomCartBar';
 import CheckoutModal from './components/CheckoutModal';
 import OrderTrackingModal from './components/OrderTrackingModal';
 import LocationModal from './components/LocationModal';
+import ShopSelectorModal from './components/ShopSelectorModal';
 import LoginModal from './pages/LoginModal';
 import Home from './pages/Home';
 import MyOrders from './pages/MyOrders';
@@ -82,11 +84,14 @@ const CustomerAppContent = () => {
         onLoginSuccess={() => setShowLocationModal(true)}
       />
 
-      {/* Location Selector Modal (GPS Automatic & Manual 2km verification) */}
+      {/* Location Selector Modal (GPS Automatic & Manual 5km verification) */}
       <LocationModal
         isOpen={showLocationModal}
         onClose={() => setShowLocationModal(false)}
       />
+
+      {/* 5km Partner Shop Selector Modal */}
+      <ShopSelectorModal />
     </div>
   );
 };
@@ -95,9 +100,11 @@ export default function App() {
   return (
     <AuthProvider>
       <LocationProvider>
-        <CartProvider>
-          <CustomerAppContent />
-        </CartProvider>
+        <ShopProvider>
+          <CartProvider>
+            <CustomerAppContent />
+          </CartProvider>
+        </ShopProvider>
       </LocationProvider>
     </AuthProvider>
   );

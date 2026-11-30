@@ -1,0 +1,94 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import api from '../api';
+import { useLocation } from './LocationContext';
+
+const ShopContext = createContext();
+
+export const ShopProvider = ({ children }) => {
+  const { location } = useLocation();
+  const [shops, setShops] = useState([]);
+  const [activeShop, setActiveShop] = useState(() => {
+    try {
+      const saved = localStorage.getItem('bharat_active_shop');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [isServiceAvailable, setIsServiceAvailable] = useState(true);
+  const [loadingShops, setLoadingShops] = useState(true);
+  const [showShopModal, setShowShopModal] = useState(false);
+
+  // Fetch approved & open shops strictly within 5km radius
+  const fetchNearbyShops = async () => {
+    if (!location?.coordinates || location.coordinates.length !== 2) return;
+    setLoadingShops(true);
+    try {
+      const res = await api.get(
+        `/customer/shops?lng=${location.coordinates[0]}&lat=${location.coordinates[1]}&distance=5`
+      );
+      const loadedShops = res.data.shops || [];
+      const serviceAllowed = res.data.isServiceAvailable !== false && loadedShops.length > 0;
+
+      setShops(loadedShops);
+      setIsServiceAvailable(serviceAllowed);
+
+      if (loadedShops.length > 0) {
+        setActiveShop((prev) => {
+          if (prev && loadedShops.some((s) => s._id === prev._id)) {
+            const updated = loadedShops.find((s) => s._id === prev._id);
+            return updated || prev;
+          }
+          return loadedShops[0];
+        });
+      } else {
+        setActiveShop(null);
+      }
+    } catch (err) {
+      console.error('Failed to fetch nearby 5km shops:', err);
+      setShops([]);
+      setActiveShop(null);
+      setIsServiceAvailable(false);
+    } finally {
+      setLoadingShops(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchNearbyShops();
+  }, [location?.coordinates]);
+
+  // Persist active shop
+  useEffect(() => {
+    if (activeShop) {
+      try {
+        localStorage.setItem('bharat_active_shop', JSON.stringify(activeShop));
+      } catch {}
+    }
+  }, [activeShop]);
+
+  const selectShop = (shop) => {
+    setActiveShop(shop);
+    setShowShopModal(false);
+  };
+
+  return (
+    <ShopContext.Provider
+      value={{
+        shops,
+        activeShop,
+        setActiveShop,
+        selectShop,
+        isServiceAvailable,
+        loadingShops,
+        showShopModal,
+        setShowShopModal,
+        fetchNearbyShops,
+      }}
+    >
+      {children}
+    </ShopContext.Provider>
+  );
+};
+
+export const useShop = () => useContext(ShopContext);

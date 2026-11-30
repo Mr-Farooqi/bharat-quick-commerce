@@ -3,6 +3,7 @@ import api from '../api';
 import ProductCard from '../components/ProductCard';
 import CategoryBar from '../components/CategoryBar';
 import { useLocation } from '../context/LocationContext';
+import { useShop } from '../context/ShopContext';
 import {
   Clock,
   Sparkles,
@@ -11,57 +12,39 @@ import {
   AlertTriangle,
   Navigation,
   Compass,
-  ArrowRight
+  ArrowRight,
+  Store,
+  Star
 } from 'lucide-react';
 
 const Home = ({ search, setSearch }) => {
   const { location, setShowLocationModal, presetLocations, updateLocation } = useLocation();
-  const [shops, setShops] = useState([]);
-  const [activeShop, setActiveShop] = useState(null);
-  const [isServiceAvailable, setIsServiceAvailable] = useState(true);
+  const { shops, activeShop, isServiceAvailable, loadingShops, setShowShopModal } = useShop();
   const [categories, setCategories] = useState([]);
   const [activeCategory, setActiveCategory] = useState('all');
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // 1. Fetch nearby approved shops strictly within 2km
+  // 1. Fetch categories
   useEffect(() => {
-    const fetchShopsAndCategories = async () => {
-      setLoading(true);
+    const fetchCategories = async () => {
       try {
-        const [shopsRes, catsRes] = await Promise.all([
-          api.get(`/customer/shops?lng=${location.coordinates[0]}&lat=${location.coordinates[1]}&distance=2`),
-          api.get('/customer/categories'),
-        ]);
-
-        const loadedShops = shopsRes.data.shops || [];
-        const serviceAllowed = shopsRes.data.isServiceAvailable !== false && loadedShops.length > 0;
-
-        setShops(loadedShops);
-        setIsServiceAvailable(serviceAllowed);
+        const catsRes = await api.get('/customer/categories');
         setCategories(catsRes.data.categories || []);
-
-        if (loadedShops.length > 0) {
-          setActiveShop(loadedShops[0]);
-        } else {
-          setActiveShop(null);
-          setProducts([]);
-        }
       } catch (err) {
-        console.error('Failed to load initial storefront data:', err);
-        setShops([]);
-        setIsServiceAvailable(false);
-      } finally {
-        setLoading(false);
+        console.error('Failed to load categories:', err);
       }
     };
+    fetchCategories();
+  }, []);
 
-    fetchShopsAndCategories();
-  }, [location.coordinates]);
-
-  // 2. Fetch products for active shop
+  // 2. Fetch products exclusively for active shop
   useEffect(() => {
-    if (!activeShop?._id) return;
+    if (!activeShop?._id) {
+      setProducts([]);
+      setLoading(false);
+      return;
+    }
 
     const fetchShopProducts = async () => {
       setLoading(true);
@@ -71,6 +54,7 @@ const Home = ({ search, setSearch }) => {
         setProducts(res.data.products || []);
       } catch (err) {
         console.error('Failed to load shop products:', err);
+        setProducts([]);
       } finally {
         setLoading(false);
       }
@@ -103,13 +87,13 @@ const Home = ({ search, setSearch }) => {
           <div className="space-y-2 max-w-lg z-10">
             <span className="px-3 py-1 rounded-full bg-slate-950 text-yellow-300 font-extrabold text-[10px] tracking-wider uppercase inline-flex items-center gap-1.5 shadow-sm">
               <Sparkles className="w-3 h-3 text-yellow-400" />
-              <span>Superfast 2km Delivery Radius</span>
+              <span>Superfast 5km Hyperlocal Delivery</span>
             </span>
             <h2 className="text-2xl md:text-3xl font-black tracking-tight leading-tight">
               Fresh Daily Groceries & Milk in 10-15 Minutes!
             </h2>
             <p className="text-xs font-semibold text-slate-800">
-              Dispatched from certified local dark stores within 2 km of your location.
+              Dispatched from verified partner stores within 5 km of your location.
             </p>
           </div>
 
@@ -125,7 +109,7 @@ const Home = ({ search, setSearch }) => {
           </div>
         </div>
 
-        {/* CONDITION 1: SERVICE NOT ALLOWED ON THIS LOCATION (< 2KM NO SELLER) */}
+        {/* CONDITION 1: SERVICE NOT ALLOWED ON THIS LOCATION (< 5KM NO SELLER) */}
         {!loading && (!isServiceAvailable || shops.length === 0) ? (
           <div className="bg-white rounded-3xl p-6 sm:p-12 text-center border-2 border-rose-200/90 shadow-xl max-w-2xl mx-auto my-6 space-y-4 animate-fade-in">
             <div className="w-16 h-16 rounded-3xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto shadow-inner">
@@ -134,13 +118,13 @@ const Home = ({ search, setSearch }) => {
 
             <div>
               <span className="px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-[10px] font-black uppercase tracking-wider">
-                OUT OF 2KM DELIVERY RADIUS
+                OUT OF 5KM DELIVERY RADIUS
               </span>
               <h3 className="text-xl sm:text-2xl font-black text-slate-900 mt-2.5">
                 Service Not Allowed On This Location
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 mt-2 max-w-lg mx-auto leading-relaxed">
-                BharatBasket superfast 10-minute grocery delivery is currently active strictly within a <strong>2 km radius</strong> of our verified partner dark stores. We don't have an active merchant within 2 km of:
+                BharatBasket superfast 10-minute grocery delivery is currently active strictly within a <strong>5 km radius</strong> of our verified partner dark stores. We don't have an active merchant within 5 km of:
               </p>
             </div>
 
@@ -158,7 +142,7 @@ const Home = ({ search, setSearch }) => {
                 </div>
               </div>
               <span className="text-[10px] font-black bg-rose-200 text-rose-800 px-2.5 py-1 rounded-md shrink-0">
-                &gt; 2 km Away
+                &gt; 5 km Away
               </span>
             </div>
 
@@ -187,8 +171,54 @@ const Home = ({ search, setSearch }) => {
             </div>
           </div>
         ) : (
-          /* CONDITION 2: SERVICE ALLOWED (SHOPS AVAILABLE WITHIN 2KM) */
+          /* CONDITION 2: SERVICE ALLOWED (SHOPS AVAILABLE WITHIN 5KM) */
           <>
+            {/* Active Selected Shop Card Header */}
+            {activeShop && (
+              <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-emerald-200/90 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-black shrink-0 shadow-md">
+                    <Store className="w-6 h-6" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 tracking-wider">
+                        Ordering From Store
+                      </span>
+                      <h3 className="text-base sm:text-lg font-black text-slate-900 truncate">
+                        {activeShop.name}
+                      </h3>
+                      {activeShop.rating && (
+                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 flex items-center gap-1">
+                          <Star className="w-2.5 h-2.5 fill-amber-500 text-amber-500" />
+                          {activeShop.rating}
+                        </span>
+                      )}
+                      {activeShop.distanceKm && (
+                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                          📍 {activeShop.distanceKm} km away (&le; 5km)
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500 font-medium truncate mt-0.5">
+                      {activeShop.address?.street}, {activeShop.address?.city} &bull; Delivering in {activeShop.deliveryTime || '10-15 mins'}
+                    </p>
+                  </div>
+                </div>
+
+                {shops.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowShopModal(true)}
+                    className="shrink-0 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 text-slate-700 text-xs font-bold transition-all flex items-center justify-center gap-2 border border-slate-200 cursor-pointer"
+                  >
+                    <Store className="w-4 h-4 text-emerald-600" />
+                    <span>Change Store ({shops.length} within 5km)</span>
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Products Grid */}
             <div>
               <div className="flex items-center justify-between mb-4">
@@ -199,7 +229,7 @@ const Home = ({ search, setSearch }) => {
                       : activeCategory.replace(/-/g, ' ').toUpperCase()}
                   </h3>
                   <p className="text-xs text-slate-500 font-medium">
-                    {filteredProducts.length} items in stock for instant 10-minute delivery
+                    {filteredProducts.length} items available from <span className="font-bold text-emerald-700">{activeShop?.name || 'Selected Store'}</span> (10-15 min dispatch)
                   </p>
                 </div>
               </div>
