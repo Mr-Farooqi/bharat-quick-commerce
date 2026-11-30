@@ -45,12 +45,12 @@ const CustomerAppContent = () => {
       </div>
 
       {/* Footer */}
-      <footer className="bg-white border-t border-slate-200/80 py-8 text-center text-xs text-slate-500 space-y-2">
+      <footer className="bg-white border-t border-slate-200/80 py-6 text-center text-xs text-slate-500 space-y-1.5">
         <div className="font-extrabold text-sm text-slate-900 flex items-center justify-center gap-2">
           <img src="/logo.webp" alt="BharatBasket" className="w-6 h-6 rounded-lg object-contain shadow-xs shadow-amber-400/20" />
           <span>Bharat<span className="text-emerald-600 font-black">Basket</span> - 10-Minute Quick Commerce</span>
         </div>
-        <p>Built with Next-Gen Hyperlocal Architecture: Customer App (:3000) • Seller Terminal (:3001) • Admin Console (:3002) • Central API (:5000)</p>
+        <p className="text-[11px] text-slate-400">© 2026 BharatBasket. All rights reserved.</p>
       </footer>
 
       {/* Bottom Floating Cart Bar (appears at bottom center when items are added) */}
