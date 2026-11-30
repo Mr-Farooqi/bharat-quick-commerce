@@ -23,6 +23,17 @@ const autoSeedIfEmpty = async () => {
       console.log('[AutoSeed] Created default delivery partner: rider@bharatbasket.com');
     }
 
+    // Ensure 8 nearby Central Delhi partner shops exist
+    try {
+      const approvedCount = await Shop.countDocuments({ isApproved: true });
+      if (approvedCount < 8) {
+        const seedNearbyShopsHelper = require('./seedNearbyShopsHelper');
+        await seedNearbyShopsHelper();
+      }
+    } catch (e) {
+      console.warn('[AutoSeed nearby shops notice]:', e.message);
+    }
+
     const userCount = await User.countDocuments();
     if (userCount > 1) return;
 
