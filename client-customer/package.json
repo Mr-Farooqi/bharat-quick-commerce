@@ -6,9 +6,13 @@
   "scripts": {
     "dev": "vite --port 3000",
     "build": "vite build",
+    "build:mobile": "vite build --mode mobile",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/geolocation": "^9.0.0",
     "axios": "^1.8.2",
     "canvas-confetti": "^1.9.4",
     "lucide-react": "^0.477.0",
@@ -17,6 +21,7 @@
     "socket.io-client": "^4.8.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.1.1",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.5.3",

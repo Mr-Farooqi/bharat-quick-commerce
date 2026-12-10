@@ -1,4 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { Geolocation } from '@capacitor/geolocation';
 
 const LocationContext = createContext();
 
@@ -286,10 +288,69 @@ export const LocationProvider = ({ children }) => {
     }
   }, [location]);
 
+  // Helper to resolve and store address from raw coordinates
+  const resolveLocationFromCoords = async (lat, lng) => {
+    try {
+      const exactDetails = await fetchExactLocation(lat, lng);
+
+      const newLoc = {
+        title: exactDetails.title,
+        gali: exactDetails.gali,
+        area: exactDetails.area,
+        gaon: exactDetails.gaon,
+        city: exactDetails.city,
+        district: exactDetails.district,
+        state: exactDetails.state,
+        pincode: exactDetails.pincode,
+        landmark: '',
+        fullAddress: exactDetails.fullAddress,
+        coordinates: [lng, lat],
+        deliveryTime: '10-15 MINS',
+        isManual: false,
+        isGps: true,
+      };
+
+      setLocation(newLoc);
+      setDetectingGps(false);
+      return newLoc;
+    } catch (err) {
+      console.error('Failed to resolve exact location:', err);
+      setGpsError('Failed to fetch street details. Please verify manually.');
+      setDetectingGps(false);
+      return false;
+    }
+  };
+
   // Method 1: Automatic GPS Detection with Granular Breakdown
   const detectCurrentLocation = async () => {
     setDetectingGps(true);
     setGpsError('');
+
+    // Use native Capacitor Geolocation inside Android/iOS APK for reliable runtime permissions
+    if (Capacitor.isNativePlatform()) {
+      try {
+        let perm = await Geolocation.checkPermissions();
+        if (perm.location !== 'granted' && perm.coarseLocation !== 'granted') {
+          perm = await Geolocation.requestPermissions();
+        }
+        if (perm.location !== 'granted' && perm.coarseLocation !== 'granted') {
+          setGpsError('Location permission denied. Please allow GPS access in App Settings or enter address manually.');
+          setDetectingGps(false);
+          return false;
+        }
+        const position = await Geolocation.getCurrentPosition({
+          enableHighAccuracy: true,
+          timeout: 15000,
+          maximumAge: 30000,
+        });
+        return await resolveLocationFromCoords(position.coords.latitude, position.coords.longitude);
+      } catch (err) {
+        console.error('Native GPS error:', err);
+        setGpsError('Unable to fetch GPS location. Please turn on device Location/GPS or enter address manually.');
+        setDetectingGps(false);
+        return false;
+      }
+    }
 
     if (!navigator.geolocation) {
       setGpsError('Geolocation is not supported by your browser.');
@@ -300,38 +361,8 @@ export const LocationProvider = ({ children }) => {
     return new Promise((resolve) => {
       navigator.geolocation.getCurrentPosition(
         async (position) => {
-          const lat = position.coords.latitude;
-          const lng = position.coords.longitude;
-
-          try {
-            const exactDetails = await fetchExactLocation(lat, lng);
-
-            const newLoc = {
-              title: exactDetails.title,
-              gali: exactDetails.gali,
-              area: exactDetails.area,
-              gaon: exactDetails.gaon,
-              city: exactDetails.city,
-              district: exactDetails.district,
-              state: exactDetails.state,
-              pincode: exactDetails.pincode,
-              landmark: '',
-              fullAddress: exactDetails.fullAddress,
-              coordinates: [lng, lat],
-              deliveryTime: '10-15 MINS',
-              isManual: false,
-              isGps: true,
-            };
-
-            setLocation(newLoc);
-            setDetectingGps(false);
-            resolve(newLoc);
-          } catch (err) {
-            console.error('Failed to resolve exact location:', err);
-            setGpsError('Failed to fetch street details. Please verify manually.');
-            setDetectingGps(false);
-            resolve(false);
-          }
+          const result = await resolveLocationFromCoords(position.coords.latitude, position.coords.longitude);
+          resolve(result);
         },
         (error) => {
           let msg = 'Unable to retrieve your location.';

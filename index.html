@@ -947,7 +947,7 @@
         </div>
 
         <div class="flex items-center justify-between text-[11px] text-slate-400 font-medium">
-          <span id="installSizeCounter">0.0 MB / 18.5 MB</span>
+          <span id="installSizeCounter">0.0 MB / 4.8 MB</span>
           <span id="installSubtext">Installing BharatBasket...</span>
         </div>
 
@@ -1015,7 +1015,7 @@
       bar.style.width = '0%';
       percentEl.innerText = '0%';
       statusEl.innerText = 'Downloading package...';
-      sizeEl.innerText = '0.0 MB / 18.5 MB';
+      sizeEl.innerText = '0.0 MB / 4.8 MB';
       subtextEl.innerText = 'Connecting to high-speed CDN...';
 
       // Trigger background real APK file download
@@ -1041,8 +1041,8 @@
         bar.style.width = current + '%';
         percentEl.innerText = current + '%';
 
-        const currentMb = ((current / 100) * 18.5).toFixed(1);
-        sizeEl.innerText = `${currentMb} MB / 18.5 MB`;
+        const currentMb = ((current / 100) * 4.8).toFixed(1);
+        sizeEl.innerText = `${currentMb} MB / 4.8 MB`;
 
         if (current < 30) {
           statusEl.innerText = 'Downloading BharatBasket-Customer.apk...';
