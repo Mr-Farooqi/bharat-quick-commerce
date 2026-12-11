@@ -1,38 +1,64 @@
 import React from 'react';
+import {
+  ShoppingBasket,
+  Apple,
+  Milk,
+  Cookie,
+  CupSoda,
+  Utensils,
+  Sparkles,
+  ShoppingBag
+} from 'lucide-react';
+
+function getCategoryIcon(slug = '') {
+  const s = slug.toLowerCase();
+  if (s === 'all') return ShoppingBasket;
+  if (s.includes('veg') || s.includes('fruit')) return Apple;
+  if (s.includes('dairy') || s.includes('milk') || s.includes('bread') || s.includes('egg')) return Milk;
+  if (s.includes('snack') || s.includes('munch')) return Cookie;
+  if (s.includes('drink') || s.includes('juice') || s.includes('cold')) return CupSoda;
+  if (s.includes('instant') || s.includes('pack') || s.includes('food')) return Utensils;
+  if (s.includes('bath') || s.includes('body') || s.includes('care') || s.includes('beauty')) return Sparkles;
+  return ShoppingBag;
+}
 
 const CategoryBar = ({ categories, activeCategory, setActiveCategory }) => {
-  return (
-    <div className="bg-white border-b border-slate-200/80 sticky top-[65px] z-30 shadow-xs">
-      <div className="max-w-7xl mx-auto px-4 py-2.5 overflow-x-auto flex items-center gap-3 no-scrollbar">
-        <button
-          onClick={() => setActiveCategory('all')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-            activeCategory === 'all'
-              ? 'bg-yellow-400 text-slate-950 shadow-xs'
-              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-          }`}
-        >
-          <span>🔥 All Categories</span>
-        </button>
+  const items = [
+    { _id: 'all', slug: 'all', name: 'All' },
+    ...(categories || []),
+  ];
 
-        {categories.map((cat) => {
+  return (
+    <div className="bg-white border-b border-slate-200/90 sticky top-0 z-30 shadow-2xs">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 overflow-x-auto flex items-stretch gap-5 sm:gap-8 no-scrollbar">
+        {items.map((cat) => {
           const isActive = activeCategory === cat.slug;
+          const Icon = getCategoryIcon(cat.slug);
+
           return (
             <button
               key={cat._id}
+              type="button"
               onClick={() => setActiveCategory(cat.slug)}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+              className={`relative flex flex-col items-center justify-center gap-1 pt-2.5 pb-2.5 shrink-0 transition-colors cursor-pointer whitespace-nowrap min-w-[56px] sm:min-w-[72px] ${
                 isActive
-                  ? 'bg-yellow-400 text-slate-950 shadow-xs'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  ? 'text-slate-950 font-extrabold'
+                  : 'text-slate-600 hover:text-slate-950 font-semibold'
               }`}
             >
-              <img
-                src={cat.image}
-                alt={cat.name}
-                className="w-5 h-5 rounded-md object-cover"
+              <Icon
+                className={`w-5 h-5 sm:w-6 sm:h-6 transition-transform ${
+                  isActive ? 'text-slate-950 stroke-[2.25]' : 'text-slate-700 stroke-[1.75]'
+                }`}
               />
-              <span>{cat.name}</span>
+              <span className="text-[11px] sm:text-xs tracking-tight leading-none">
+                {cat.name}
+              </span>
+
+              {/* Active Bottom Underline Bar */}
+              {isActive && (
+                <span className="absolute bottom-0 left-0 right-0 h-[3px] bg-slate-950 rounded-t-full" />
+              )}
             </button>
           );
         })}

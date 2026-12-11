@@ -43,15 +43,15 @@ public class MainActivity extends BridgeActivity {
             webView.addJavascriptInterface(new BharatNativeBridge(), "BharatAndroid");
         }
 
-        // Keep light status & navigation bar icons readable on white/light UI
+        // Dark status bar blends into the night-sky hero header with crisp light icons
         WindowInsetsControllerCompat controller =
                 WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         if (controller != null) {
-            controller.setAppearanceLightStatusBars(true);
+            controller.setAppearanceLightStatusBars(false);
             controller.setAppearanceLightNavigationBars(true);
         }
 
-        getWindow().setStatusBarColor(Color.WHITE);
+        getWindow().setStatusBarColor(Color.parseColor("#10141C"));
         getWindow().setNavigationBarColor(Color.parseColor("#F4F6FB"));
 
         // Pad content safely away from status bar & bottom navigation/gesture bar
