@@ -1,0 +1,5 @@
+// Keep in sync with android/app/build.gradle versionCode & versionName
+export const APP_VERSION_CODE = 2;
+export const APP_VERSION_NAME = '1.0.1';
+export const REMOTE_VERSION_URL = 'https://bharat-customer.vercel.app/app-version.json';
+export const FALLBACK_APK_URL = 'https://bharat-customer.vercel.app/BharatBasket-Customer.apk';

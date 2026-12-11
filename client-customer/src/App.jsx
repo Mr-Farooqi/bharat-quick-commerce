@@ -11,6 +11,7 @@ import OrderTrackingModal from './components/OrderTrackingModal';
 import LocationModal from './components/LocationModal';
 import ShopSelectorModal from './components/ShopSelectorModal';
 import AndroidAppPopup from './components/AndroidAppPopup';
+import AppUpdatePopup from './components/AppUpdatePopup';
 import LoginModal from './pages/LoginModal';
 import Home from './pages/Home';
 import MyOrders from './pages/MyOrders';
@@ -96,6 +97,9 @@ const CustomerAppContent = () => {
 
       {/* Android Mobile/Tablet App Download Popup (never shown on Desktop or inside Native APK) */}
       <AndroidAppPopup />
+
+      {/* In-App APK Update Popup (only shown inside Native APK when a newer version is published) */}
+      <AppUpdatePopup />
     </div>
   );
 };

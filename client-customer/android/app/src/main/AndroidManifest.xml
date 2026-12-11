@@ -31,12 +31,13 @@
                 <data android:scheme="com.bharatbasket.customer" />
             </intent-filter>
 
-            <!-- Android App Links for https://bharat-customer.vercel.app -->
+            <!-- Android App Links for https://bharat-customer.vercel.app (root path only so .apk downloads stay in browser) -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="bharat-customer.vercel.app" />
+                <data android:scheme="https" android:host="bharat-customer.vercel.app" android:path="/" />
+                <data android:scheme="https" android:host="bharat-customer.vercel.app" android:path="" />
             </intent-filter>
 
         </activity>

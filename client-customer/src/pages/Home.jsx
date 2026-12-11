@@ -12,14 +12,12 @@ import {
   AlertTriangle,
   Navigation,
   Compass,
-  ArrowRight,
-  Store,
-  Star
+  ArrowRight
 } from 'lucide-react';
 
 const Home = ({ search, setSearch }) => {
   const { location, setShowLocationModal, presetLocations, updateLocation } = useLocation();
-  const { shops, activeShop, isServiceAvailable, loadingShops, setShowShopModal } = useShop();
+  const { shops, activeShop, isServiceAvailable, loadingShops } = useShop();
   const [categories, setCategories] = useState([]);
   const [activeCategory, setActiveCategory] = useState('all');
   const [products, setProducts] = useState([]);
@@ -173,52 +171,6 @@ const Home = ({ search, setSearch }) => {
         ) : (
           /* CONDITION 2: SERVICE ALLOWED (SHOPS AVAILABLE WITHIN 5KM) */
           <>
-            {/* Active Selected Shop Card Header */}
-            {activeShop && (
-              <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-emerald-200/90 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-black shrink-0 shadow-md">
-                    <Store className="w-6 h-6" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 tracking-wider">
-                        Ordering From Store
-                      </span>
-                      <h3 className="text-base sm:text-lg font-black text-slate-900 truncate">
-                        {activeShop.name}
-                      </h3>
-                      {activeShop.rating && (
-                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 flex items-center gap-1">
-                          <Star className="w-2.5 h-2.5 fill-amber-500 text-amber-500" />
-                          {activeShop.rating}
-                        </span>
-                      )}
-                      {activeShop.distanceKm && (
-                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                          📍 {activeShop.distanceKm} km away (&le; 5km)
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-slate-500 font-medium truncate mt-0.5">
-                      {activeShop.address?.street}, {activeShop.address?.city} &bull; Delivering in {activeShop.deliveryTime || '10-15 mins'}
-                    </p>
-                  </div>
-                </div>
-
-                {shops.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowShopModal(true)}
-                    className="shrink-0 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 text-slate-700 text-xs font-bold transition-all flex items-center justify-center gap-2 border border-slate-200 cursor-pointer"
-                  >
-                    <Store className="w-4 h-4 text-emerald-600" />
-                    <span>Change Store ({shops.length} within 5km)</span>
-                  </button>
-                )}
-              </div>
-            )}
-
             {/* Products Grid */}
             <div>
               <div className="flex items-center justify-between mb-4">
