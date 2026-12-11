@@ -1,8 +1,12 @@
 package com.bharatbasket.customer;
 
+import android.content.pm.PackageInfo;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -13,10 +17,31 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
 
+    public class BharatNativeBridge {
+        @JavascriptInterface
+        public String getInstallInfo() {
+            try {
+                PackageInfo pInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
+                long vCode = Build.VERSION.SDK_INT >= 28 ? pInfo.getLongVersionCode() : pInfo.versionCode;
+                return "{\"versionCode\":" + vCode +
+                       ",\"firstInstallTime\":" + pInfo.firstInstallTime +
+                       ",\"lastUpdateTime\":" + pInfo.lastUpdateTime + "}";
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+
+        // Expose native Android package version & install/re-install timestamps to WebView
+        if (this.bridge != null && this.bridge.getWebView() != null) {
+            WebView webView = this.bridge.getWebView();
+            webView.addJavascriptInterface(new BharatNativeBridge(), "BharatAndroid");
+        }
 
         // Keep light status & navigation bar icons readable on white/light UI
         WindowInsetsControllerCompat controller =

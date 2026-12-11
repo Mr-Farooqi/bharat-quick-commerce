@@ -4,8 +4,8 @@ const DEFAULT_RELEASES = [
   {
     appKey: 'customer',
     appName: 'BharatBasket Customer App',
-    versionCode: 4,
-    versionName: '1.0.3',
+    versionCode: 5,
+    versionName: '1.0.4',
     releaseNumber: 1,
     updateMode: 'instant_sync',
     apkUrl: 'https://bharat-customer.vercel.app/BharatBasket-Customer.apk',
@@ -60,7 +60,7 @@ exports.getLatestAppRelease = async (req, res, next) => {
     const release = await AppRelease.findOne({ appKey }).lean();
 
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
-    res.json({ success: true, release });
+    res.json({ success: true, release, serverTime: Date.now() });
   } catch (error) {
     next(error);
   }
@@ -139,13 +139,15 @@ exports.triggerAppUpdate = async (req, res, next) => {
 
     // Real-time Socket.io push to all connected devices
     const io = req.app.get('io');
+    const releasePayload = { ...existing.toObject(), serverTime: Date.now() };
     if (io) {
-      io.emit('appUpdateTriggered', existing.toObject());
+      io.emit('appUpdateTriggered', releasePayload);
     }
 
     res.json({
       success: true,
       release: existing,
+      serverTime: Date.now(),
       message: `Update popup triggered for ${existing.appName} (Release #${existing.releaseNumber})!`,
     });
   } catch (error) {

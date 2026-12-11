@@ -12,15 +12,28 @@ import {
 } from '../config/appVersion';
 
 const APPLIED_RELEASE_KEY = 'bb_applied_release_customer';
+const WAITING_REINSTALL_TIME_KEY = 'bb_apk_waiting_reinstall_time';
+const WAITING_REINSTALL_REL_KEY = 'bb_apk_waiting_release';
+
+function getNativeInstallInfo() {
+  try {
+    if (typeof window !== 'undefined' && window.BharatAndroid?.getInstallInfo) {
+      const parsed = JSON.parse(window.BharatAndroid.getInstallInfo());
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
 
 /**
  * Listens for Admin-triggered updates (via Backend API + Real-Time Socket.io)
  * inside the installed native Android APK (`customer`).
  *
- * Rules:
- * - Only triggers when Admin pushes an update (`releaseNumber > applied` or `versionCode > APP_VERSION_CODE`).
- * - Once user completes the update, popup does NOT appear again until Admin triggers a newer update.
- * - Until user updates, popup keeps showing on every open/refresh (and live via Socket.io).
+ * Detects real APK re-installations via Android PackageManager `lastUpdateTime`
+ * + `versionCode`, so once a user re-installs/updates the APK, the popup stops
+ * showing until Admin triggers a new update.
  */
 const AppUpdatePopup = () => {
   const [updateInfo, setUpdateInfo] = useState(null);
@@ -29,23 +42,73 @@ const AppUpdatePopup = () => {
   const [progress, setProgress] = useState(0);
   const intervalRef = useRef(null);
 
-  const evaluateRelease = (rel) => {
+  const markReleaseApplied = (releaseNum) => {
+    localStorage.setItem(APPLIED_RELEASE_KEY, String(releaseNum));
+    localStorage.removeItem(WAITING_REINSTALL_TIME_KEY);
+    localStorage.removeItem(WAITING_REINSTALL_REL_KEY);
+    setUpdateInfo(null);
+  };
+
+  const evaluateRelease = (rel, serverTimeMs = null) => {
     if (!rel) return;
+
+    const nativeInfo = getNativeInstallInfo();
+    const currentVersionCode = Number(nativeInfo?.versionCode || APP_VERSION_CODE);
+    const currentInstallTime = Number(nativeInfo?.lastUpdateTime || 0);
 
     const remoteVersionCode = Number(rel.versionCode || 0);
     const remoteReleaseNum = Number(rel.releaseNumber || 1);
     const appliedRel = Number(localStorage.getItem(APPLIED_RELEASE_KEY) || BASELINE_RELEASE_NUMBER);
 
-    const needsApkBinary = remoteVersionCode > APP_VERSION_CODE;
+    const effectiveServerMs = Number(serverTimeMs || rel.serverTime || 0);
+    const clockOffset = effectiveServerMs > 0 ? effectiveServerMs - Date.now() : 0;
+    const triggeredAtMs = rel.triggeredAt ? new Date(rel.triggeredAt).getTime() : 0;
+
+    // 1. Deterministic check: Did Android re-install the APK since we started waiting for this release?
+    const waitingTime = Number(localStorage.getItem(WAITING_REINSTALL_TIME_KEY) || 0);
+    const waitingRel = Number(localStorage.getItem(WAITING_REINSTALL_REL_KEY) || 0);
+    if (currentInstallTime > 0 && waitingTime > 0 && currentInstallTime > waitingTime && remoteReleaseNum >= waitingRel) {
+      markReleaseApplied(remoteReleaseNum);
+      return;
+    }
+
+    // 2. Timestamp check: Was this APK installed or re-installed AFTER Admin triggered the update?
+    if (currentInstallTime > 0 && triggeredAtMs > 0 && currentInstallTime + clockOffset >= triggeredAtMs - 10000) {
+      markReleaseApplied(remoteReleaseNum);
+      return;
+    }
+
+    const isApkUpdate = rel.updateMode === 'apk';
+    const needsApkBinary =
+      (isApkUpdate && remoteReleaseNum > appliedRel) ||
+      (remoteVersionCode > currentVersionCode && (!currentInstallTime || remoteReleaseNum > appliedRel));
+
     const needsInstantSync = !needsApkBinary && remoteReleaseNum > appliedRel;
 
-    if (needsApkBinary || needsInstantSync) {
+    if (needsApkBinary) {
+      // Remember current APK install timestamp before user re-installs
+      if (currentInstallTime > 0 && waitingRel !== remoteReleaseNum) {
+        localStorage.setItem(WAITING_REINSTALL_TIME_KEY, String(currentInstallTime));
+        localStorage.setItem(WAITING_REINSTALL_REL_KEY, String(remoteReleaseNum));
+      }
+
       setUpdateInfo({
         versionCode: remoteVersionCode,
         versionName: rel.versionName || 'Latest',
         releaseNumber: remoteReleaseNum,
-        updateMode: needsApkBinary ? 'apk' : rel.updateMode || 'instant_sync',
-        needsApkBinary,
+        updateMode: 'apk',
+        needsApkBinary: true,
+        apkUrl: rel.apkUrl || FALLBACK_APK_URL,
+        releaseNotes: rel.releaseNotes || 'New APK update is available. Install to continue.',
+        forceUpdate: rel.forceUpdate !== false,
+      });
+    } else if (needsInstantSync) {
+      setUpdateInfo({
+        versionCode: remoteVersionCode,
+        versionName: rel.versionName || 'Latest',
+        releaseNumber: remoteReleaseNum,
+        updateMode: 'instant_sync',
+        needsApkBinary: false,
         apkUrl: rel.apkUrl || FALLBACK_APK_URL,
         releaseNotes: rel.releaseNotes || 'New updates and improvements are available.',
         forceUpdate: rel.forceUpdate !== false,
@@ -68,25 +131,23 @@ const AppUpdatePopup = () => {
 
     const checkForUpdate = async () => {
       try {
-        // 1. Primary check: Live Admin-controlled Backend Release API
         const res = await api.get(`/app-updates/customer?t=${Date.now()}`);
         if (!cancelled && res.data?.success && res.data?.release) {
-          evaluateRelease(res.data.release);
+          evaluateRelease(res.data.release, res.data.serverTime);
           return;
         }
       } catch {
-        // Fallback below if backend hasn't redeployed yet
+        // Fallback below
       }
 
       try {
-        // 2. Fallback: Static hosted app-version.json
         const res = await fetch(`${REMOTE_VERSION_URL}?t=${Date.now()}`, {
           cache: 'no-store',
         });
         if (!res.ok) return;
         const data = await res.json();
         if (!cancelled) {
-          evaluateRelease(data);
+          evaluateRelease(data, null);
         }
       } catch {
         // Offline safe
@@ -95,7 +156,6 @@ const AppUpdatePopup = () => {
 
     checkForUpdate();
 
-    // Re-check whenever app comes back to foreground
     const onVisibilityOrFocus = () => {
       if (document.visibilityState === 'visible') {
         checkForUpdate();
@@ -104,12 +164,11 @@ const AppUpdatePopup = () => {
     document.addEventListener('visibilitychange', onVisibilityOrFocus);
     window.addEventListener('focus', onVisibilityOrFocus);
 
-    // Real-time Socket.io push when Admin triggers update live
     const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
     const socket = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
     socket.on('appUpdateTriggered', (rel) => {
       if (!cancelled && rel?.appKey === 'customer') {
-        evaluateRelease(rel);
+        evaluateRelease(rel, rel.serverTime);
       }
     });
 
@@ -127,7 +186,6 @@ const AppUpdatePopup = () => {
 
   const handleUpdateNow = async () => {
     if (updateInfo.needsApkBinary) {
-      // Full APK binary update: download & install APK; popup persists until APP_VERSION_CODE >= target
       const targetUrl = `${updateInfo.apkUrl}?v=${updateInfo.versionCode}&r=${updateInfo.releaseNumber}`;
       const opened = window.open(targetUrl, '_system');
       if (!opened) {
@@ -136,7 +194,6 @@ const AppUpdatePopup = () => {
       return;
     }
 
-    // Instant 1-Click Update: sync caches & live data, mark release applied, and reload cleanly
     setUpdating(true);
     setProgress(0);
     if (intervalRef.current) clearInterval(intervalRef.current);
@@ -157,7 +214,7 @@ const AppUpdatePopup = () => {
         current = 100;
         setProgress(100);
         clearInterval(intervalRef.current);
-        localStorage.setItem(APPLIED_RELEASE_KEY, String(updateInfo.releaseNumber));
+        markReleaseApplied(updateInfo.releaseNumber);
         setTimeout(() => {
           window.location.reload();
         }, 300);
