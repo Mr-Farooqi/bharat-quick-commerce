@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.bharatbasket.customer",
+      "sha256_cert_fingerprints": [
+        "FC:5B:7B:18:60:65:94:8A:7E:2E:BA:04:E7:57:69:A6:37:1D:8A:BD:82:24:AD:34:E9:5B:92:27:24:2D:82:AD"
+      ]
+    }
+  }
+]

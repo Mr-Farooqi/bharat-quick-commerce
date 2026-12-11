@@ -1,10 +1,22 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { Download, Smartphone, CheckCircle2, X, ShieldCheck, Zap, Sparkles } from 'lucide-react';
+import {
+  Download,
+  Smartphone,
+  CheckCircle2,
+  X,
+  ShieldCheck,
+  Zap,
+  Sparkles,
+  ExternalLink,
+  Lock
+} from 'lucide-react';
 
 const APK_URL = '/BharatBasket-Customer.apk';
 const APK_FILENAME = 'BharatBasket-Customer.apk';
 const APK_SIZE_MB = 4.8;
+const ANDROID_PACKAGE = 'com.bharatbasket.customer';
+const APP_INSTALLED_KEY = 'bb_app_installed';
 
 /**
  * Detects whether the current visitor is on an Android phone/tablet browser
@@ -13,14 +25,14 @@ const APK_SIZE_MB = 4.8;
 function isAndroidMobileOrTabletBrowser() {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
 
-  // Never show inside the installed native Android/iOS Capacitor app
+  // Never trigger inside the installed native Android/iOS Capacitor app
   try {
     if (Capacitor.isNativePlatform()) return false;
   } catch {
     // ignore
   }
 
-  // Never show if launched as an installed standalone PWA
+  // Never trigger if launched as an installed standalone PWA
   const isStandalone =
     window.matchMedia?.('(display-mode: standalone)')?.matches ||
     window.navigator.standalone === true;
@@ -32,16 +44,76 @@ function isAndroidMobileOrTabletBrowser() {
   return /android/i.test(ua) || /android/i.test(platform);
 }
 
+/**
+ * Builds an Android intent:// URL that launches the installed BharatBasket APK
+ * directly, with a safe browser fallback back to the current page (?bb_checked=1).
+ */
+function buildAndroidIntentUrl(fallbackUrl) {
+  const encodedFallback = encodeURIComponent(fallbackUrl);
+  return `intent://open#Intent;scheme=bharatbasket;package=${ANDROID_PACKAGE};S.browser_fallback_url=${encodedFallback};end`;
+}
+
 const AndroidAppPopup = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const [appInstalledLock, setAppInstalledLock] = useState(false);
   const [downloadState, setDownloadState] = useState('idle'); // 'idle' | 'downloading' | 'downloaded'
   const [progress, setProgress] = useState(0);
   const intervalRef = useRef(null);
 
+  const launchInstalledApp = (useFallback = true) => {
+    const currentUrl = new URL(window.location.href);
+    currentUrl.searchParams.set('bb_checked', '1');
+    const fallbackUrl = currentUrl.toString();
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        // Native app took foreground -> lock mobile browser so user stays in app
+        localStorage.setItem(APP_INSTALLED_KEY, '1');
+        setAppInstalledLock(true);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    setTimeout(() => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    }, 1500);
+
+    if (useFallback) {
+      window.location.href = buildAndroidIntentUrl(fallbackUrl);
+    } else {
+      window.location.href = `intent://open#Intent;scheme=bharatbasket;package=${ANDROID_PACKAGE};end`;
+    }
+  };
+
   useEffect(() => {
-    const dismissed = sessionStorage.getItem('bb_apk_popup_dismissed') === '1';
-    if (!dismissed && isAndroidMobileOrTabletBrowser()) {
-      setIsOpen(true);
+    if (!isAndroidMobileOrTabletBrowser()) return;
+
+    const url = new URL(window.location.href);
+    const hasChecked = url.searchParams.has('bb_checked');
+
+    // Clean ?bb_checked=1 immediately so the next page refresh runs the check & popup again
+    if (hasChecked) {
+      url.searchParams.delete('bb_checked');
+      window.history.replaceState({}, '', url.toString());
+    }
+
+    const isKnownInstalled = localStorage.getItem(APP_INSTALLED_KEY) === '1';
+
+    if (isKnownInstalled) {
+      // App is already installed on this device -> lock browser and redirect to native app
+      setAppInstalledLock(true);
+      if (!hasChecked) {
+        launchInstalledApp(true);
+      }
+      return;
+    }
+
+    // Always show download popup on every Android browser visit & refresh
+    setIsOpen(true);
+
+    // Attempt automatic deep-link launch into installed APK on fresh load/refresh
+    if (!hasChecked) {
+      launchInstalledApp(true);
     }
 
     return () => {
@@ -49,14 +121,23 @@ const AndroidAppPopup = () => {
     };
   }, []);
 
-  const handleClose = () => {
+  // Prevent background scrolling while browser is locked to app-only mode
+  useEffect(() => {
+    if (appInstalledLock) {
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = '';
+      };
+    }
+  }, [appInstalledLock]);
+
+  const handleClosePopup = () => {
     if (intervalRef.current) clearInterval(intervalRef.current);
-    sessionStorage.setItem('bb_apk_popup_dismissed', '1');
+    // Only closes for current render; refreshing page will show popup again
     setIsOpen(false);
   };
 
   const handleDownloadApk = () => {
-    // Trigger browser APK download immediately
     try {
       const link = document.createElement('a');
       link.href = APK_URL;
@@ -65,11 +146,10 @@ const AndroidAppPopup = () => {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-    } catch (err) {
+    } catch {
       window.location.href = APK_URL;
     }
 
-    // Visual download progress feedback
     if (intervalRef.current) clearInterval(intervalRef.current);
     setDownloadState('downloading');
     setProgress(0);
@@ -90,10 +170,74 @@ const AndroidAppPopup = () => {
     }, 150);
   };
 
+  const handleResetInstalledLock = () => {
+    localStorage.removeItem(APP_INSTALLED_KEY);
+    setAppInstalledLock(false);
+    setDownloadState('idle');
+    setIsOpen(true);
+  };
+
+  // 1. Fullscreen App-Only Lock Screen when BharatBasket APK is installed on phone
+  if (appInstalledLock) {
+    return (
+      <div
+        className="fixed inset-0 z-[100] bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4 select-none"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="app-lock-title"
+      >
+        <div className="bg-white rounded-3xl w-full max-w-sm p-6 text-center shadow-2xl border border-slate-200 space-y-4">
+          <div className="relative w-16 h-16 mx-auto">
+            <img
+              src="/logo.webp"
+              alt="BharatBasket App"
+              className="w-16 h-16 rounded-2xl object-contain shadow-lg shadow-amber-400/30 border border-amber-200"
+            />
+            <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center border-2 border-white shadow-sm">
+              <Lock className="w-3 h-3" />
+            </span>
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase tracking-wider">
+              App Installed on Device
+            </span>
+            <h3 id="app-lock-title" className="text-xl font-black text-slate-900 tracking-tight">
+              Continue in BharatBasket App
+            </h3>
+            <p className="text-xs text-slate-600 font-medium leading-relaxed">
+              Aapke phone me <strong>BharatBasket App</strong> installed hai. Mobile browser me shopping blocked hai — kripya app open karein.
+            </p>
+          </div>
+
+          <div className="space-y-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => launchInstalledApp(false)}
+              className="w-full py-3.5 px-4 rounded-2xl bg-[#0c831f] hover:bg-[#0a701a] active:scale-[0.98] text-white font-black text-sm shadow-lg shadow-emerald-700/30 transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <ExternalLink className="w-4 h-4 stroke-[2.5]" />
+              <span>Open BharatBasket App</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleResetInstalledLock}
+              className="w-full py-2 rounded-xl text-[11px] font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+            >
+              App nahi hai? Download APK Again
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!isOpen) return null;
 
   const downloadedMb = ((progress / 100) * APK_SIZE_MB).toFixed(1);
 
+  // 2. Android Mobile / Tablet Download Popup (shown on every load & refresh)
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
@@ -105,7 +249,7 @@ const AndroidAppPopup = () => {
         {/* Close Button */}
         <button
           type="button"
-          onClick={handleClose}
+          onClick={handleClosePopup}
           aria-label="Close popup"
           className="absolute right-4 top-4 p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
         >
@@ -213,8 +357,17 @@ const AndroidAppPopup = () => {
 
           <button
             type="button"
-            onClick={handleClose}
-            className="w-full py-2.5 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+            onClick={() => launchInstalledApp(true)}
+            className="w-full py-2.5 px-4 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-extrabold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            <span>Already Installed? Open BharatBasket App</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleClosePopup}
+            className="w-full py-2 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
           >
             Continue in Browser
           </button>

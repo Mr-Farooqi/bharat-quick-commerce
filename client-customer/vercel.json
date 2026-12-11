@@ -12,6 +12,15 @@
           "value": "attachment; filename=\"BharatBasket-Customer.apk\""
         }
       ]
+    },
+    {
+      "source": "/.well-known/assetlinks.json",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        }
+      ]
     }
   ],
   "rewrites": [
