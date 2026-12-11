@@ -10,6 +10,7 @@ import CheckoutModal from './components/CheckoutModal';
 import OrderTrackingModal from './components/OrderTrackingModal';
 import LocationModal from './components/LocationModal';
 import ShopSelectorModal from './components/ShopSelectorModal';
+import AndroidAppPopup from './components/AndroidAppPopup';
 import LoginModal from './pages/LoginModal';
 import Home from './pages/Home';
 import MyOrders from './pages/MyOrders';
@@ -92,6 +93,9 @@ const CustomerAppContent = () => {
 
       {/* 5km Partner Shop Selector Modal */}
       <ShopSelectorModal />
+
+      {/* Android Mobile/Tablet App Download Popup (never shown on Desktop or inside Native APK) */}
+      <AndroidAppPopup />
     </div>
   );
 };
