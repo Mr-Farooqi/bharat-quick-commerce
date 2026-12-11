@@ -54,7 +54,7 @@ const CustomerAppContent = () => {
           <img src="/logo.webp" alt="BharatBasket" className="w-6 h-6 rounded-lg object-contain shadow-xs shadow-amber-400/20" />
           <span>Bharat<span className="text-emerald-600 font-black">Basket</span> - 10-Minute Quick Commerce</span>
         </div>
-        <p className="text-[11px] text-slate-400">© 2026 BharatBasket. All rights reserved.</p>
+        <p className="text-[11px] text-slate-400">© 2027 BharatBasket • Adil. All rights reserved.</p>
       </footer>
 
       {/* Bottom Floating Cart Bar (appears at bottom center when items are added) */}
