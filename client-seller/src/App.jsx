@@ -7,6 +7,7 @@ import Inventory from './pages/Inventory';
 import StoreSettings from './pages/StoreSettings';
 import Sidebar from './components/Sidebar';
 import Navbar from './components/Navbar';
+import AppUpdatePopup from './components/AppUpdatePopup';
 import { LayoutDashboard, Boxes, Store } from 'lucide-react';
 
 const SellerApp = () => {
@@ -90,6 +91,7 @@ export default function App() {
   return (
     <AuthProvider>
       <SellerApp />
+      <AppUpdatePopup />
     </AuthProvider>
   );
 }

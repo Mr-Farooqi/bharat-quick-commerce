@@ -6,9 +6,10 @@ import Shops from './pages/Shops';
 import Categories from './pages/Categories';
 import Products from './pages/Products';
 import Orders from './pages/Orders';
+import AppUpdates from './pages/AppUpdates';
 import Sidebar from './components/Sidebar';
 import Navbar from './components/Navbar';
-import { LayoutDashboard, Store, Grid, Package, ShoppingBag } from 'lucide-react';
+import { LayoutDashboard, Store, Grid, Package, ShoppingBag, Smartphone } from 'lucide-react';
 
 const AdminApp = () => {
   const { user, loading } = useAuth();
@@ -33,6 +34,7 @@ const AdminApp = () => {
     categories: { title: 'Master Grocery Categories', subtitle: 'Catalog hierarchy and storefront category banners' },
     products: { title: 'Master Catalog Management', subtitle: 'Global product definitions for dark store stocking' },
     orders: { title: 'Platform Live Orders', subtitle: 'Live streaming order fulfillment across all vendors' },
+    app_updates: { title: 'App Release & Update Center', subtitle: 'Trigger live update popups for Customer, Shop & Rider apps' },
   };
 
   const currentMeta = titles[activeTab] || titles.dashboard;
@@ -42,6 +44,7 @@ const AdminApp = () => {
     { id: 'shops', label: 'Stores', icon: Store },
     { id: 'products', label: 'Catalog', icon: Package },
     { id: 'orders', label: 'Orders', icon: ShoppingBag },
+    { id: 'app_updates', label: 'Updates', icon: Smartphone },
   ];
 
   return (
@@ -64,6 +67,7 @@ const AdminApp = () => {
           {activeTab === 'categories' && <Categories />}
           {activeTab === 'products' && <Products />}
           {activeTab === 'orders' && <Orders />}
+          {activeTab === 'app_updates' && <AppUpdates />}
         </main>
 
         {/* Bottom Navigation for Mobile Phones */}

@@ -11,6 +11,10 @@ const {
   createMasterProduct,
   getAllOrders,
 } = require('../controllers/adminController');
+const {
+  getAllAppReleases,
+  triggerAppUpdate,
+} = require('../controllers/appUpdateController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 
 // Strictly require Admin Role for all routes in this file
@@ -29,5 +33,8 @@ router.get('/products', getMasterProducts);
 router.post('/products', createMasterProduct);
 
 router.get('/orders', getAllOrders);
+
+router.get('/app-releases', getAllAppReleases);
+router.post('/app-releases/:appKey/trigger', triggerAppUpdate);
 
 module.exports = router;

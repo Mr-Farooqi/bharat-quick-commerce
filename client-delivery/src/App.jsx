@@ -1,6 +1,7 @@
 import React from 'react';
 import { useAuth } from './context/AuthContext';
 import Navbar from './components/Navbar';
+import AppUpdatePopup from './components/AppUpdatePopup';
 import DeliveryDashboard from './pages/DeliveryDashboard';
 import Login from './pages/Login';
 
@@ -37,6 +38,8 @@ function App() {
         </p>
         <p>Connected to BharatBasket Central Hyperlocal Cloud</p>
       </footer>
+
+      <AppUpdatePopup />
     </div>
   );
 }

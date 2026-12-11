@@ -1,7 +1,9 @@
 {
-  "versionCode": 2,
-  "versionName": "1.0.1",
+  "versionCode": 3,
+  "versionName": "1.0.2",
+  "releaseNumber": 1,
+  "updateMode": "instant_sync",
   "apkUrl": "https://bharat-customer.vercel.app/BharatBasket-Customer.apk",
-  "releaseNotes": "Cleaner storefront without extra store card & instant in-app updates.",
-  "forceUpdate": false
+  "releaseNotes": "Admin OTA update center & cleaner storefront.",
+  "forceUpdate": true
 }

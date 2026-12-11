@@ -17,6 +17,7 @@ const adminRoutes = require('./routes/adminRoutes');
 const sellerRoutes = require('./routes/sellerRoutes');
 const customerRoutes = require('./routes/customerRoutes');
 const deliveryRoutes = require('./routes/deliveryRoutes');
+const appUpdateRoutes = require('./routes/appUpdateRoutes');
 
 const app = express();
 const server = http.createServer(app);
@@ -119,6 +120,7 @@ app.use('/api/seller', sellerRoutes);
 app.use('/api/customer', customerRoutes);
 app.use('/api/delivery', deliveryRoutes);
 app.use('/delivery', deliveryRoutes);
+app.use('/api/app-updates', appUpdateRoutes);
 
 // Central Error Handler
 app.use(errorHandler);

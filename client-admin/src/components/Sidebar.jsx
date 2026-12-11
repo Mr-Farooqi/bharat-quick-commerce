@@ -8,7 +8,8 @@ import {
   ShieldCheck,
   LogOut,
   ChevronRight,
-  X
+  X,
+  Smartphone
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -21,6 +22,7 @@ const Sidebar = ({ activeTab, setActiveTab, mobileMenuOpen, setMobileMenuOpen })
     { id: 'categories', label: 'Master Categories', icon: Grid },
     { id: 'products', label: 'Master Catalog', icon: Package },
     { id: 'orders', label: 'All Platform Orders', icon: ShoppingBag },
+    { id: 'app_updates', label: 'App Updates (OTA)', icon: Smartphone, badge: 'Live' },
   ];
 
   const handleSelectTab = (id) => {
