@@ -170,12 +170,7 @@ const AndroidAppPopup = () => {
     }, 150);
   };
 
-  const handleResetInstalledLock = () => {
-    localStorage.removeItem(APP_INSTALLED_KEY);
-    setAppInstalledLock(false);
-    setDownloadState('idle');
-    setIsOpen(true);
-  };
+  const downloadedMb = ((progress / 100) * APK_SIZE_MB).toFixed(1);
 
   // 1. Fullscreen App-Only Lock Screen when BharatBasket APK is installed on phone
   if (appInstalledLock) {
@@ -211,21 +206,67 @@ const AndroidAppPopup = () => {
           </div>
 
           <div className="space-y-2.5 pt-1">
-            <button
-              type="button"
-              onClick={() => launchInstalledApp(false)}
-              className="w-full py-3.5 px-4 rounded-2xl bg-[#0c831f] hover:bg-[#0a701a] active:scale-[0.98] text-white font-black text-sm shadow-lg shadow-emerald-700/30 transition-all flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <ExternalLink className="w-4 h-4 stroke-[2.5]" />
-              <span>Open BharatBasket App</span>
-            </button>
+            {downloadState === 'idle' && (
+              <button
+                type="button"
+                onClick={handleDownloadApk}
+                className="w-full py-3.5 px-4 rounded-2xl bg-[#0c831f] hover:bg-[#0a701a] active:scale-[0.98] text-white font-black text-sm shadow-lg shadow-emerald-700/30 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Download className="w-4 h-4 stroke-[2.75]" />
+                <span>Download App Now</span>
+              </button>
+            )}
+
+            {downloadState === 'downloading' && (
+              <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2 text-left">
+                <div className="flex items-center justify-between text-xs font-extrabold text-emerald-900">
+                  <span>Downloading BharatBasket-Customer.apk...</span>
+                  <span>{progress}%</span>
+                </div>
+                <div className="w-full h-2.5 bg-emerald-200/70 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-[#0c831f] rounded-full transition-all duration-150"
+                    style={{ width: `${progress}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[10px] font-bold text-emerald-700">
+                  <span>Fast CDN Download</span>
+                  <span>{downloadedMb} MB / {APK_SIZE_MB} MB</span>
+                </div>
+              </div>
+            )}
+
+            {downloadState === 'downloaded' && (
+              <div className="space-y-2 text-left">
+                <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-300 flex items-start gap-2.5">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs font-black text-emerald-950">
+                      APK Downloaded Successfully!
+                    </p>
+                    <p className="text-[11px] text-emerald-800 font-medium mt-0.5 leading-snug">
+                      Notification bar ya Downloads me <strong>BharatBasket-Customer.apk</strong> par tap karke install karein.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleDownloadApk}
+                  className="w-full py-3 px-4 rounded-2xl bg-[#0c831f] hover:bg-[#0a701a] text-white font-extrabold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download App Now</span>
+                </button>
+              </div>
+            )}
 
             <button
               type="button"
-              onClick={handleResetInstalledLock}
-              className="w-full py-2 rounded-xl text-[11px] font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+              onClick={() => launchInstalledApp(false)}
+              className="w-full py-3.5 px-4 rounded-2xl bg-amber-50 hover:bg-amber-100 active:scale-[0.98] border border-amber-300 text-amber-950 font-black text-sm shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
-              App nahi hai? Download APK Again
+              <ExternalLink className="w-4 h-4 stroke-[2.5]" />
+              <span>Open BharatBasket App</span>
             </button>
           </div>
         </div>
@@ -234,8 +275,6 @@ const AndroidAppPopup = () => {
   }
 
   if (!isOpen) return null;
-
-  const downloadedMb = ((progress / 100) * APK_SIZE_MB).toFixed(1);
 
   // 2. Android Mobile / Tablet Download Popup (shown on every load & refresh)
   return (
