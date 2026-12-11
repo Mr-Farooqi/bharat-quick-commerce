@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Capacitor } from '@capacitor/core';
+import { useConfig } from '../context/ConfigContext';
 import {
   Download,
   Smartphone,
@@ -54,6 +55,9 @@ function buildAndroidIntentUrl(fallbackUrl) {
 }
 
 const AndroidAppPopup = () => {
+  const { config } = useConfig();
+  const showPopupConfig = config?.showAndroidDownloadPopup !== false;
+  const enforceLockConfig = config?.enforceApkBrowserLock !== false;
   const [isOpen, setIsOpen] = useState(false);
   const [appInstalledLock, setAppInstalledLock] = useState(false);
   const [downloadState, setDownloadState] = useState('idle'); // 'idle' | 'downloading' | 'downloaded'
@@ -67,9 +71,11 @@ const AndroidAppPopup = () => {
 
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
-        // Native app took foreground -> lock mobile browser so user stays in app
+        // Native app took foreground -> lock mobile browser if configured
         localStorage.setItem(APP_INSTALLED_KEY, '1');
-        setAppInstalledLock(true);
+        if (enforceLockConfig) {
+          setAppInstalledLock(true);
+        }
       }
     };
 
@@ -99,7 +105,7 @@ const AndroidAppPopup = () => {
 
     const isKnownInstalled = localStorage.getItem(APP_INSTALLED_KEY) === '1';
 
-    if (isKnownInstalled) {
+    if (isKnownInstalled && enforceLockConfig) {
       // App is already installed on this device -> lock browser and redirect to native app
       setAppInstalledLock(true);
       if (!hasChecked) {
@@ -108,18 +114,24 @@ const AndroidAppPopup = () => {
       return;
     }
 
-    // Always show download popup on every Android browser visit & refresh
-    setIsOpen(true);
+    setAppInstalledLock(false);
+
+    // Show download popup on every Android browser visit & refresh if enabled by Admin
+    if (showPopupConfig) {
+      setIsOpen(true);
+    } else {
+      setIsOpen(false);
+    }
 
     // Attempt automatic deep-link launch into installed APK on fresh load/refresh
-    if (!hasChecked) {
+    if (!hasChecked && enforceLockConfig) {
       launchInstalledApp(true);
     }
 
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  }, []);
+  }, [showPopupConfig, enforceLockConfig]);
 
   // Prevent background scrolling while browser is locked to app-only mode
   useEffect(() => {

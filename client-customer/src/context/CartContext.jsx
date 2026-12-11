@@ -1,8 +1,10 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { useConfig } from './ConfigContext';
 
 const CartContext = createContext();
 
 export const CartProvider = ({ children }) => {
+  const { config } = useConfig();
   const [cartItems, setCartItems] = useState(() => {
     const saved = localStorage.getItem('blinkit_cart');
     return saved ? JSON.parse(saved) : {};
@@ -85,7 +87,9 @@ export const CartProvider = ({ children }) => {
   const itemsList = Object.values(cartItems);
   const itemCount = itemsList.reduce((acc, item) => acc + item.quantity, 0);
   const subtotal = itemsList.reduce((acc, item) => acc + item.price * item.quantity, 0);
-  const deliveryFee = subtotal === 0 ? 0 : subtotal > 199 ? 0 : 15;
+  const freeThreshold = Number(config?.freeDeliveryThreshold ?? 199);
+  const configuredFee = Number(config?.deliveryFee ?? 15);
+  const deliveryFee = subtotal === 0 ? 0 : subtotal > freeThreshold ? 0 : configuredFee;
   const totalAmount = subtotal + deliveryFee;
 
   return (

@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useLocation } from '../context/LocationContext';
+import { useConfig } from '../context/ConfigContext';
 import {
   MapPin,
   CreditCard,
@@ -20,14 +21,23 @@ const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
   const { user, addAddress } = useAuth();
   const { cartItems, itemsList, activeShop, totalAmount, clearCart } = useCart();
   const { location } = useLocation();
+  const { config } = useConfig();
+
+  const codEnabled = config?.codEnabled !== false;
+  const onlineEnabled = config?.onlinePaymentEnabled !== false;
 
   const [selectedAddressIndex, setSelectedAddressIndex] = useState(0);
   const [showAddAddress, setShowAddAddress] = useState(false);
   const [newLabel, setNewLabel] = useState('Home');
   const [newAddress, setNewAddress] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('COD'); // COD or ONLINE
+  const [paymentMethod, setPaymentMethod] = useState(codEnabled ? 'COD' : 'ONLINE');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!codEnabled && onlineEnabled) setPaymentMethod('ONLINE');
+    else if (codEnabled && !onlineEnabled) setPaymentMethod('COD');
+  }, [codEnabled, onlineEnabled]);
 
   if (!isOpen) return null;
 
@@ -217,37 +227,41 @@ const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
               Payment Method
             </span>
             <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('COD')}
-                className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between ${
-                  paymentMethod === 'COD'
-                    ? 'border-emerald-600 bg-emerald-50/60 shadow-xs ring-1 ring-emerald-600/30'
-                    : 'border-slate-200 bg-white hover:bg-slate-50'
-                }`}
-              >
-                <Banknote className="w-5 h-5 text-emerald-700 mb-2" />
-                <div>
-                  <h5 className="font-extrabold text-slate-900 text-xs">Cash on Delivery</h5>
-                  <p className="text-[10px] text-slate-500 mt-0.5">Pay at doorstep via cash or UPI</p>
-                </div>
-              </button>
+              {codEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('COD')}
+                  className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between ${
+                    paymentMethod === 'COD'
+                      ? 'border-emerald-600 bg-emerald-50/60 shadow-xs ring-1 ring-emerald-600/30'
+                      : 'border-slate-200 bg-white hover:bg-slate-50'
+                  }`}
+                >
+                  <Banknote className="w-5 h-5 text-emerald-700 mb-2" />
+                  <div>
+                    <h5 className="font-extrabold text-slate-900 text-xs">Cash on Delivery</h5>
+                    <p className="text-[10px] text-slate-500 mt-0.5">Pay at doorstep via cash or UPI</p>
+                  </div>
+                </button>
+              )}
 
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('ONLINE')}
-                className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between ${
-                  paymentMethod === 'ONLINE'
-                    ? 'border-emerald-600 bg-emerald-50/60 shadow-xs ring-1 ring-emerald-600/30'
-                    : 'border-slate-200 bg-white hover:bg-slate-50'
-                }`}
-              >
-                <CreditCard className="w-5 h-5 text-blue-600 mb-2" />
-                <div>
-                  <h5 className="font-extrabold text-slate-900 text-xs">UPI / Online Pay</h5>
-                  <p className="text-[10px] text-slate-500 mt-0.5">Instant simulated payment</p>
-                </div>
-              </button>
+              {onlineEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('ONLINE')}
+                  className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between ${
+                    paymentMethod === 'ONLINE'
+                      ? 'border-emerald-600 bg-emerald-50/60 shadow-xs ring-1 ring-emerald-600/30'
+                      : 'border-slate-200 bg-white hover:bg-slate-50'
+                  }`}
+                >
+                  <CreditCard className="w-5 h-5 text-blue-600 mb-2" />
+                  <div>
+                    <h5 className="font-extrabold text-slate-900 text-xs">UPI / Online Pay</h5>
+                    <p className="text-[10px] text-slate-500 mt-0.5">Instant simulated payment</p>
+                  </div>
+                </button>
+              )}
             </div>
           </div>
 

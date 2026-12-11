@@ -4,6 +4,7 @@ import ProductCard from '../components/ProductCard';
 import CategoryBar from '../components/CategoryBar';
 import { useLocation } from '../context/LocationContext';
 import { useShop } from '../context/ShopContext';
+import { useConfig } from '../context/ConfigContext';
 import {
   Clock,
   Sparkles,
@@ -15,9 +16,36 @@ import {
   ArrowRight
 } from 'lucide-react';
 
+const BANNER_THEMES = {
+  amber: {
+    container: 'from-amber-400 via-yellow-400 to-amber-300 text-slate-950',
+    subtitle: 'text-slate-800',
+  },
+  emerald: {
+    container: 'from-emerald-600 via-emerald-500 to-teal-500 text-white',
+    subtitle: 'text-emerald-50',
+  },
+  indigo: {
+    container: 'from-indigo-600 via-violet-600 to-purple-600 text-white',
+    subtitle: 'text-indigo-100',
+  },
+  rose: {
+    container: 'from-rose-500 via-pink-500 to-orange-400 text-white',
+    subtitle: 'text-rose-50',
+  },
+  dark: {
+    container: 'from-slate-900 via-slate-800 to-slate-950 text-white',
+    subtitle: 'text-slate-300',
+  },
+};
+
 const Home = ({ search, setSearch }) => {
   const { location, setShowLocationModal, presetLocations, updateLocation } = useLocation();
   const { shops, activeShop, isServiceAvailable, loadingShops } = useShop();
+  const { config } = useConfig();
+  const radiusKm = Number(config?.deliveryRadiusKm) || 5;
+  const freeThreshold = Number(config?.freeDeliveryThreshold ?? 199);
+  const bannerTheme = BANNER_THEMES[config?.bannerTheme] || BANNER_THEMES.amber;
   const [categories, setCategories] = useState([]);
   const [activeCategory, setActiveCategory] = useState('all');
   const [products, setProducts] = useState([]);
@@ -72,42 +100,46 @@ const Home = ({ search, setSearch }) => {
   return (
     <div className="space-y-6 pb-20">
       {/* Category Bar */}
-      <CategoryBar
-        categories={categories}
-        activeCategory={activeCategory}
-        setActiveCategory={setActiveCategory}
-      />
+      {config.showCategoriesBar !== false && (
+        <CategoryBar
+          categories={categories}
+          activeCategory={activeCategory}
+          setActiveCategory={setActiveCategory}
+        />
+      )}
 
       <div className="max-w-7xl mx-auto px-3 sm:px-6 space-y-4 sm:space-y-6">
         
         {/* Promotional Banner */}
-        <div className="rounded-2xl sm:rounded-3xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-300 p-4 sm:p-6 md:p-8 text-slate-950 flex flex-col md:flex-row items-center justify-between gap-4 sm:gap-6 shadow-md relative overflow-hidden">
-          <div className="space-y-2 max-w-lg z-10">
-            <span className="px-3 py-1 rounded-full bg-slate-950 text-yellow-300 font-extrabold text-[10px] tracking-wider uppercase inline-flex items-center gap-1.5 shadow-sm">
-              <Sparkles className="w-3 h-3 text-yellow-400" />
-              <span>Superfast 5km Hyperlocal Delivery</span>
-            </span>
-            <h2 className="text-2xl md:text-3xl font-black tracking-tight leading-tight">
-              Fresh Daily Groceries & Milk in 10-15 Minutes!
-            </h2>
-            <p className="text-xs font-semibold text-slate-800">
-              Dispatched from verified partner stores within 5 km of your location.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-4 z-10">
-            <div className="p-4 rounded-2xl bg-white/80 backdrop-blur-sm border border-white/60 shadow-md text-center">
-              <span className="text-3xl font-black text-slate-900 block">10</span>
-              <span className="text-[10px] font-extrabold text-slate-600 uppercase">Minutes avg</span>
+        {config.showBanner !== false && (
+          <div className={`rounded-2xl sm:rounded-3xl bg-gradient-to-r ${bannerTheme.container} p-4 sm:p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-4 sm:gap-6 shadow-md relative overflow-hidden`}>
+            <div className="space-y-2 max-w-lg z-10">
+              <span className="px-3 py-1 rounded-full bg-slate-950 text-yellow-300 font-extrabold text-[10px] tracking-wider uppercase inline-flex items-center gap-1.5 shadow-sm">
+                <Sparkles className="w-3 h-3 text-yellow-400" />
+                <span>{config.bannerBadge || `Superfast ${radiusKm}km Hyperlocal Delivery`}</span>
+              </span>
+              <h2 className="text-2xl md:text-3xl font-black tracking-tight leading-tight">
+                {config.bannerTitle || 'Fresh Daily Groceries & Milk in 10-15 Minutes!'}
+              </h2>
+              <p className={`text-xs font-semibold ${bannerTheme.subtitle}`}>
+                {config.bannerSubtitle || `Dispatched from verified partner stores within ${radiusKm} km of your location.`}
+              </p>
             </div>
-            <div className="p-4 rounded-2xl bg-white/80 backdrop-blur-sm border border-white/60 shadow-md text-center">
-              <span className="text-3xl font-black text-emerald-700 block">0₹</span>
-              <span className="text-[10px] font-extrabold text-slate-600 uppercase">Free delivery &gt; ₹199</span>
+
+            <div className="flex items-center gap-4 z-10">
+              <div className="p-4 rounded-2xl bg-white/85 backdrop-blur-sm border border-white/60 shadow-md text-center">
+                <span className="text-3xl font-black text-slate-900 block">{config.deliveryAvgMins || '10'}</span>
+                <span className="text-[10px] font-extrabold text-slate-600 uppercase">Minutes avg</span>
+              </div>
+              <div className="p-4 rounded-2xl bg-white/85 backdrop-blur-sm border border-white/60 shadow-md text-center">
+                <span className="text-3xl font-black text-emerald-700 block">0₹</span>
+                <span className="text-[10px] font-extrabold text-slate-600 uppercase">Free delivery &gt; ₹{freeThreshold}</span>
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
-        {/* CONDITION 1: SERVICE NOT ALLOWED ON THIS LOCATION (< 5KM NO SELLER) */}
+        {/* CONDITION 1: SERVICE NOT ALLOWED ON THIS LOCATION */}
         {!loading && (!isServiceAvailable || shops.length === 0) ? (
           <div className="bg-white rounded-3xl p-6 sm:p-12 text-center border-2 border-rose-200/90 shadow-xl max-w-2xl mx-auto my-6 space-y-4 animate-fade-in">
             <div className="w-16 h-16 rounded-3xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto shadow-inner">
@@ -116,13 +148,13 @@ const Home = ({ search, setSearch }) => {
 
             <div>
               <span className="px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-[10px] font-black uppercase tracking-wider">
-                OUT OF 5KM DELIVERY RADIUS
+                OUT OF {radiusKm}KM DELIVERY RADIUS
               </span>
               <h3 className="text-xl sm:text-2xl font-black text-slate-900 mt-2.5">
                 Service Not Allowed On This Location
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 mt-2 max-w-lg mx-auto leading-relaxed">
-                BharatBasket superfast 10-minute grocery delivery is currently active strictly within a <strong>5 km radius</strong> of our verified partner dark stores. We don't have an active merchant within 5 km of:
+                {config.brandPrefix}{config.brandSuffix} superfast 10-minute grocery delivery is currently active strictly within a <strong>{radiusKm} km radius</strong> of our verified partner dark stores. We don't have an active merchant within {radiusKm} km of:
               </p>
             </div>
 
@@ -140,7 +172,7 @@ const Home = ({ search, setSearch }) => {
                 </div>
               </div>
               <span className="text-[10px] font-black bg-rose-200 text-rose-800 px-2.5 py-1 rounded-md shrink-0">
-                &gt; 5 km Away
+                &gt; {radiusKm} km Away
               </span>
             </div>
 

@@ -9,7 +9,8 @@ import {
   LogOut,
   ChevronRight,
   X,
-  Smartphone
+  Smartphone,
+  Sliders
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -22,6 +23,7 @@ const Sidebar = ({ activeTab, setActiveTab, mobileMenuOpen, setMobileMenuOpen })
     { id: 'categories', label: 'Master Categories', icon: Grid },
     { id: 'products', label: 'Master Catalog', icon: Package },
     { id: 'orders', label: 'All Platform Orders', icon: ShoppingBag },
+    { id: 'customer_control', label: 'Customer App Control', icon: Sliders, badge: 'Full' },
     { id: 'app_updates', label: 'App Updates (OTA)', icon: Smartphone, badge: 'Live' },
   ];
 

@@ -8,9 +8,11 @@ const {
   getCustomerOrders,
   getOrderDetails,
 } = require('../controllers/customerController');
+const { getPublicCustomerConfig } = require('../controllers/customerConfigController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 
 // Public endpoints
+router.get('/config', getPublicCustomerConfig);
 router.get('/shops', getNearbyShops);
 router.get('/shops/:shopId/products', getShopProducts);
 router.get('/categories', getCategories);

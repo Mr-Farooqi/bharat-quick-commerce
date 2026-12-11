@@ -14,11 +14,14 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useLocation } from '../context/LocationContext';
 import { useShop } from '../context/ShopContext';
+import { useConfig } from '../context/ConfigContext';
 
 const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
   const { user, logout } = useAuth();
   const { location, setShowLocationModal } = useLocation();
   const { shops, activeShop, selectShop, setShowShopModal } = useShop();
+  const { config } = useConfig();
+  const radiusKm = Number(config?.deliveryRadiusKm) || 5;
   const [showUserDropdown, setShowUserDropdown] = useState(false);
   const [showShopDropdown, setShowShopDropdown] = useState(false);
 
@@ -27,11 +30,11 @@ const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
       <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-4">
         {/* Left: Brand + Delivery Location */}
         <div className="flex items-center gap-3 sm:gap-6 shrink-0">
-          {/* Bharat Logo */}
+          {/* Brand Logo & Title */}
           <div className="flex items-center gap-2 cursor-pointer select-none group">
-            <img src="/logo.webp" alt="BharatBasket" className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl object-contain shadow-md shadow-amber-400/25 group-hover:scale-105 transition-transform" />
+            <img src={config.logoUrl || '/logo.webp'} alt={`${config.brandPrefix}${config.brandSuffix}`} className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl object-contain shadow-md shadow-amber-400/25 group-hover:scale-105 transition-transform" />
             <span className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 hidden md:inline">
-              Bharat<span className="text-emerald-600 font-black">Basket</span>
+              {config.brandPrefix}<span className="font-black" style={{ color: config.primaryAccent || '#059669' }}>{config.brandSuffix}</span>
             </span>
           </div>
 
@@ -56,7 +59,7 @@ const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder='Search "milk", "lays", "onions"...'
+            placeholder={config.searchPlaceholder || 'Search "milk", "lays", "onions"...'}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-9 sm:pl-11 pr-3 sm:pr-4 py-2 sm:py-2.5 bg-slate-100 hover:bg-slate-50 focus:bg-white border border-slate-200/80 focus:border-yellow-400 rounded-xl sm:rounded-2xl text-xs text-slate-900 font-medium placeholder-slate-400 focus:outline-none transition-all shadow-inner"
@@ -65,12 +68,13 @@ const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
 
         {/* Right: Account & Actions */}
         <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-          {/* Nearby Shops Selector Section (≤ 5km) */}
+          {/* Nearby Shops Selector Section (Configurable km) */}
+          {config.showStoreSelector !== false && (
           <div className="relative">
             <button
               onClick={() => setShowShopDropdown(!showShopDropdown)}
               className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs font-bold transition-all border border-emerald-200/90 hover:border-emerald-500 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-900 shadow-2xs cursor-pointer group"
-              title="Browse & select partner shops within 5km"
+              title={`Browse & select partner shops within ${radiusKm}km`}
             >
               <div className="w-6 h-6 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
                 <Store className="w-3.5 h-3.5" />
@@ -78,7 +82,7 @@ const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
               <div className="text-left leading-tight hidden md:block max-w-[130px] lg:max-w-[160px]">
                 <div className="text-[10px] text-emerald-700 font-black uppercase tracking-wider flex items-center gap-1">
                   <span>{shops.length} {shops.length === 1 ? 'Store' : 'Stores'}</span>
-                  <span className="text-[9px] font-black px-1 rounded bg-emerald-200 text-emerald-900">≤5km</span>
+                  <span className="text-[9px] font-black px-1 rounded bg-emerald-200 text-emerald-900">&le;{radiusKm}km</span>
                 </div>
                 <div className="text-xs font-black text-slate-900 truncate">
                   {activeShop ? activeShop.name : 'Select Store'}
@@ -102,7 +106,7 @@ const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
                     <div>
                       <h4 className="text-xs font-black text-slate-900 flex items-center gap-1.5">
                         <Store className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Stores Delivering to You (≤ 5km)</span>
+                        <span>Stores Delivering to You (&le; {radiusKm}km)</span>
                       </h4>
                       <p className="text-[10px] text-slate-500 font-medium">
                         Select a store to order its exclusive fresh stock
@@ -117,7 +121,7 @@ const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
                     {shops.length === 0 ? (
                       <div className="py-6 text-center text-slate-400">
                         <Store className="w-8 h-8 mx-auto mb-1 opacity-50" />
-                        <p className="text-xs font-bold">No stores found within 5km</p>
+                        <p className="text-xs font-bold">No stores found within {radiusKm}km</p>
                       </div>
                     ) : (
                       shops.map((shop) => {
@@ -190,9 +194,10 @@ const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
               </>
             )}
           </div>
+          )}
 
           {/* User Account / Login */}
-          {user ? (
+          {config.showLoginButton !== false && (user ? (
             <div className="relative">
               <button
                 onClick={() => setShowUserDropdown(!showUserDropdown)}
@@ -235,7 +240,7 @@ const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
             >
               Login
             </button>
-          )}
+          ))}
         </div>
       </div>
 

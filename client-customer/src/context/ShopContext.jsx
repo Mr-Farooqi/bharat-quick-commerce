@@ -1,11 +1,14 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../api';
 import { useLocation } from './LocationContext';
+import { useConfig } from './ConfigContext';
 
 const ShopContext = createContext();
 
 export const ShopProvider = ({ children }) => {
   const { location } = useLocation();
+  const { config } = useConfig();
+  const radiusKm = Number(config?.deliveryRadiusKm) || 5;
   const [shops, setShops] = useState([]);
   const [activeShop, setActiveShop] = useState(() => {
     try {
@@ -19,13 +22,13 @@ export const ShopProvider = ({ children }) => {
   const [loadingShops, setLoadingShops] = useState(true);
   const [showShopModal, setShowShopModal] = useState(false);
 
-  // Fetch approved & open shops strictly within 5km radius
+  // Fetch approved & open shops strictly within Admin-configured radius
   const fetchNearbyShops = async () => {
     if (!location?.coordinates || location.coordinates.length !== 2) return;
     setLoadingShops(true);
     try {
       const res = await api.get(
-        `/customer/shops?lng=${location.coordinates[0]}&lat=${location.coordinates[1]}&distance=5`
+        `/customer/shops?lng=${location.coordinates[0]}&lat=${location.coordinates[1]}&distance=${radiusKm}`
       );
       const loadedShops = res.data.shops || [];
       const serviceAllowed = res.data.isServiceAvailable !== false && loadedShops.length > 0;
@@ -56,7 +59,7 @@ export const ShopProvider = ({ children }) => {
 
   useEffect(() => {
     fetchNearbyShops();
-  }, [location?.coordinates]);
+  }, [location?.coordinates, radiusKm]);
 
   // Persist active shop
   useEffect(() => {

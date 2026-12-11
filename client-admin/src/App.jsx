@@ -6,10 +6,11 @@ import Shops from './pages/Shops';
 import Categories from './pages/Categories';
 import Products from './pages/Products';
 import Orders from './pages/Orders';
+import CustomerControl from './pages/CustomerControl';
 import AppUpdates from './pages/AppUpdates';
 import Sidebar from './components/Sidebar';
 import Navbar from './components/Navbar';
-import { LayoutDashboard, Store, Grid, Package, ShoppingBag, Smartphone } from 'lucide-react';
+import { LayoutDashboard, Store, Grid, Package, ShoppingBag, Smartphone, Sliders } from 'lucide-react';
 
 const AdminApp = () => {
   const { user, loading } = useAuth();
@@ -34,6 +35,7 @@ const AdminApp = () => {
     categories: { title: 'Master Grocery Categories', subtitle: 'Catalog hierarchy and storefront category banners' },
     products: { title: 'Master Catalog Management', subtitle: 'Global product definitions for dark store stocking' },
     orders: { title: 'Platform Live Orders', subtitle: 'Live streaming order fulfillment across all vendors' },
+    customer_control: { title: 'Customer App & Webapp Control', subtitle: 'Customize branding, banners, pricing, radius, payments & maintenance live' },
     app_updates: { title: 'App Release & Update Center', subtitle: 'Trigger live update popups for Customer, Shop & Rider apps' },
   };
 
@@ -43,7 +45,7 @@ const AdminApp = () => {
     { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
     { id: 'shops', label: 'Stores', icon: Store },
     { id: 'products', label: 'Catalog', icon: Package },
-    { id: 'orders', label: 'Orders', icon: ShoppingBag },
+    { id: 'customer_control', label: 'Control', icon: Sliders },
     { id: 'app_updates', label: 'Updates', icon: Smartphone },
   ];
 
@@ -67,6 +69,7 @@ const AdminApp = () => {
           {activeTab === 'categories' && <Categories />}
           {activeTab === 'products' && <Products />}
           {activeTab === 'orders' && <Orders />}
+          {activeTab === 'customer_control' && <CustomerControl />}
           {activeTab === 'app_updates' && <AppUpdates />}
         </main>
 

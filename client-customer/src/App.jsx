@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { Wrench } from 'lucide-react';
 import { AuthProvider } from './context/AuthContext';
+import { ConfigProvider, useConfig } from './context/ConfigContext';
 import { LocationProvider, useLocation } from './context/LocationContext';
 import { ShopProvider } from './context/ShopContext';
 import { CartProvider, useCart } from './context/CartContext';
@@ -25,10 +27,48 @@ const CustomerAppContent = () => {
 
   const { showLocationModal, setShowLocationModal } = useLocation();
   const { itemCount } = useCart();
+  const { config } = useConfig();
+
+  // Emergency Maintenance Screen controlled live by Admin
+  if (config?.maintenanceMode) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6 text-center">
+        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 space-y-4 shadow-2xl">
+          <div className="w-16 h-16 rounded-2xl bg-amber-400/20 text-amber-400 flex items-center justify-center mx-auto">
+            <Wrench className="w-8 h-8" />
+          </div>
+          <img
+            src={config.logoUrl || '/logo.webp'}
+            alt={config.brandPrefix}
+            className="w-12 h-12 rounded-2xl object-contain mx-auto"
+          />
+          <h1 className="text-2xl font-black tracking-tight">
+            {config.maintenanceTitle || 'Quick Maintenance Break'}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            {config.maintenanceMessage || 'We are upgrading BharatBasket to serve you faster. Please check back shortly!'}
+          </p>
+        </div>
+        <AppUpdatePopup />
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-[#F4F6FB] flex flex-col justify-between">
+    <div
+      className="min-h-screen flex flex-col justify-between"
+      style={{ backgroundColor: config?.pageBackground || '#F4F6FB' }}
+    >
       <div>
+        {config?.announcementEnabled && config?.announcementText && (
+          <div
+            className="px-4 py-2 text-center text-xs font-extrabold text-white tracking-wide"
+            style={{ backgroundColor: config.announcementBg || '#064e3b' }}
+          >
+            {config.announcementText}
+          </div>
+        )}
+
         <Header
           search={search}
           setSearch={setSearch}
@@ -36,7 +76,7 @@ const CustomerAppContent = () => {
           onOpenOrders={() => setCurrentView('orders')}
         />
 
-        <main className={itemCount > 0 ? 'pb-24 sm:pb-28' : ''}>
+        <main className={itemCount > 0 && config?.showBottomCartBar !== false ? 'pb-24 sm:pb-28' : ''}>
           {currentView === 'home' ? (
             <Home search={search} setSearch={setSearch} />
           ) : (
@@ -51,14 +91,20 @@ const CustomerAppContent = () => {
       {/* Footer */}
       <footer className="bg-white border-t border-slate-200/80 py-6 text-center text-xs text-slate-500 space-y-1.5">
         <div className="font-extrabold text-sm text-slate-900 flex items-center justify-center gap-2">
-          <img src="/logo.webp" alt="BharatBasket" className="w-6 h-6 rounded-lg object-contain shadow-xs shadow-amber-400/20" />
-          <span>Bharat<span className="text-emerald-600 font-black">Basket</span> - 10-Minute Quick Commerce</span>
+          <img
+            src={config?.logoUrl || '/logo.webp'}
+            alt="BharatBasket"
+            className="w-6 h-6 rounded-lg object-contain shadow-xs shadow-amber-400/20"
+          />
+          <span>{config?.footerTagline || 'BharatBasket - 10-Minute Quick Commerce'}</span>
         </div>
-        <p className="text-[11px] text-slate-400">© 2027 BharatBasket • Adil. All rights reserved.</p>
+        <p className="text-[11px] text-slate-400">
+          {config?.footerCopyright || '© 2027 BharatBasket • Adil. All rights reserved.'}
+        </p>
       </footer>
 
-      {/* Bottom Floating Cart Bar (appears at bottom center when items are added) */}
-      <BottomCartBar />
+      {/* Bottom Floating Cart Bar */}
+      {config?.showBottomCartBar !== false && <BottomCartBar />}
 
       {/* Cart Drawer */}
       <CartDrawer
@@ -107,13 +153,15 @@ const CustomerAppContent = () => {
 export default function App() {
   return (
     <AuthProvider>
-      <LocationProvider>
-        <ShopProvider>
-          <CartProvider>
-            <CustomerAppContent />
-          </CartProvider>
-        </ShopProvider>
-      </LocationProvider>
+      <ConfigProvider>
+        <LocationProvider>
+          <ShopProvider>
+            <CartProvider>
+              <CustomerAppContent />
+            </CartProvider>
+          </ShopProvider>
+        </LocationProvider>
+      </ConfigProvider>
     </AuthProvider>
   );
 }

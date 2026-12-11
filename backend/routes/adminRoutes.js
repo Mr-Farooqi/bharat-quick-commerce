@@ -15,6 +15,11 @@ const {
   getAllAppReleases,
   triggerAppUpdate,
 } = require('../controllers/appUpdateController');
+const {
+  getAdminCustomerConfig,
+  updateCustomerConfig,
+  resetCustomerConfig,
+} = require('../controllers/customerConfigController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 
 // Strictly require Admin Role for all routes in this file
@@ -36,5 +41,9 @@ router.get('/orders', getAllOrders);
 
 router.get('/app-releases', getAllAppReleases);
 router.post('/app-releases/:appKey/trigger', triggerAppUpdate);
+
+router.get('/customer-config', getAdminCustomerConfig);
+router.put('/customer-config', updateCustomerConfig);
+router.post('/customer-config/reset', resetCustomerConfig);
 
 module.exports = router;

@@ -1,0 +1,72 @@
+const mongoose = require('mongoose');
+
+const CustomerAppConfigSchema = new mongoose.Schema(
+  {
+    configKey: {
+      type: String,
+      default: 'main',
+      unique: true,
+    },
+    // Branding & Header
+    brandPrefix: { type: String, default: 'Bharat' },
+    brandSuffix: { type: String, default: 'Basket' },
+    logoUrl: { type: String, default: '/logo.webp' },
+    searchPlaceholder: { type: String, default: 'Search "milk", "lays", "onions"...' },
+    footerTagline: { type: String, default: 'BharatBasket - 10-Minute Quick Commerce' },
+    footerCopyright: { type: String, default: '© 2027 BharatBasket • Adil. All rights reserved.' },
+
+    // Live Announcement Strip
+    announcementEnabled: { type: Boolean, default: false },
+    announcementText: {
+      type: String,
+      default: '🎉 Free delivery on orders above ₹199 • Fresh groceries in 10-15 mins!',
+    },
+    announcementBg: { type: String, default: '#064e3b' },
+
+    // Hero Promo Banner & Theme
+    showBanner: { type: Boolean, default: true },
+    bannerTheme: {
+      type: String,
+      enum: ['amber', 'emerald', 'indigo', 'rose', 'dark'],
+      default: 'amber',
+    },
+    bannerBadge: { type: String, default: 'Superfast 5km Hyperlocal Delivery' },
+    bannerTitle: { type: String, default: 'Fresh Daily Groceries & Milk in 10-15 Minutes!' },
+    bannerSubtitle: {
+      type: String,
+      default: 'Dispatched from verified partner stores within 5 km of your location.',
+    },
+    deliveryAvgMins: { type: String, default: '10' },
+    pageBackground: { type: String, default: '#F4F6FB' },
+    primaryAccent: { type: String, default: '#0c831f' },
+
+    // UI Visibility Controls
+    showCategoriesBar: { type: Boolean, default: true },
+    showStoreSelector: { type: Boolean, default: true },
+    showLoginButton: { type: Boolean, default: true },
+    showBottomCartBar: { type: Boolean, default: true },
+
+    // Pricing, Radius & Payment Rules
+    deliveryRadiusKm: { type: Number, default: 5, min: 1, max: 50 },
+    deliveryFee: { type: Number, default: 15, min: 0 },
+    freeDeliveryThreshold: { type: Number, default: 199, min: 0 },
+    minOrderAmount: { type: Number, default: 0, min: 0 },
+    codEnabled: { type: Boolean, default: true },
+    onlinePaymentEnabled: { type: Boolean, default: true },
+
+    // Mobile & Maintenance Controls
+    showAndroidDownloadPopup: { type: Boolean, default: true },
+    enforceApkBrowserLock: { type: Boolean, default: true },
+    maintenanceMode: { type: Boolean, default: false },
+    maintenanceTitle: { type: String, default: 'Quick Maintenance Break' },
+    maintenanceMessage: {
+      type: String,
+      default: 'We are upgrading BharatBasket to serve you faster. Please check back in a few minutes!',
+    },
+
+    updatedBy: { type: String, default: 'Super Admin' },
+  },
+  { timestamps: true }
+);
+
+module.exports = mongoose.model('CustomerAppConfig', CustomerAppConfigSchema);

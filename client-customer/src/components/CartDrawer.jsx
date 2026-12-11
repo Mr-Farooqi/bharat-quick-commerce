@@ -2,9 +2,13 @@ import React from 'react';
 import { X, Trash2, Plus, Minus, ShoppingBag, ShieldCheck, ArrowRight, Clock } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { useConfig } from '../context/ConfigContext';
 
 const CartDrawer = ({ onProceedToCheckout, onOpenLogin }) => {
   const { user } = useAuth();
+  const { config } = useConfig();
+  const freeThreshold = Number(config?.freeDeliveryThreshold ?? 199);
+  const minOrderAmount = Number(config?.minOrderAmount ?? 0);
   const {
     isOpenCart,
     setIsOpenCart,
@@ -154,9 +158,15 @@ const CartDrawer = ({ onProceedToCheckout, onOpenLogin }) => {
                     )}
                   </div>
 
-                  {subtotal < 199 && (
+                  {subtotal < freeThreshold && (
                     <p className="text-[10px] text-amber-700 bg-amber-50 p-2 rounded-xl border border-amber-200">
-                      Add items worth ₹{199 - subtotal} more for <strong>FREE Delivery</strong>!
+                      Add items worth ₹{freeThreshold - subtotal} more for <strong>FREE Delivery</strong>!
+                    </p>
+                  )}
+
+                  {minOrderAmount > 0 && subtotal < minOrderAmount && (
+                    <p className="text-[10px] text-rose-700 bg-rose-50 p-2 rounded-xl border border-rose-200 font-bold">
+                      Minimum order amount is ₹{minOrderAmount}. Add ₹{minOrderAmount - subtotal} more to checkout.
                     </p>
                   )}
 
@@ -180,7 +190,8 @@ const CartDrawer = ({ onProceedToCheckout, onOpenLogin }) => {
             <div className="p-4 bg-white border-t border-slate-100 shadow-lg">
               <button
                 onClick={handleProceed}
-                className="w-full py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-emerald-700/20 flex items-center justify-between px-6 transition-all transform active:scale-98"
+                disabled={minOrderAmount > 0 && subtotal < minOrderAmount}
+                className="w-full py-3.5 bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-emerald-700/20 flex items-center justify-between px-6 transition-all transform active:scale-98"
               >
                 <div className="text-left">
                   <span className="text-[10px] font-semibold text-emerald-200 block uppercase">Total to Pay</span>

@@ -2,6 +2,7 @@ const Shop = require('../models/Shop');
 const ShopProduct = require('../models/ShopProduct');
 const Category = require('../models/Category');
 const Order = require('../models/Order');
+const { getOrCreateCustomerConfig } = require('./customerConfigController');
 
 // Helper for distance calculation in kilometers (Haversine formula)
 function getDistanceFromLatLonInKm(lat1, lon1, lat2, lon2) {
@@ -21,8 +22,10 @@ function getDistanceFromLatLonInKm(lat1, lon1, lat2, lon2) {
 // @access  Public
 exports.getNearbyShops = async (req, res, next) => {
   try {
-    const { lng, lat, distance = 5 } = req.query; // 5km limit default
-    const radiusLimit = parseFloat(distance) || 5;
+    const liveConfig = await getOrCreateCustomerConfig();
+    const defaultRadius = Number(liveConfig?.deliveryRadiusKm) || 5;
+    const { lng, lat, distance } = req.query;
+    const radiusLimit = parseFloat(distance) || defaultRadius;
 
     if (!lng || !lat || isNaN(parseFloat(lng)) || isNaN(parseFloat(lat))) {
       return res.json({
@@ -199,7 +202,33 @@ exports.placeOrder = async (req, res, next) => {
       await shopProduct.save();
     }
 
-    const deliveryFee = subtotal > 199 ? 0 : 15; // Free delivery above 199
+    const liveConfig = await getOrCreateCustomerConfig();
+    if (liveConfig?.maintenanceMode) {
+      return res.status(503).json({
+        success: false,
+        message: liveConfig.maintenanceMessage || 'Store is temporarily under maintenance.',
+      });
+    }
+
+    const chosenMethod = paymentMethod || 'COD';
+    if (chosenMethod === 'COD' && liveConfig?.codEnabled === false) {
+      return res.status(400).json({ success: false, message: 'Cash on Delivery is currently disabled by Admin.' });
+    }
+    if (chosenMethod === 'ONLINE' && liveConfig?.onlinePaymentEnabled === false) {
+      return res.status(400).json({ success: false, message: 'Online payment is currently disabled by Admin.' });
+    }
+
+    const minOrder = Number(liveConfig?.minOrderAmount || 0);
+    if (minOrder > 0 && subtotal < minOrder) {
+      return res.status(400).json({
+        success: false,
+        message: `Minimum order amount is ₹${minOrder}. Please add items worth ₹${minOrder - subtotal} more.`,
+      });
+    }
+
+    const freeThreshold = Number(liveConfig?.freeDeliveryThreshold ?? 199);
+    const fee = Number(liveConfig?.deliveryFee ?? 15);
+    const deliveryFee = subtotal > freeThreshold ? 0 : fee;
     const totalAmount = subtotal + deliveryFee;
 
     const order = await Order.create({
