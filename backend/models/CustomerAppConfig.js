@@ -37,6 +37,47 @@ const CustomerAppConfigSchema = new mongoose.Schema(
       default: 'Dispatched from verified partner stores within 5 km of your location.',
     },
     deliveryAvgMins: { type: String, default: '10' },
+    promoBanners: {
+      type: [
+        {
+          id: { type: String, required: true },
+          active: { type: Boolean, default: true },
+          theme: {
+            type: String,
+            enum: ['amber', 'emerald', 'indigo', 'rose', 'dark'],
+            default: 'amber',
+          },
+          badge: { type: String, default: 'Superfast 5km Hyperlocal Delivery' },
+          title: { type: String, default: 'Fresh Daily Groceries & Milk in 10-15 Minutes!' },
+          subtitle: {
+            type: String,
+            default: 'Dispatched from verified partner stores within 5 km of your location.',
+          },
+          stat1Value: { type: String, default: '10' },
+          stat1Label: { type: String, default: 'Minutes avg' },
+          stat2Value: { type: String, default: '0₹' },
+          stat2Label: { type: String, default: 'Free delivery > ₹199' },
+          showStats: { type: Boolean, default: true },
+          ctaText: { type: String, default: '' },
+        },
+      ],
+      default: [
+        {
+          id: 'banner-1',
+          active: true,
+          theme: 'amber',
+          badge: 'Superfast 5km Hyperlocal Delivery',
+          title: 'Fresh Daily Groceries & Milk in 10-15 Minutes!',
+          subtitle: 'Dispatched from verified partner stores within 5 km of your location.',
+          stat1Value: '10',
+          stat1Label: 'Minutes avg',
+          stat2Value: '0₹',
+          stat2Label: 'Free delivery > ₹199',
+          showStats: true,
+          ctaText: '',
+        },
+      ],
+    },
     pageBackground: { type: String, default: '#F4F6FB' },
     primaryAccent: { type: String, default: '#0c831f' },
     headerSkyMode: {

@@ -1,5 +1,22 @@
 const CustomerAppConfig = require('../models/CustomerAppConfig');
 
+const DEFAULT_BANNER = {
+  id: 'banner-1',
+  active: true,
+  theme: 'amber',
+  badge: 'Superfast 5km Hyperlocal Delivery',
+  title: 'Fresh Daily Groceries & Milk in 10-15 Minutes!',
+  subtitle: 'Dispatched from verified partner stores within 5 km of your location.',
+  stat1Value: '10',
+  stat1Label: 'Minutes avg',
+  stat2Value: '0₹',
+  stat2Label: 'Free delivery > ₹199',
+  showStats: true,
+  ctaText: '',
+};
+
+const VALID_THEMES = ['amber', 'emerald', 'indigo', 'rose', 'dark'];
+
 const DEFAULT_CONFIG = {
   configKey: 'main',
   brandPrefix: 'Bharat',
@@ -17,6 +34,7 @@ const DEFAULT_CONFIG = {
   bannerTitle: 'Fresh Daily Groceries & Milk in 10-15 Minutes!',
   bannerSubtitle: 'Dispatched from verified partner stores within 5 km of your location.',
   deliveryAvgMins: '10',
+  promoBanners: [DEFAULT_BANNER],
   pageBackground: '#F4F6FB',
   primaryAccent: '#0c831f',
   headerSkyMode: 'auto',
@@ -49,6 +67,19 @@ async function getOrCreateCustomerConfig() {
   let config = await CustomerAppConfig.findOne({ configKey: 'main' });
   if (!config) {
     config = await CustomerAppConfig.create(DEFAULT_CONFIG);
+  } else if (!Array.isArray(config.promoBanners) || config.promoBanners.length === 0) {
+    config.promoBanners = [
+      {
+        ...DEFAULT_BANNER,
+        theme: VALID_THEMES.includes(config.bannerTheme) ? config.bannerTheme : 'amber',
+        badge: config.bannerBadge || DEFAULT_BANNER.badge,
+        title: config.bannerTitle || DEFAULT_BANNER.title,
+        subtitle: config.bannerSubtitle || DEFAULT_BANNER.subtitle,
+        stat1Value: config.deliveryAvgMins || DEFAULT_BANNER.stat1Value,
+        stat2Label: `Free delivery > ₹${config.freeDeliveryThreshold ?? 199}`,
+      },
+    ];
+    await config.save();
   }
   return config;
 }
@@ -102,6 +133,34 @@ exports.updateCustomerConfig = async (req, res, next) => {
               : (TIME_RE.test(prev[key]) ? prev[key] : DEFAULT_CONFIG.headerSkySchedule[key]);
           }
           config.headerSkySchedule = nextSched;
+        } else if (field === 'promoBanners' && Array.isArray(req.body[field])) {
+          const sanitized = req.body[field]
+            .filter((b) => b && typeof b === 'object')
+            .slice(0, 15)
+            .map((b, idx) => ({
+              id: String(b.id || `banner-${idx + 1}`).trim() || `banner-${idx + 1}`,
+              active: b.active !== false,
+              theme: VALID_THEMES.includes(b.theme) ? b.theme : 'amber',
+              badge: String(b.badge ?? ''),
+              title: String(b.title ?? ''),
+              subtitle: String(b.subtitle ?? ''),
+              stat1Value: String(b.stat1Value ?? ''),
+              stat1Label: String(b.stat1Label ?? ''),
+              stat2Value: String(b.stat2Value ?? ''),
+              stat2Label: String(b.stat2Label ?? ''),
+              showStats: b.showStats !== false,
+              ctaText: String(b.ctaText ?? ''),
+            }));
+          config.promoBanners = sanitized.length > 0 ? sanitized : [DEFAULT_BANNER];
+          // Keep legacy single-banner fields aligned with Banner #1
+          const first = config.promoBanners[0];
+          if (first) {
+            config.bannerTheme = first.theme;
+            config.bannerBadge = first.badge;
+            config.bannerTitle = first.title;
+            config.bannerSubtitle = first.subtitle;
+            config.deliveryAvgMins = first.stat1Value || config.deliveryAvgMins;
+          }
         } else {
           config[field] = req.body[field];
         }

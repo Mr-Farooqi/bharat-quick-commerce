@@ -15,7 +15,16 @@ import {
   Sparkles,
   Smartphone,
   ShieldAlert,
-  Clock
+  Clock,
+  Plus,
+  Trash2,
+  Copy,
+  ArrowUp,
+  ArrowDown,
+  ChevronLeft,
+  ChevronRight,
+  Layers,
+  ArrowRight
 } from 'lucide-react';
 
 const DEFAULT_SKY_SCHEDULE = {
@@ -93,6 +102,7 @@ const CustomerControl = () => {
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [activeSection, setActiveSection] = useState('branding'); // branding | pricing | toggles | maintenance
+  const [previewBannerIdx, setPreviewBannerIdx] = useState(0);
   const [feedback, setFeedback] = useState(null);
 
   const loadConfig = async () => {
@@ -184,7 +194,107 @@ const CustomerControl = () => {
     { id: 'maintenance', label: 'Maintenance Mode', icon: Wrench },
   ];
 
-  const selectedTheme = BANNER_THEMES.find((t) => t.id === config.bannerTheme) || BANNER_THEMES[0];
+  const bannersList =
+    Array.isArray(config.promoBanners) && config.promoBanners.length > 0
+      ? config.promoBanners
+      : [
+          {
+            id: 'banner-1',
+            active: true,
+            theme: config.bannerTheme || 'amber',
+            badge: config.bannerBadge || 'Superfast 5km Hyperlocal Delivery',
+            title: config.bannerTitle || 'Fresh Daily Groceries & Milk in 10-15 Minutes!',
+            subtitle:
+              config.bannerSubtitle ||
+              'Dispatched from verified partner stores within 5 km of your location.',
+            stat1Value: config.deliveryAvgMins || '10',
+            stat1Label: 'Minutes avg',
+            stat2Value: '0₹',
+            stat2Label: `Free delivery > ₹${config.freeDeliveryThreshold ?? 199}`,
+            showStats: true,
+            ctaText: '',
+          },
+        ];
+
+  const activePreviewBanners = bannersList.filter((b) => b && b.active !== false);
+  const safePreviewIdx =
+    activePreviewBanners.length > 0 ? previewBannerIdx % activePreviewBanners.length : 0;
+  const previewBanner = activePreviewBanners[safePreviewIdx] || bannersList[0];
+  const selectedTheme =
+    BANNER_THEMES.find((t) => t.id === (previewBanner?.theme || config.bannerTheme)) || BANNER_THEMES[0];
+
+  const setBanners = (nextBanners) => {
+    const first = nextBanners[0];
+    setConfig((prev) => ({
+      ...prev,
+      promoBanners: nextBanners,
+      ...(first
+        ? {
+            bannerTheme: first.theme,
+            bannerBadge: first.badge,
+            bannerTitle: first.title,
+            bannerSubtitle: first.subtitle,
+            deliveryAvgMins: first.stat1Value || prev.deliveryAvgMins,
+          }
+        : {}),
+    }));
+  };
+
+  const updateBannerAt = (index, patch) => {
+    const next = bannersList.map((b, i) => (i === index ? { ...b, ...patch } : b));
+    setBanners(next);
+  };
+
+  const addNewBanner = () => {
+    const themeOrder = ['emerald', 'indigo', 'rose', 'dark', 'amber'];
+    const nextTheme = themeOrder[(bannersList.length - 1) % themeOrder.length];
+    const nextNum = bannersList.length + 1;
+    const created = {
+      id: `banner-${Date.now()}`,
+      active: true,
+      theme: nextTheme,
+      badge: `Special Offer #${nextNum}`,
+      title: 'Flat ₹50 Off on Fresh Fruits & Vegetables!',
+      subtitle: 'Limited time festive savings delivered straight to your doorstep in minutes.',
+      stat1Value: '₹50',
+      stat1Label: 'Instant Off',
+      stat2Value: '100%',
+      stat2Label: 'Farm Fresh Quality',
+      showStats: true,
+      ctaText: 'ORDER NOW',
+    };
+    setBanners([...bannersList, created]);
+    setPreviewBannerIdx(bannersList.length);
+  };
+
+  const duplicateBanner = (index) => {
+    const src = bannersList[index];
+    if (!src) return;
+    const copy = {
+      ...src,
+      id: `banner-${Date.now()}`,
+      title: `${src.title} (Copy)`,
+    };
+    const next = [...bannersList];
+    next.splice(index + 1, 0, copy);
+    setBanners(next);
+  };
+
+  const removeBanner = (index) => {
+    if (bannersList.length <= 1) return;
+    const next = bannersList.filter((_, i) => i !== index);
+    setBanners(next);
+    setPreviewBannerIdx(0);
+  };
+
+  const moveBanner = (index, direction) => {
+    const target = index + direction;
+    if (target < 0 || target >= bannersList.length) return;
+    const next = [...bannersList];
+    const [item] = next.splice(index, 1);
+    next.splice(target, 0, item);
+    setBanners(next);
+  };
 
   return (
     <form onSubmit={handleSave} className="p-4 sm:p-6 md:p-8 max-w-6xl mx-auto space-y-6">
@@ -315,26 +425,79 @@ const CustomerControl = () => {
               </div>
             </div>
 
-            {config.showBanner && (
-              <div className={`rounded-2xl bg-gradient-to-r ${selectedTheme.preview} p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4`}>
-                <div className="space-y-1">
-                  <span className="px-2.5 py-0.5 rounded-full bg-slate-950/90 text-yellow-300 text-[10px] font-extrabold uppercase">
-                    {config.bannerBadge}
-                  </span>
-                  <h4 className="text-lg font-black leading-tight">{config.bannerTitle}</h4>
-                  <p className="text-xs opacity-90 font-medium">{config.bannerSubtitle}</p>
-                </div>
-                <div className="flex items-center gap-2.5 shrink-0">
-                  <div className="px-3.5 py-2 rounded-xl bg-white/90 text-slate-900 text-center">
-                    <div className="text-lg font-black">{config.deliveryAvgMins}</div>
-                    <div className="text-[9px] font-bold uppercase">Mins avg</div>
-                  </div>
-                  <div className="px-3.5 py-2 rounded-xl bg-white/90 text-emerald-700 text-center">
-                    <div className="text-lg font-black">0₹</div>
-                    <div className="text-[9px] font-bold uppercase text-slate-600">
-                      Free &gt; ₹{config.freeDeliveryThreshold}
+            {config.showBanner && activePreviewBanners.length > 0 && previewBanner && (
+              <div className="space-y-2">
+                <div className="relative rounded-2xl overflow-hidden shadow-xs">
+                  <div className={`bg-gradient-to-r ${selectedTheme.preview} p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4`}>
+                    <div className="space-y-1.5 max-w-lg">
+                      {previewBanner.badge && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-slate-950/90 text-yellow-300 text-[10px] font-extrabold uppercase inline-block">
+                          {previewBanner.badge}
+                        </span>
+                      )}
+                      {previewBanner.title && (
+                        <h4 className="text-lg font-black leading-tight">{previewBanner.title}</h4>
+                      )}
+                      {previewBanner.subtitle && (
+                        <p className="text-xs opacity-90 font-medium">{previewBanner.subtitle}</p>
+                      )}
+                      {previewBanner.ctaText && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/95 text-slate-950 text-[10px] font-black uppercase">
+                          <span>{previewBanner.ctaText}</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </span>
+                      )}
                     </div>
+
+                    {previewBanner.showStats !== false && (
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        {(previewBanner.stat1Value || previewBanner.stat1Label) && (
+                          <div className="px-3.5 py-2 rounded-xl bg-white/90 text-slate-900 text-center">
+                            <div className="text-lg font-black">{previewBanner.stat1Value}</div>
+                            <div className="text-[9px] font-bold uppercase">{previewBanner.stat1Label}</div>
+                          </div>
+                        )}
+                        {(previewBanner.stat2Value || previewBanner.stat2Label) && (
+                          <div className="px-3.5 py-2 rounded-xl bg-white/90 text-emerald-700 text-center">
+                            <div className="text-lg font-black">{previewBanner.stat2Value}</div>
+                            <div className="text-[9px] font-bold uppercase text-slate-600">
+                              {previewBanner.stat2Label}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
+
+                  {activePreviewBanners.length > 1 && (
+                    <div className="bg-slate-900/5 px-3 py-1.5 flex items-center justify-between text-[11px] font-bold text-slate-600">
+                      <span>
+                        Carousel Preview: Banner {safePreviewIdx + 1} of {activePreviewBanners.length} (auto-slides every 4.5s)
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewBannerIdx(
+                              (safePreviewIdx - 1 + activePreviewBanners.length) % activePreviewBanners.length
+                            )
+                          }
+                          className="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 cursor-pointer"
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewBannerIdx((safePreviewIdx + 1) % activePreviewBanners.length)
+                          }
+                          className="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 cursor-pointer"
+                        >
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -579,63 +742,274 @@ const CustomerControl = () => {
               })()}
             </div>
 
-            <div>
-              <label className="text-xs font-bold text-slate-700 block mb-2">Banner Theme</label>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                {BANNER_THEMES.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => updateField('bannerTheme', t.id)}
-                    className={`p-2.5 rounded-xl border text-center text-xs font-extrabold transition-all cursor-pointer ${
-                      config.bannerTheme === t.id
-                        ? 'ring-2 ring-slate-900 border-slate-900 shadow-md'
-                        : 'border-slate-200 opacity-85 hover:opacity-100'
-                    }`}
-                  >
-                    <div className={`h-5 w-full rounded-lg bg-gradient-to-r ${t.preview} mb-1.5`} />
-                    <span>{t.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
+            <div className="pt-2 border-t border-slate-100 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-emerald-600" />
+                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-900">
+                      Multi-Banner Carousel Builder ({bannersList.length}{' '}
+                      {bannersList.length === 1 ? 'Banner' : 'Banners'})
+                    </h4>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Edit every banner field freely. Add 2 or more active banners to display them one-by-one in a slider on the Customer App &amp; Webapp.
+                  </p>
+                </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Banner Top Badge</label>
-                <input
-                  type="text"
-                  value={config.bannerBadge}
-                  onChange={(e) => updateField('bannerBadge', e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
-                />
+                <button
+                  type="button"
+                  onClick={addNewBanner}
+                  className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-yellow-400 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add New Banner</span>
+                </button>
               </div>
-              <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Avg Delivery Time Stat (Mins)</label>
-                <input
-                  type="text"
-                  value={config.deliveryAvgMins}
-                  onChange={(e) => updateField('deliveryAvgMins', e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="text-xs font-bold text-slate-700 block mb-1">Main Headline</label>
-                <input
-                  type="text"
-                  value={config.bannerTitle}
-                  onChange={(e) => updateField('bannerTitle', e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-bold"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="text-xs font-bold text-slate-700 block mb-1">Subtitle Description</label>
-                <input
-                  type="text"
-                  value={config.bannerSubtitle}
-                  onChange={(e) => updateField('bannerSubtitle', e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
-                />
+
+              <div className="space-y-4">
+                {bannersList.map((banner, idx) => {
+                  const bTheme = BANNER_THEMES.find((t) => t.id === banner.theme) || BANNER_THEMES[0];
+                  return (
+                    <div
+                      key={banner.id || idx}
+                      className={`rounded-2xl border p-4 sm:p-5 space-y-4 transition-all ${
+                        banner.active !== false
+                          ? 'bg-slate-50/70 border-slate-200'
+                          : 'bg-slate-100/60 border-dashed border-slate-300 opacity-80'
+                      }`}
+                    >
+                      {/* Banner Card Toolbar */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/80">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className={`w-3 h-7 rounded-full bg-gradient-to-b ${bTheme.preview} shrink-0`} />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-black text-slate-900">
+                                Banner #{idx + 1}
+                              </span>
+                              <span
+                                className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                                  banner.active !== false
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-slate-200 text-slate-600'
+                                }`}
+                              >
+                                {banner.active !== false ? 'Active' : 'Hidden'}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 truncate max-w-[260px] sm:max-w-md">
+                              {banner.title || '(No headline)'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={banner.active !== false}
+                              onChange={(e) => updateBannerAt(idx, { active: e.target.checked })}
+                              className="w-3.5 h-3.5 accent-emerald-600"
+                            />
+                            <span>Show</span>
+                          </label>
+
+                          <button
+                            type="button"
+                            onClick={() => moveBanner(idx, -1)}
+                            disabled={idx === 0}
+                            title="Move Up"
+                            className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => moveBanner(idx, 1)}
+                            disabled={idx === bannersList.length - 1}
+                            title="Move Down"
+                            className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => duplicateBanner(idx)}
+                            title="Duplicate Banner"
+                            className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Clone</span>
+                          </button>
+
+                          {bannersList.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => removeBanner(idx)}
+                              title="Delete Banner"
+                              className="p-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Banner Color Theme */}
+                      <div>
+                        <label className="text-xs font-bold text-slate-700 block mb-2">
+                          Banner Color Theme
+                        </label>
+                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                          {BANNER_THEMES.map((t) => (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => updateBannerAt(idx, { theme: t.id })}
+                              className={`p-2 rounded-xl border bg-white text-center text-[11px] font-extrabold transition-all cursor-pointer ${
+                                banner.theme === t.id
+                                  ? 'ring-2 ring-slate-900 border-slate-900 shadow-sm'
+                                  : 'border-slate-200 opacity-85 hover:opacity-100'
+                              }`}
+                            >
+                              <div className={`h-4 w-full rounded-md bg-gradient-to-r ${t.preview} mb-1`} />
+                              <span>{t.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Text Content Fields */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                          <label className="text-xs font-bold text-slate-700 block mb-1">
+                            Top Badge Pill
+                          </label>
+                          <input
+                            type="text"
+                            value={banner.badge || ''}
+                            onChange={(e) => updateBannerAt(idx, { badge: e.target.value })}
+                            placeholder="e.g. Superfast 5km Hyperlocal Delivery"
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-bold text-slate-700 block mb-1">
+                            Optional Action Tag / Coupon Pill
+                          </label>
+                          <input
+                            type="text"
+                            value={banner.ctaText || ''}
+                            onChange={(e) => updateBannerAt(idx, { ctaText: e.target.value })}
+                            placeholder="e.g. USE CODE: ADIL50 (leave empty to hide)"
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="text-xs font-bold text-slate-700 block mb-1">
+                            Main Headline
+                          </label>
+                          <input
+                            type="text"
+                            value={banner.title || ''}
+                            onChange={(e) => updateBannerAt(idx, { title: e.target.value })}
+                            placeholder="Main banner headline..."
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="text-xs font-bold text-slate-700 block mb-1">
+                            Subtitle Description
+                          </label>
+                          <input
+                            type="text"
+                            value={banner.subtitle || ''}
+                            onChange={(e) => updateBannerAt(idx, { subtitle: e.target.value })}
+                            placeholder="Banner description..."
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Stat Boxes Section */}
+                      <div className="rounded-xl bg-white border border-slate-200/90 p-3.5 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-black uppercase tracking-wider text-slate-700">
+                            Right-Side Stat Cards (Box 1 &amp; Box 2)
+                          </span>
+                          <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={banner.showStats !== false}
+                              onChange={(e) => updateBannerAt(idx, { showStats: e.target.checked })}
+                              className="w-4 h-4 accent-emerald-600"
+                            />
+                            <span>Show Stat Boxes</span>
+                          </label>
+                        </div>
+
+                        {banner.showStats !== false && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                            <div>
+                              <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
+                                Box 1 Big Value
+                              </label>
+                              <input
+                                type="text"
+                                value={banner.stat1Value || ''}
+                                onChange={(e) => updateBannerAt(idx, { stat1Value: e.target.value })}
+                                placeholder="e.g. 10"
+                                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-black text-slate-900"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
+                                Box 1 Label
+                              </label>
+                              <input
+                                type="text"
+                                value={banner.stat1Label || ''}
+                                onChange={(e) => updateBannerAt(idx, { stat1Label: e.target.value })}
+                                placeholder="e.g. Minutes avg"
+                                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
+                                Box 2 Big Value
+                              </label>
+                              <input
+                                type="text"
+                                value={banner.stat2Value || ''}
+                                onChange={(e) => updateBannerAt(idx, { stat2Value: e.target.value })}
+                                placeholder="e.g. 0₹"
+                                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-black text-emerald-700"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
+                                Box 2 Label
+                              </label>
+                              <input
+                                type="text"
+                                value={banner.stat2Label || ''}
+                                onChange={(e) => updateBannerAt(idx, { stat2Label: e.target.value })}
+                                placeholder="e.g. Free delivery > ₹199"
+                                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700"
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>

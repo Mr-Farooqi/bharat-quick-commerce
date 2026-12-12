@@ -18,6 +18,22 @@ export const DEFAULT_CUSTOMER_CONFIG = {
   bannerTitle: 'Fresh Daily Groceries & Milk in 10-15 Minutes!',
   bannerSubtitle: 'Dispatched from verified partner stores within 5 km of your location.',
   deliveryAvgMins: '10',
+  promoBanners: [
+    {
+      id: 'banner-1',
+      active: true,
+      theme: 'amber',
+      badge: 'Superfast 5km Hyperlocal Delivery',
+      title: 'Fresh Daily Groceries & Milk in 10-15 Minutes!',
+      subtitle: 'Dispatched from verified partner stores within 5 km of your location.',
+      stat1Value: '10',
+      stat1Label: 'Minutes avg',
+      stat2Value: '0₹',
+      stat2Label: 'Free delivery > ₹199',
+      showStats: true,
+      ctaText: '',
+    },
+  ],
   pageBackground: '#F4F6FB',
   primaryAccent: '#0c831f',
   headerSkyMode: 'auto',
@@ -52,6 +68,15 @@ const ConfigContext = createContext({
 
 const mergeCustomerConfig = (incoming) => {
   if (!incoming || typeof incoming !== 'object') return DEFAULT_CUSTOMER_CONFIG;
+  const fallbackBanner = {
+    ...DEFAULT_CUSTOMER_CONFIG.promoBanners[0],
+    theme: incoming.bannerTheme || DEFAULT_CUSTOMER_CONFIG.promoBanners[0].theme,
+    badge: incoming.bannerBadge ?? DEFAULT_CUSTOMER_CONFIG.promoBanners[0].badge,
+    title: incoming.bannerTitle ?? DEFAULT_CUSTOMER_CONFIG.promoBanners[0].title,
+    subtitle: incoming.bannerSubtitle ?? DEFAULT_CUSTOMER_CONFIG.promoBanners[0].subtitle,
+    stat1Value: incoming.deliveryAvgMins ?? DEFAULT_CUSTOMER_CONFIG.promoBanners[0].stat1Value,
+    stat2Label: `Free delivery > ₹${incoming.freeDeliveryThreshold ?? 199}`,
+  };
   return {
     ...DEFAULT_CUSTOMER_CONFIG,
     ...incoming,
@@ -61,6 +86,10 @@ const mergeCustomerConfig = (incoming) => {
         ? incoming.headerSkySchedule
         : {}),
     },
+    promoBanners:
+      Array.isArray(incoming.promoBanners) && incoming.promoBanners.length > 0
+        ? incoming.promoBanners
+        : [fallbackBanner],
   };
 };
 

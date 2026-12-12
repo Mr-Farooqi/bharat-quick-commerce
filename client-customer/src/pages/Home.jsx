@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import api from '../api';
 import ProductCard from '../components/ProductCard';
 import { useLocation } from '../context/LocationContext';
@@ -12,7 +12,9 @@ import {
   AlertTriangle,
   Navigation,
   Compass,
-  ArrowRight
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 
 const BANNER_THEMES = {
@@ -44,9 +46,47 @@ const Home = ({ search, setSearch, activeCategory = 'all' }) => {
   const { config } = useConfig();
   const radiusKm = Number(config?.deliveryRadiusKm) || 5;
   const freeThreshold = Number(config?.freeDeliveryThreshold ?? 199);
-  const bannerTheme = BANNER_THEMES[config?.bannerTheme] || BANNER_THEMES.amber;
+
+  const rawBanners =
+    Array.isArray(config?.promoBanners) && config.promoBanners.length > 0
+      ? config.promoBanners
+      : [
+          {
+            id: 'banner-1',
+            active: true,
+            theme: config?.bannerTheme || 'amber',
+            badge: config?.bannerBadge || `Superfast ${radiusKm}km Hyperlocal Delivery`,
+            title: config?.bannerTitle || 'Fresh Daily Groceries & Milk in 10-15 Minutes!',
+            subtitle:
+              config?.bannerSubtitle ||
+              `Dispatched from verified partner stores within ${radiusKm} km of your location.`,
+            stat1Value: config?.deliveryAvgMins || '10',
+            stat1Label: 'Minutes avg',
+            stat2Value: '0₹',
+            stat2Label: `Free delivery > ₹${freeThreshold}`,
+            showStats: true,
+            ctaText: '',
+          },
+        ];
+  const activeBanners = rawBanners.filter((b) => b && b.active !== false);
+
+  const [bannerIndex, setBannerIndex] = useState(0);
+  const touchStartXRef = useRef(null);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  const safeBannerIndex = activeBanners.length > 0 ? bannerIndex % activeBanners.length : 0;
+
+  useEffect(() => {
+    if (activeBanners.length <= 1) {
+      setBannerIndex(0);
+      return;
+    }
+    const timer = setInterval(() => {
+      setBannerIndex((prev) => (prev + 1) % activeBanners.length);
+    }, 4500);
+    return () => clearInterval(timer);
+  }, [activeBanners.length]);
 
   // Fetch products exclusively for active shop
   useEffect(() => {
@@ -85,32 +125,136 @@ const Home = ({ search, setSearch, activeCategory = 'all' }) => {
     <div className="pt-4 sm:pt-6 space-y-6 pb-20">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 space-y-4 sm:space-y-6">
         
-        {/* Promotional Banner */}
-        {config.showBanner !== false && (
-          <div className={`rounded-2xl sm:rounded-3xl bg-gradient-to-r ${bannerTheme.container} p-4 sm:p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-4 sm:gap-6 shadow-md relative overflow-hidden`}>
-            <div className="space-y-2 max-w-lg z-10">
-              <span className="px-3 py-1 rounded-full bg-slate-950 text-yellow-300 font-extrabold text-[10px] tracking-wider uppercase inline-flex items-center gap-1.5 shadow-sm">
-                <Sparkles className="w-3 h-3 text-yellow-400" />
-                <span>{config.bannerBadge || `Superfast ${radiusKm}km Hyperlocal Delivery`}</span>
-              </span>
-              <h2 className="text-2xl md:text-3xl font-black tracking-tight leading-tight">
-                {config.bannerTitle || 'Fresh Daily Groceries & Milk in 10-15 Minutes!'}
-              </h2>
-              <p className={`text-xs font-semibold ${bannerTheme.subtitle}`}>
-                {config.bannerSubtitle || `Dispatched from verified partner stores within ${radiusKm} km of your location.`}
-              </p>
+        {/* Promotional Banner (Single or Auto-Sliding Carousel for 2+ Active Banners) */}
+        {config.showBanner !== false && activeBanners.length > 0 && (
+          <div
+            className="relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-md group"
+            onTouchStart={(e) => {
+              touchStartXRef.current = e.touches?.[0]?.clientX ?? null;
+            }}
+            onTouchEnd={(e) => {
+              if (touchStartXRef.current === null || activeBanners.length <= 1) return;
+              const endX = e.changedTouches?.[0]?.clientX ?? touchStartXRef.current;
+              const diff = touchStartXRef.current - endX;
+              if (Math.abs(diff) > 40) {
+                setBannerIndex((prev) =>
+                  diff > 0
+                    ? (prev + 1) % activeBanners.length
+                    : (prev - 1 + activeBanners.length) % activeBanners.length
+                );
+              }
+              touchStartXRef.current = null;
+            }}
+          >
+            <div
+              className="flex transition-transform duration-500 ease-out"
+              style={{ transform: `translateX(-${safeBannerIndex * 100}%)` }}
+            >
+              {activeBanners.map((banner, idx) => {
+                const theme = BANNER_THEMES[banner.theme] || BANNER_THEMES.amber;
+                const hasBadge = Boolean(String(banner.badge || '').trim());
+                const hasTitle = Boolean(String(banner.title || '').trim());
+                const hasSubtitle = Boolean(String(banner.subtitle || '').trim());
+                const hasCta = Boolean(String(banner.ctaText || '').trim());
+
+                return (
+                  <div
+                    key={banner.id || idx}
+                    className={`w-full shrink-0 bg-gradient-to-r ${theme.container} p-4 sm:p-6 md:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6 relative ${
+                      activeBanners.length > 1 ? 'pb-9 sm:pb-10' : ''
+                    }`}
+                  >
+                    <div className="space-y-2 max-w-lg z-10">
+                      {hasBadge && (
+                        <span className="px-3 py-1 rounded-full bg-slate-950 text-yellow-300 font-extrabold text-[10px] tracking-wider uppercase inline-flex items-center gap-1.5 shadow-sm">
+                          <Sparkles className="w-3 h-3 text-yellow-400" />
+                          <span>{banner.badge}</span>
+                        </span>
+                      )}
+                      {hasTitle && (
+                        <h2 className="text-2xl md:text-3xl font-black tracking-tight leading-tight">
+                          {banner.title}
+                        </h2>
+                      )}
+                      {hasSubtitle && (
+                        <p className={`text-xs font-semibold ${theme.subtitle}`}>{banner.subtitle}</p>
+                      )}
+                      {hasCta && (
+                        <div className="pt-1">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/95 text-slate-950 font-black text-[11px] uppercase tracking-wide shadow-sm">
+                            <span>{banner.ctaText}</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    {banner.showStats !== false && (
+                      <div className="flex items-center gap-3 sm:gap-4 z-10">
+                        {(banner.stat1Value || banner.stat1Label) && (
+                          <div className="p-3 sm:p-4 rounded-2xl bg-white/85 backdrop-blur-sm border border-white/60 shadow-md text-center min-w-[92px]">
+                            <span className="text-2xl sm:text-3xl font-black text-slate-900 block">
+                              {banner.stat1Value}
+                            </span>
+                            <span className="text-[10px] font-extrabold text-slate-600 uppercase">
+                              {banner.stat1Label}
+                            </span>
+                          </div>
+                        )}
+                        {(banner.stat2Value || banner.stat2Label) && (
+                          <div className="p-3 sm:p-4 rounded-2xl bg-white/85 backdrop-blur-sm border border-white/60 shadow-md text-center min-w-[92px]">
+                            <span className="text-2xl sm:text-3xl font-black text-emerald-700 block">
+                              {banner.stat2Value}
+                            </span>
+                            <span className="text-[10px] font-extrabold text-slate-600 uppercase">
+                              {banner.stat2Label}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
-            <div className="flex items-center gap-4 z-10">
-              <div className="p-4 rounded-2xl bg-white/85 backdrop-blur-sm border border-white/60 shadow-md text-center">
-                <span className="text-3xl font-black text-slate-900 block">{config.deliveryAvgMins || '10'}</span>
-                <span className="text-[10px] font-extrabold text-slate-600 uppercase">Minutes avg</span>
-              </div>
-              <div className="p-4 rounded-2xl bg-white/85 backdrop-blur-sm border border-white/60 shadow-md text-center">
-                <span className="text-3xl font-black text-emerald-700 block">0₹</span>
-                <span className="text-[10px] font-extrabold text-slate-600 uppercase">Free delivery &gt; ₹{freeThreshold}</span>
-              </div>
-            </div>
+            {/* Carousel Controls (Only shown when 2+ active banners exist) */}
+            {activeBanners.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setBannerIndex((prev) => (prev - 1 + activeBanners.length) % activeBanners.length)
+                  }
+                  aria-label="Previous banner"
+                  className="hidden sm:flex absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/35 hover:bg-black/60 text-white items-center justify-center backdrop-blur-xs opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer z-20"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBannerIndex((prev) => (prev + 1) % activeBanners.length)}
+                  aria-label="Next banner"
+                  className="hidden sm:flex absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/35 hover:bg-black/60 text-white items-center justify-center backdrop-blur-xs opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer z-20"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+
+                <div className="absolute bottom-2.5 left-0 right-0 flex items-center justify-center gap-1.5 z-20">
+                  {activeBanners.map((b, i) => (
+                    <button
+                      key={b.id || i}
+                      type="button"
+                      onClick={() => setBannerIndex(i)}
+                      aria-label={`Show banner ${i + 1}`}
+                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                        i === safeBannerIndex ? 'w-6 bg-slate-950/90' : 'w-1.5 bg-slate-950/35 hover:bg-slate-950/60'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         )}
 
