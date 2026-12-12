@@ -19,6 +19,7 @@ const DEFAULT_CONFIG = {
   deliveryAvgMins: '10',
   pageBackground: '#F4F6FB',
   primaryAccent: '#0c831f',
+  headerSkyMode: 'auto',
   showCategoriesBar: true,
   showStoreSelector: true,
   showLoginButton: true,

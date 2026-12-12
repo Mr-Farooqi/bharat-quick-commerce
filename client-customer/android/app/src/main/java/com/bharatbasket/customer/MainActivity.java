@@ -30,6 +30,20 @@ public class MainActivity extends BridgeActivity {
                 return "{}";
             }
         }
+
+        @JavascriptInterface
+        public void setStatusBarTheme(final String hexColor, final boolean darkIcons) {
+            runOnUiThread(() -> {
+                try {
+                    getWindow().setStatusBarColor(Color.parseColor(hexColor));
+                    WindowInsetsControllerCompat controller =
+                            WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                    if (controller != null) {
+                        controller.setAppearanceLightStatusBars(darkIcons);
+                    }
+                } catch (Exception ignored) {}
+            });
+        }
     }
 
     @Override

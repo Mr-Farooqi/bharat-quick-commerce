@@ -39,6 +39,11 @@ const CustomerAppConfigSchema = new mongoose.Schema(
     deliveryAvgMins: { type: String, default: '10' },
     pageBackground: { type: String, default: '#F4F6FB' },
     primaryAccent: { type: String, default: '#0c831f' },
+    headerSkyMode: {
+      type: String,
+      enum: ['auto', 'morning', 'afternoon', 'evening', 'night'],
+      default: 'auto',
+    },
 
     // UI Visibility Controls
     showCategoriesBar: { type: Boolean, default: true },

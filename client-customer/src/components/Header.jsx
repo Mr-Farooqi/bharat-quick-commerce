@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Search,
   User,
@@ -17,6 +17,55 @@ import { useLocation } from '../context/LocationContext';
 import { useShop } from '../context/ShopContext';
 import { useConfig } from '../context/ConfigContext';
 
+/**
+ * Resolves the active time-of-day key based on device local hour (or Admin override).
+ * - Morning   (5 AM - 11:59 AM): Yellowish sky
+ * - Afternoon (12 PM - 4:59 PM): Orange sky
+ * - Evening   (5 PM - 7:59 PM): Light Orange sky
+ * - Night     (8 PM - 4:59 AM): Dark Gray sky
+ */
+function resolveSkyKey(mode = 'auto') {
+  if (mode && ['morning', 'afternoon', 'evening', 'night'].includes(mode)) {
+    return mode;
+  }
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 12) return 'morning';
+  if (hour >= 12 && hour < 17) return 'afternoon';
+  if (hour >= 17 && hour < 20) return 'evening';
+  return 'night';
+}
+
+const SKY_THEMES = {
+  morning: {
+    gradient: 'linear-gradient(180deg, #EAB308 0%, #FACC15 44%, #FEF08A 82%, #FFFFFF 100%)',
+    statusBarHex: '#EAB308',
+    darkStatusIcons: true,
+    isDarkBg: false,
+    skylineFill: 'rgba(133, 77, 14, 0.14)',
+  },
+  afternoon: {
+    gradient: 'linear-gradient(180deg, #C2410C 0%, #EA580C 44%, #FB923C 82%, #FFFFFF 100%)',
+    statusBarHex: '#C2410C',
+    darkStatusIcons: false,
+    isDarkBg: true,
+    skylineFill: 'rgba(124, 45, 18, 0.20)',
+  },
+  evening: {
+    gradient: 'linear-gradient(180deg, #FB923C 0%, #FDBA74 46%, #FFEDD5 82%, #FFFFFF 100%)',
+    statusBarHex: '#FB923C',
+    darkStatusIcons: true,
+    isDarkBg: false,
+    skylineFill: 'rgba(154, 52, 18, 0.14)',
+  },
+  night: {
+    gradient: 'linear-gradient(180deg, #10141c 0%, #232833 44%, #6a717d 82%, #FFFFFF 100%)',
+    statusBarHex: '#10141C',
+    darkStatusIcons: false,
+    isDarkBg: true,
+    skylineFill: 'rgba(15, 23, 42, 0.22)',
+  },
+};
+
 const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
   const { user, logout } = useAuth();
   const { location, setShowLocationModal } = useLocation();
@@ -26,7 +75,30 @@ const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
   const [showUserDropdown, setShowUserDropdown] = useState(false);
   const [showShopDropdown, setShowShopDropdown] = useState(false);
   const [listening, setListening] = useState(false);
+  const [skyKey, setSkyKey] = useState(() => resolveSkyKey(config?.headerSkyMode));
   const inputRef = useRef(null);
+
+  // Sync sky theme immediately on Admin override or every 60s on device clock change
+  useEffect(() => {
+    setSkyKey(resolveSkyKey(config?.headerSkyMode));
+    const timer = setInterval(() => {
+      setSkyKey(resolveSkyKey(config?.headerSkyMode));
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [config?.headerSkyMode]);
+
+  const theme = SKY_THEMES[skyKey] || SKY_THEMES.night;
+
+  // Keep native Android status bar color matched to the active sky theme
+  useEffect(() => {
+    try {
+      if (typeof window !== 'undefined' && window.BharatAndroid?.setStatusBarTheme) {
+        window.BharatAndroid.setStatusBarTheme(theme.statusBarHex, theme.darkStatusIcons);
+      }
+    } catch {
+      // ignore on web
+    }
+  }, [theme.statusBarHex, theme.darkStatusIcons]);
 
   const handleVoiceSearch = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -58,39 +130,77 @@ const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
     ? `${location.gali}, ${location.area || location.city}`
     : [location.title, location.city].filter(Boolean).join(', ');
 
+  const textPrimary = theme.isDarkBg ? 'text-white' : 'text-slate-950';
+  const textMuted = theme.isDarkBg ? 'text-white/95' : 'text-slate-900/90';
+  const pillSurface = theme.isDarkBg
+    ? 'bg-black/45 hover:bg-black/65 border-white/20 text-white'
+    : 'bg-white/65 hover:bg-white/85 border-slate-900/15 text-slate-900';
+
   return (
     <header
-      className="relative z-40 overflow-visible"
-      style={{
-        background:
-          'linear-gradient(180deg, #10141c 0%, #232833 44%, #6a717d 82%, #ffffff 100%)',
-      }}
+      className="relative z-40 overflow-visible transition-all duration-500"
+      style={{ background: theme.gradient }}
     >
-      {/* Night-Sky Atmospheric Stars, Moon & City Skyline Overlay */}
+      {/* Dynamic Time-of-Day Sky SVG (Sun/Moon, Clouds/Stars, City Skyline) */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
         <svg
-          className="w-full h-full opacity-60"
+          className="w-full h-full opacity-65"
           viewBox="0 0 400 210"
           preserveAspectRatio="xMidYMid slice"
           xmlns="http://www.w3.org/2000/svg"
         >
-          {/* Soft Glowing Moon */}
-          <circle cx="328" cy="48" r="14" fill="rgba(226, 232, 240, 0.35)" />
-          <circle cx="328" cy="48" r="22" fill="rgba(226, 232, 240, 0.08)" />
+          {skyKey === 'night' && (
+            <>
+              <circle cx="328" cy="48" r="14" fill="rgba(226, 232, 240, 0.35)" />
+              <circle cx="328" cy="48" r="22" fill="rgba(226, 232, 240, 0.08)" />
+              <circle cx="62" cy="18" r="1.1" fill="#ffffff" opacity="0.7" />
+              <circle cx="145" cy="28" r="1.4" fill="#ffffff" opacity="0.8" />
+              <circle cx="222" cy="14" r="1.2" fill="#ffffff" opacity="0.75" />
+              <circle cx="285" cy="36" r="1" fill="#ffffff" opacity="0.6" />
+              <circle cx="368" cy="24" r="1.3" fill="#ffffff" opacity="0.85" />
+              <circle cx="95" cy="52" r="0.9" fill="#ffffff" opacity="0.5" />
+              <circle cx="195" cy="44" r="1" fill="#ffffff" opacity="0.6" />
+            </>
+          )}
 
-          {/* Twinkling Stars */}
-          <circle cx="62" cy="18" r="1.1" fill="#ffffff" opacity="0.7" />
-          <circle cx="145" cy="28" r="1.4" fill="#ffffff" opacity="0.8" />
-          <circle cx="222" cy="14" r="1.2" fill="#ffffff" opacity="0.75" />
-          <circle cx="285" cy="36" r="1" fill="#ffffff" opacity="0.6" />
-          <circle cx="368" cy="24" r="1.3" fill="#ffffff" opacity="0.85" />
-          <circle cx="95" cy="52" r="0.9" fill="#ffffff" opacity="0.5" />
-          <circle cx="195" cy="44" r="1" fill="#ffffff" opacity="0.6" />
+          {skyKey === 'morning' && (
+            <>
+              {/* Bright Morning Rising Sun & Soft Glow */}
+              <circle cx="324" cy="52" r="16" fill="rgba(255, 255, 255, 0.65)" />
+              <circle cx="324" cy="52" r="28" fill="rgba(255, 255, 255, 0.22)" />
+              <circle cx="324" cy="52" r="40" fill="rgba(255, 255, 255, 0.09)" />
+              {/* Soft Morning Clouds */}
+              <ellipse cx="115" cy="44" rx="28" ry="8" fill="rgba(255, 255, 255, 0.32)" />
+              <ellipse cx="235" cy="32" rx="22" ry="6" fill="rgba(255, 255, 255, 0.26)" />
+            </>
+          )}
 
-          {/* Faint City Skyline Silhouette */}
+          {skyKey === 'afternoon' && (
+            <>
+              {/* High Radiant Afternoon Sun & Soft Clouds */}
+              <circle cx="320" cy="38" r="15" fill="rgba(254, 240, 138, 0.55)" />
+              <circle cx="320" cy="38" r="26" fill="rgba(254, 240, 138, 0.18)" />
+              <ellipse cx="135" cy="38" rx="30" ry="8" fill="rgba(255, 255, 255, 0.22)" />
+              <ellipse cx="255" cy="58" rx="24" ry="7" fill="rgba(255, 255, 255, 0.18)" />
+            </>
+          )}
+
+          {skyKey === 'evening' && (
+            <>
+              {/* Warm Sunset Orb Near Horizon */}
+              <circle cx="325" cy="78" r="18" fill="rgba(255, 255, 255, 0.55)" />
+              <circle cx="325" cy="78" r="32" fill="rgba(255, 237, 213, 0.28)" />
+              <ellipse cx="120" cy="48" rx="32" ry="7" fill="rgba(255, 255, 255, 0.25)" />
+              {/* Evening Birds Silhouette */}
+              <path d="M240 42 Q245 36 250 42 Q255 36 260 42" stroke="rgba(124, 45, 18, 0.35)" strokeWidth="1.4" fill="none" />
+              <path d="M268 33 Q272 28 276 33 Q280 28 284 33" stroke="rgba(124, 45, 18, 0.3)" strokeWidth="1.2" fill="none" />
+            </>
+          )}
+
+          {/* City Skyline Silhouette */}
           <path
             d="M0 165 L0 128 L22 128 L22 115 L44 115 L44 134 L62 134 L62 106 L88 106 L88 130 L114 130 L114 112 L138 112 L138 136 L165 136 L165 100 L195 100 L195 132 L224 132 L224 114 L254 114 L254 138 L282 138 L282 104 L310 104 L310 128 L336 128 L336 112 L364 112 L364 130 L400 130 L400 165 Z"
-            fill="rgba(15, 23, 42, 0.22)"
+            fill={theme.skylineFill}
           />
         </svg>
       </div>
@@ -104,9 +214,9 @@ const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
               alt={`${config.brandPrefix}${config.brandSuffix}`}
               className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg object-contain shadow-md"
             />
-            <span className="text-sm sm:text-base font-extrabold tracking-tight text-white drop-shadow-xs">
+            <span className={`text-sm sm:text-base font-extrabold tracking-tight ${textPrimary}`}>
               {config.brandPrefix}
-              {config.brandSuffix} <span className="font-bold text-white/95">in</span>
+              {config.brandSuffix} <span className="font-bold opacity-90">in</span>
             </span>
           </div>
 
@@ -116,17 +226,23 @@ const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
               <button
                 type="button"
                 onClick={() => setShowShopDropdown(!showShopDropdown)}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/45 hover:bg-black/65 border border-white/20 text-white text-[11px] font-bold backdrop-blur-sm transition-all cursor-pointer"
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold backdrop-blur-sm transition-all cursor-pointer ${pillSurface}`}
                 title={`Browse partner stores within ${radiusKm}km`}
               >
-                <Store className="w-3 h-3 text-emerald-400 shrink-0" />
+                <Store className={`w-3 h-3 shrink-0 ${theme.isDarkBg ? 'text-emerald-400' : 'text-emerald-700'}`} />
                 <span className="truncate max-w-[115px] sm:max-w-[180px]">
                   {activeShop ? activeShop.name : `${shops.length} Stores`}
                 </span>
-                <span className="text-[9px] font-black px-1 rounded bg-emerald-500/25 text-emerald-300">
+                <span
+                  className={`text-[9px] font-black px-1 rounded ${
+                    theme.isDarkBg
+                      ? 'bg-emerald-500/25 text-emerald-300'
+                      : 'bg-emerald-700/15 text-emerald-900'
+                  }`}
+                >
                   &le;{radiusKm}km
                 </span>
-                <ChevronDown className="w-3 h-3 text-white/80 shrink-0" />
+                <ChevronDown className="w-3 h-3 opacity-80 shrink-0" />
               </button>
 
               {showShopDropdown && (
@@ -235,11 +351,17 @@ const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
         <div className="mt-1 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-none">
+              <h1 className={`text-2xl sm:text-3xl font-black tracking-tight leading-none ${textPrimary}`}>
                 {config.deliveryAvgMins || '10'} minutes
               </h1>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-950/65 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold shadow-xs">
-                <Clock className="w-3 h-3 text-amber-400" />
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-extrabold shadow-xs ${
+                  theme.isDarkBg
+                    ? 'bg-amber-950/65 border-amber-500/35 text-amber-300'
+                    : 'bg-slate-900/15 border-slate-900/20 text-slate-950'
+                }`}
+              >
+                <Clock className={`w-3 h-3 ${theme.isDarkBg ? 'text-amber-400' : 'text-slate-900'}`} />
                 <span>24/7</span>
               </span>
             </div>
@@ -248,14 +370,14 @@ const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
             <button
               type="button"
               onClick={() => setShowLocationModal(true)}
-              className="mt-1 flex items-center gap-1 text-left text-xs sm:text-sm font-medium text-white/95 hover:text-white transition-colors max-w-full cursor-pointer group"
+              className={`mt-1 flex items-center gap-1 text-left text-xs sm:text-sm font-medium transition-colors max-w-full cursor-pointer group ${textMuted}`}
             >
               <span className="truncate max-w-[260px] sm:max-w-md">{displayAddress}</span>
-              <ChevronDown className="w-4 h-4 text-white/90 shrink-0 group-hover:translate-y-0.5 transition-transform" />
+              <ChevronDown className="w-4 h-4 shrink-0 group-hover:translate-y-0.5 transition-transform" />
             </button>
           </div>
 
-          {/* Circular Dark Frosted User Account / Login Button */}
+          {/* Circular User Account / Login Button */}
           {config.showLoginButton !== false && (
             <div className="relative shrink-0">
               {user ? (
@@ -263,7 +385,11 @@ const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
                   <button
                     type="button"
                     onClick={() => setShowUserDropdown(!showUserDropdown)}
-                    className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black/55 hover:bg-black/75 border border-white/25 text-white font-black flex items-center justify-center shadow-lg backdrop-blur-sm transition-all cursor-pointer"
+                    className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full border font-black flex items-center justify-center shadow-lg backdrop-blur-sm transition-all cursor-pointer ${
+                      theme.isDarkBg
+                        ? 'bg-black/55 hover:bg-black/75 border-white/25 text-white'
+                        : 'bg-slate-950/85 hover:bg-slate-950 border-slate-900/20 text-yellow-400'
+                    }`}
                     title={user.name}
                   >
                     <span className="text-sm font-black text-yellow-400">
@@ -311,7 +437,11 @@ const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
                   type="button"
                   onClick={onOpenLogin}
                   aria-label="Login"
-                  className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black/55 hover:bg-black/75 border border-white/25 text-white flex items-center justify-center shadow-lg backdrop-blur-sm transition-all cursor-pointer"
+                  className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full border flex items-center justify-center shadow-lg backdrop-blur-sm transition-all cursor-pointer ${
+                    theme.isDarkBg
+                      ? 'bg-black/55 hover:bg-black/75 border-white/25 text-white'
+                      : 'bg-slate-950/85 hover:bg-slate-950 border-slate-900/20 text-white'
+                  }`}
                 >
                   <User className="w-5 h-5 text-white fill-white/90" />
                 </button>

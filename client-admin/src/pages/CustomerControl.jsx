@@ -435,6 +435,34 @@ const CustomerControl = () => {
             </div>
 
             <div>
+              <label className="text-xs font-bold text-slate-700 block mb-2">
+                Header Sky Time Theme (Auto-changes Morning / Afternoon / Evening / Night)
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {[
+                  { id: 'auto', label: 'Auto (By Clock)' },
+                  { id: 'morning', label: '🌅 Morning (Yellow)' },
+                  { id: 'afternoon', label: '☀️ Afternoon (Orange)' },
+                  { id: 'evening', label: '🌇 Evening (Light Orange)' },
+                  { id: 'night', label: '🌙 Night (Gray)' },
+                ].map((sky) => (
+                  <button
+                    key={sky.id}
+                    type="button"
+                    onClick={() => updateField('headerSkyMode', sky.id)}
+                    className={`px-3 py-2 rounded-xl border text-xs font-extrabold transition-all cursor-pointer ${
+                      (config.headerSkyMode || 'auto') === sky.id
+                        ? 'bg-slate-900 text-yellow-400 border-slate-900 shadow-sm'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {sky.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
               <label className="text-xs font-bold text-slate-700 block mb-2">Banner Theme</label>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                 {BANNER_THEMES.map((t) => (
