@@ -21,6 +21,12 @@ export const DEFAULT_CUSTOMER_CONFIG = {
   pageBackground: '#F4F6FB',
   primaryAccent: '#0c831f',
   headerSkyMode: 'auto',
+  headerSkySchedule: {
+    morningStart: '05:00',
+    afternoonStart: '12:00',
+    eveningStart: '17:00',
+    nightStart: '20:00',
+  },
   showCategoriesBar: true,
   showStoreSelector: true,
   showLoginButton: true,
@@ -44,12 +50,26 @@ const ConfigContext = createContext({
   refreshConfig: () => {},
 });
 
+const mergeCustomerConfig = (incoming) => {
+  if (!incoming || typeof incoming !== 'object') return DEFAULT_CUSTOMER_CONFIG;
+  return {
+    ...DEFAULT_CUSTOMER_CONFIG,
+    ...incoming,
+    headerSkySchedule: {
+      ...DEFAULT_CUSTOMER_CONFIG.headerSkySchedule,
+      ...(incoming.headerSkySchedule && typeof incoming.headerSkySchedule === 'object'
+        ? incoming.headerSkySchedule
+        : {}),
+    },
+  };
+};
+
 export const ConfigProvider = ({ children }) => {
   const [config, setConfig] = useState(() => {
     try {
       const cached = localStorage.getItem('bharat_customer_live_config');
       if (cached) {
-        return { ...DEFAULT_CUSTOMER_CONFIG, ...JSON.parse(cached) };
+        return mergeCustomerConfig(JSON.parse(cached));
       }
     } catch {}
     return DEFAULT_CUSTOMER_CONFIG;
@@ -57,7 +77,7 @@ export const ConfigProvider = ({ children }) => {
 
   const applyConfig = (incoming) => {
     if (!incoming || typeof incoming !== 'object') return;
-    const merged = { ...DEFAULT_CUSTOMER_CONFIG, ...incoming };
+    const merged = mergeCustomerConfig(incoming);
     setConfig(merged);
     try {
       localStorage.setItem('bharat_customer_live_config', JSON.stringify(merged));

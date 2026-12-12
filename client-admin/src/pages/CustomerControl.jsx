@@ -14,8 +14,62 @@ import {
   RefreshCw,
   Sparkles,
   Smartphone,
-  ShieldAlert
+  ShieldAlert,
+  Clock
 } from 'lucide-react';
+
+const DEFAULT_SKY_SCHEDULE = {
+  morningStart: '05:00',
+  afternoonStart: '12:00',
+  eveningStart: '17:00',
+  nightStart: '20:00',
+};
+
+const SKY_SLOTS = [
+  { key: 'morningStart', themeKey: 'morning', label: '🌅 Morning (Yellow)', dot: 'bg-yellow-400', cardBg: 'bg-yellow-50/70 border-yellow-200' },
+  { key: 'afternoonStart', themeKey: 'afternoon', label: '☀️ Afternoon (Orange)', dot: 'bg-orange-600', cardBg: 'bg-orange-50/70 border-orange-200' },
+  { key: 'eveningStart', themeKey: 'evening', label: '🌇 Evening (Light Orange)', dot: 'bg-orange-300', cardBg: 'bg-amber-50/60 border-orange-200/80' },
+  { key: 'nightStart', themeKey: 'night', label: '🌙 Night (Gray)', dot: 'bg-slate-700', cardBg: 'bg-slate-100/80 border-slate-300' },
+];
+
+function timeToMinutes(hhmm) {
+  const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(hhmm || '').trim());
+  return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+}
+
+function format12Hour(totalMins) {
+  const minsInDay = ((totalMins % 1440) + 1440) % 1440;
+  const h24 = Math.floor(minsInDay / 60);
+  const mm = String(minsInDay % 60).padStart(2, '0');
+  const period = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${String(h12).padStart(2, '0')}:${mm} ${period}`;
+}
+
+function computeSkyRanges(schedule) {
+  const merged = { ...DEFAULT_SKY_SCHEDULE, ...(schedule || {}) };
+  const sorted = SKY_SLOTS.map((slot) => ({
+    ...slot,
+    startMins: timeToMinutes(merged[slot.key]),
+  })).sort((a, b) => a.startMins - b.startMins);
+
+  const now = new Date();
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  let activeKey = sorted[sorted.length - 1].themeKey;
+  for (const s of sorted) {
+    if (nowMins >= s.startMins) activeKey = s.themeKey;
+  }
+
+  const rangeMap = {};
+  for (let i = 0; i < sorted.length; i += 1) {
+    const curr = sorted[i];
+    const next = sorted[(i + 1) % sorted.length];
+    const endMins = next.startMins - 1;
+    rangeMap[curr.key] = `${format12Hour(curr.startMins)} – ${format12Hour(endMins)}`;
+  }
+
+  return { rangeMap, activeKey };
+}
 
 const BANNER_THEMES = [
   { id: 'amber', label: 'Amber Gold', preview: 'from-amber-400 via-yellow-400 to-amber-300 text-slate-950' },
@@ -434,8 +488,8 @@ const CustomerControl = () => {
               </label>
             </div>
 
-            <div>
-              <label className="text-xs font-bold text-slate-700 block mb-2">
+            <div className="space-y-3">
+              <label className="text-xs font-bold text-slate-700 block">
                 Header Sky Time Theme (Auto-changes Morning / Afternoon / Evening / Night)
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
@@ -460,6 +514,69 @@ const CustomerControl = () => {
                   </button>
                 ))}
               </div>
+
+              {(() => {
+                const currentSchedule = { ...DEFAULT_SKY_SCHEDULE, ...(config.headerSkySchedule || {}) };
+                const { rangeMap, activeKey } = computeSkyRanges(currentSchedule);
+                const updateSkyTime = (key, value) => {
+                  updateField('headerSkySchedule', {
+                    ...currentSchedule,
+                    [key]: value,
+                  });
+                };
+
+                return (
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Clock className="w-4 h-4 text-slate-700" />
+                        <span className="text-xs font-black text-slate-800 uppercase tracking-wide">
+                          Auto-Switch Sky Timings (24-Hour Schedule)
+                        </span>
+                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 capitalize">
+                          Now by clock: {activeKey}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => updateField('headerSkySchedule', { ...DEFAULT_SKY_SCHEDULE })}
+                        className="text-[11px] font-bold text-slate-600 hover:text-slate-900 underline cursor-pointer"
+                      >
+                        Reset Default Timings
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      {SKY_SLOTS.map((slot) => (
+                        <div key={slot.key} className={`rounded-xl border p-3 space-y-1.5 ${slot.cardBg}`}>
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-xs font-extrabold text-slate-900">{slot.label}</span>
+                            <span className={`w-2.5 h-2.5 rounded-full ${slot.dot}`} />
+                          </div>
+                          <label className="block text-[10px] font-bold text-slate-600 uppercase">
+                            Starts At
+                          </label>
+                          <input
+                            type="time"
+                            value={currentSchedule[slot.key] || DEFAULT_SKY_SCHEDULE[slot.key]}
+                            onChange={(e) => updateSkyTime(slot.key, e.target.value)}
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-slate-900"
+                          />
+                          <div className="text-[10px] font-bold text-slate-700 pt-0.5">
+                            Active: {rangeMap[slot.key]}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {(config.headerSkyMode || 'auto') !== 'auto' && (
+                      <p className="text-[11px] font-semibold text-amber-800 bg-amber-100/80 border border-amber-200 rounded-xl px-3 py-1.5">
+                        Note: Manual theme override (<strong className="capitalize">{config.headerSkyMode}</strong>) is selected above. Select <strong>Auto (By Clock)</strong> so customers see themes switch automatically using these timings.
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             <div>

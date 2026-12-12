@@ -17,22 +17,52 @@ import { useLocation } from '../context/LocationContext';
 import { useShop } from '../context/ShopContext';
 import { useConfig } from '../context/ConfigContext';
 
+const DEFAULT_SKY_SCHEDULE = {
+  morningStart: '05:00',
+  afternoonStart: '12:00',
+  eveningStart: '17:00',
+  nightStart: '20:00',
+};
+
+function parseTimeToMinutes(hhmm, fallback) {
+  const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(hhmm || '').trim());
+  if (match) {
+    return Number(match[1]) * 60 + Number(match[2]);
+  }
+  const fbMatch = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(fallback);
+  return fbMatch ? Number(fbMatch[1]) * 60 + Number(fbMatch[2]) : 0;
+}
+
 /**
- * Resolves the active time-of-day key based on device local hour (or Admin override).
- * - Morning   (5 AM - 11:59 AM): Yellowish sky
- * - Afternoon (12 PM - 4:59 PM): Orange sky
- * - Evening   (5 PM - 7:59 PM): Light Orange sky
- * - Night     (8 PM - 4:59 AM): Dark Gray sky
+ * Resolves the active time-of-day key based on device local time + Admin schedule (or Admin override).
+ * Default schedule:
+ * - Morning   (05:00 - 11:59): Yellowish sky
+ * - Afternoon (12:00 - 16:59): Orange sky
+ * - Evening   (17:00 - 19:59): Light Orange sky
+ * - Night     (20:00 - 04:59): Dark Gray sky
  */
-function resolveSkyKey(mode = 'auto') {
+function resolveSkyKey(mode = 'auto', schedule = DEFAULT_SKY_SCHEDULE) {
   if (mode && ['morning', 'afternoon', 'evening', 'night'].includes(mode)) {
     return mode;
   }
-  const hour = new Date().getHours();
-  if (hour >= 5 && hour < 12) return 'morning';
-  if (hour >= 12 && hour < 17) return 'afternoon';
-  if (hour >= 17 && hour < 20) return 'evening';
-  return 'night';
+  const merged = { ...DEFAULT_SKY_SCHEDULE, ...(schedule || {}) };
+  const phases = [
+    { key: 'morning', startMins: parseTimeToMinutes(merged.morningStart, '05:00') },
+    { key: 'afternoon', startMins: parseTimeToMinutes(merged.afternoonStart, '12:00') },
+    { key: 'evening', startMins: parseTimeToMinutes(merged.eveningStart, '17:00') },
+    { key: 'night', startMins: parseTimeToMinutes(merged.nightStart, '20:00') },
+  ].sort((a, b) => a.startMins - b.startMins);
+
+  const now = new Date();
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+
+  let active = phases[phases.length - 1].key;
+  for (const phase of phases) {
+    if (nowMins >= phase.startMins) {
+      active = phase.key;
+    }
+  }
+  return active;
 }
 
 const SKY_THEMES = {
@@ -75,17 +105,19 @@ const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
   const [showUserDropdown, setShowUserDropdown] = useState(false);
   const [showShopDropdown, setShowShopDropdown] = useState(false);
   const [listening, setListening] = useState(false);
-  const [skyKey, setSkyKey] = useState(() => resolveSkyKey(config?.headerSkyMode));
+  const [skyKey, setSkyKey] = useState(() =>
+    resolveSkyKey(config?.headerSkyMode, config?.headerSkySchedule)
+  );
   const inputRef = useRef(null);
 
-  // Sync sky theme immediately on Admin override or every 60s on device clock change
+  // Sync sky theme immediately on Admin override/schedule change or every 15s on device clock change
   useEffect(() => {
-    setSkyKey(resolveSkyKey(config?.headerSkyMode));
+    setSkyKey(resolveSkyKey(config?.headerSkyMode, config?.headerSkySchedule));
     const timer = setInterval(() => {
-      setSkyKey(resolveSkyKey(config?.headerSkyMode));
-    }, 60000);
+      setSkyKey(resolveSkyKey(config?.headerSkyMode, config?.headerSkySchedule));
+    }, 15000);
     return () => clearInterval(timer);
-  }, [config?.headerSkyMode]);
+  }, [config?.headerSkyMode, config?.headerSkySchedule]);
 
   const theme = SKY_THEMES[skyKey] || SKY_THEMES.night;
 

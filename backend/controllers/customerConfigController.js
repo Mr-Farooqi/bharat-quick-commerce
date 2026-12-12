@@ -20,6 +20,12 @@ const DEFAULT_CONFIG = {
   pageBackground: '#F4F6FB',
   primaryAccent: '#0c831f',
   headerSkyMode: 'auto',
+  headerSkySchedule: {
+    morningStart: '05:00',
+    afternoonStart: '12:00',
+    eveningStart: '17:00',
+    nightStart: '20:00',
+  },
   showCategoriesBar: true,
   showStoreSelector: true,
   showLoginButton: true,
@@ -83,9 +89,22 @@ exports.updateCustomerConfig = async (req, res, next) => {
     const config = await getOrCreateCustomerConfig();
     const allowedFields = Object.keys(DEFAULT_CONFIG).filter((k) => k !== 'configKey' && k !== 'updatedBy');
 
+    const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
     for (const field of allowedFields) {
       if (req.body[field] !== undefined) {
-        config[field] = req.body[field];
+        if (field === 'headerSkySchedule' && typeof req.body[field] === 'object' && req.body[field] !== null) {
+          const prev = config.headerSkySchedule || DEFAULT_CONFIG.headerSkySchedule;
+          const nextSched = {};
+          for (const key of ['morningStart', 'afternoonStart', 'eveningStart', 'nightStart']) {
+            const val = String(req.body[field][key] || '').trim();
+            nextSched[key] = TIME_RE.test(val)
+              ? val
+              : (TIME_RE.test(prev[key]) ? prev[key] : DEFAULT_CONFIG.headerSkySchedule[key]);
+          }
+          config.headerSkySchedule = nextSched;
+        } else {
+          config[field] = req.body[field];
+        }
       }
     }
 

@@ -44,6 +44,12 @@ const CustomerAppConfigSchema = new mongoose.Schema(
       enum: ['auto', 'morning', 'afternoon', 'evening', 'night'],
       default: 'auto',
     },
+    headerSkySchedule: {
+      morningStart: { type: String, default: '05:00' },
+      afternoonStart: { type: String, default: '12:00' },
+      eveningStart: { type: String, default: '17:00' },
+      nightStart: { type: String, default: '20:00' },
+    },
 
     // UI Visibility Controls
     showCategoriesBar: { type: Boolean, default: true },
