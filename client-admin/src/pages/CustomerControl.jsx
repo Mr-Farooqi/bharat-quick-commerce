@@ -84,12 +84,81 @@ function computeSkyRanges(schedule) {
 }
 
 const BANNER_THEMES = [
-  { id: 'amber', label: 'Amber Gold', preview: 'from-amber-400 via-yellow-400 to-amber-300 text-slate-950' },
-  { id: 'emerald', label: 'Emerald Fresh', preview: 'from-emerald-500 via-emerald-600 to-teal-600 text-white' },
-  { id: 'indigo', label: 'Royal Indigo', preview: 'from-indigo-600 via-violet-600 to-purple-600 text-white' },
-  { id: 'rose', label: 'Berry Rose', preview: 'from-rose-500 via-pink-500 to-orange-400 text-white' },
-  { id: 'dark', label: 'Midnight Pro', preview: 'from-slate-900 via-slate-800 to-slate-950 text-white' },
+  { id: 'amber', label: 'Amber Gold', preview: 'from-amber-400 via-yellow-400 to-amber-300 text-slate-950', c1: '#fbbf24', c2: '#fcd34d', darkText: true },
+  { id: 'emerald', label: 'Emerald Fresh', preview: 'from-emerald-500 via-emerald-600 to-teal-600 text-white', c1: '#059669', c2: '#14b8a6', darkText: false },
+  { id: 'indigo', label: 'Royal Indigo', preview: 'from-indigo-600 via-violet-600 to-purple-600 text-white', c1: '#4f46e5', c2: '#9333ea', darkText: false },
+  { id: 'rose', label: 'Berry Rose', preview: 'from-rose-500 via-pink-500 to-orange-400 text-white', c1: '#f43f5e', c2: '#fb923c', darkText: false },
+  { id: 'dark', label: 'Midnight Pro', preview: 'from-slate-900 via-slate-800 to-slate-950 text-white', c1: '#0f172a', c2: '#1e293b', darkText: false },
 ];
+
+const PALETTE_SWATCHES = [
+  { hex: '#ef4444', end: '#f97316', name: 'Red Flame' },
+  { hex: '#f97316', end: '#facc15', name: 'Sunset Orange' },
+  { hex: '#f59e0b', end: '#fde047', name: 'Golden Yellow' },
+  { hex: '#16a34a', end: '#4ade80', name: 'Fresh Green' },
+  { hex: '#0c831f', end: '#15803d', name: 'Bharat Green' },
+  { hex: '#0d9488', end: '#2dd4bf', name: 'Ocean Teal' },
+  { hex: '#2563eb', end: '#38bdf8', name: 'Sky Blue' },
+  { hex: '#7c3aed', end: '#ec4899', name: 'Vibrant Violet' },
+  { hex: '#db2777', end: '#fb7185', name: 'Hot Pink' },
+  { hex: '#1e293b', end: '#475569', name: 'Slate Charcoal' },
+  { hex: '#000000', end: '#18181b', name: 'Jet Black' },
+  { hex: '#ffffff', end: '#f1f5f9', name: 'Clean White' },
+];
+
+function hexToRgb(hex) {
+  const clean = String(hex || '').replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return { r: 251, g: 191, b: 36 };
+  return {
+    r: parseInt(clean.slice(0, 2), 16),
+    g: parseInt(clean.slice(2, 4), 16),
+    b: parseInt(clean.slice(4, 6), 16),
+  };
+}
+
+function getBannerPresentation(banner) {
+  const opacityPct = Math.min(100, Math.max(0, Number(banner?.bgOpacity ?? 100)));
+  const alpha = opacityPct / 100;
+
+  let c1;
+  let c2;
+  let presetDarkText = true;
+
+  if (banner?.theme === 'custom') {
+    c1 = /^#[0-9a-fA-F]{6}$/.test(banner.customBgColor || '') ? banner.customBgColor : '#7c3aed';
+    c2 = /^#[0-9a-fA-F]{6}$/.test(banner.customBgColorEnd || '') ? banner.customBgColorEnd : c1;
+  } else {
+    const preset = BANNER_THEMES.find((t) => t.id === banner?.theme) || BANNER_THEMES[0];
+    c1 = preset.c1;
+    c2 = preset.c2;
+    presetDarkText = preset.darkText;
+  }
+
+  const rgb1 = hexToRgb(c1);
+  const rgb2 = hexToRgb(c2);
+  const background = `linear-gradient(135deg, rgba(${rgb1.r}, ${rgb1.g}, ${rgb1.b}, ${alpha}), rgba(${rgb2.r}, ${rgb2.g}, ${rgb2.b}, ${alpha}))`;
+
+  let useDarkText;
+  if (banner?.customTextColor === 'dark') {
+    useDarkText = true;
+  } else if (banner?.customTextColor === 'light') {
+    useDarkText = false;
+  } else if (banner?.theme !== 'custom' && opacityPct >= 65) {
+    useDarkText = presetDarkText;
+  } else {
+    const midR = ((rgb1.r + rgb2.r) / 2) * alpha + 244 * (1 - alpha);
+    const midG = ((rgb1.g + rgb2.g) / 2) * alpha + 246 * (1 - alpha);
+    const midB = ((rgb1.b + rgb2.b) / 2) * alpha + 251 * (1 - alpha);
+    const luminance = (0.299 * midR + 0.587 * midG + 0.114 * midB) / 255;
+    useDarkText = luminance > 0.6;
+  }
+
+  return {
+    style: { background },
+    textClass: useDarkText ? 'text-slate-950' : 'text-white',
+    subtitleClass: useDarkText ? 'text-slate-800/90' : 'text-white/90',
+  };
+}
 
 const ANNOUNCEMENT_COLORS = [
   { hex: '#064e3b', label: 'Emerald Dark' },
@@ -223,8 +292,7 @@ const CustomerControl = () => {
   const safePreviewIdx =
     activePreviewBanners.length > 0 ? previewBannerIdx % activePreviewBanners.length : 0;
   const previewBanner = activePreviewBanners[safePreviewIdx] || bannersList[0];
-  const selectedTheme =
-    BANNER_THEMES.find((t) => t.id === (previewBanner?.theme || config.bannerTheme)) || BANNER_THEMES[0];
+  const previewPresentation = getBannerPresentation(previewBanner);
 
   const setBanners = (nextBanners) => {
     const first = nextBanners[0];
@@ -233,7 +301,9 @@ const CustomerControl = () => {
       promoBanners: nextBanners,
       ...(first
         ? {
-            bannerTheme: first.theme,
+            bannerTheme: ['amber', 'emerald', 'indigo', 'rose', 'dark'].includes(first.theme)
+              ? first.theme
+              : 'amber',
             bannerBadge: first.badge,
             bannerTitle: first.title,
             bannerSubtitle: first.subtitle,
@@ -259,6 +329,10 @@ const CustomerControl = () => {
       imageUrl: '',
       imageFit: 'cover',
       theme: nextTheme,
+      customBgColor: '#7c3aed',
+      customBgColorEnd: '#ec4899',
+      bgOpacity: 100,
+      customTextColor: 'auto',
       badge: `Special Offer #${nextNum}`,
       title: 'Flat ₹50 Off on Fresh Fruits & Vegetables!',
       subtitle: 'Limited time festive savings delivered straight to your doorstep in minutes.',
@@ -282,6 +356,10 @@ const CustomerControl = () => {
       imageUrl: '',
       imageFit: 'cover',
       theme: 'amber',
+      customBgColor: '#fbbf24',
+      customBgColorEnd: '#fcd34d',
+      bgOpacity: 100,
+      customTextColor: 'auto',
       badge: '',
       title: `Ad Poster #${nextNum}`,
       subtitle: '',
@@ -504,7 +582,10 @@ const CustomerControl = () => {
               <div className="space-y-2">
                 <div className="relative rounded-2xl overflow-hidden shadow-xs">
                   {previewBanner.bannerType === 'image' ? (
-                    <div className={`bg-gradient-to-r ${selectedTheme.preview} relative flex items-center justify-center overflow-hidden min-h-[160px]`}>
+                    <div
+                      style={previewPresentation.style}
+                      className="relative flex items-center justify-center overflow-hidden min-h-[160px]"
+                    >
                       {previewBanner.imageUrl ? (
                         <img
                           src={previewBanner.imageUrl}
@@ -526,7 +607,10 @@ const CustomerControl = () => {
                       )}
                     </div>
                   ) : (
-                    <div className={`bg-gradient-to-r ${selectedTheme.preview} p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4`}>
+                    <div
+                      style={previewPresentation.style}
+                      className={`${previewPresentation.textClass} p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4`}
+                    >
                     <div className="space-y-1.5 max-w-lg">
                       {previewBanner.badge && (
                         <span className="px-2.5 py-0.5 rounded-full bg-slate-950/90 text-yellow-300 text-[10px] font-extrabold uppercase inline-block">
@@ -537,7 +621,9 @@ const CustomerControl = () => {
                         <h4 className="text-lg font-black leading-tight">{previewBanner.title}</h4>
                       )}
                       {previewBanner.subtitle && (
-                        <p className="text-xs opacity-90 font-medium">{previewBanner.subtitle}</p>
+                        <p className={`text-xs font-medium ${previewPresentation.subtitleClass}`}>
+                          {previewBanner.subtitle}
+                        </p>
                       )}
                       {previewBanner.ctaText && (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/95 text-slate-950 text-[10px] font-black uppercase">
@@ -891,7 +977,10 @@ const CustomerControl = () => {
                       {/* Banner Card Toolbar */}
                       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/80">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className={`w-3 h-7 rounded-full bg-gradient-to-b ${bTheme.preview} shrink-0`} />
+                          <span
+                            className="w-3 h-7 rounded-full shrink-0 border border-slate-300/60"
+                            style={getBannerPresentation(banner).style}
+                          />
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
                               <span className="text-xs font-black text-slate-900">
@@ -1127,12 +1216,18 @@ const CustomerControl = () => {
                         </div>
                       ) : (
                         <>
-                          {/* Banner Color Theme */}
-                      <div>
-                        <label className="text-xs font-bold text-slate-700 block mb-2">
-                          Banner Color Theme
-                        </label>
-                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                      {/* Banner Color Theme + Custom Color Palette & Opacity */}
+                      <div className="space-y-3 bg-white rounded-2xl border border-slate-200 p-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label className="text-xs font-black text-slate-800 uppercase tracking-wide">
+                            Banner Color &amp; Opacity
+                          </label>
+                          <span className="text-[11px] font-extrabold text-slate-600">
+                            Opacity: {banner.bgOpacity ?? 100}%
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
                           {BANNER_THEMES.map((t) => (
                             <button
                               key={t.id}
@@ -1148,7 +1243,185 @@ const CustomerControl = () => {
                               <span>{t.label}</span>
                             </button>
                           ))}
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateBannerAt(idx, {
+                                theme: 'custom',
+                                customBgColor: banner.customBgColor || '#7c3aed',
+                                customBgColorEnd: banner.customBgColorEnd || '#ec4899',
+                              })
+                            }
+                            className={`p-2 rounded-xl border bg-white text-center text-[11px] font-extrabold transition-all cursor-pointer ${
+                              banner.theme === 'custom'
+                                ? 'ring-2 ring-slate-900 border-slate-900 shadow-sm'
+                                : 'border-slate-200 opacity-85 hover:opacity-100'
+                            }`}
+                          >
+                            <div
+                              className="h-4 w-full rounded-md mb-1 border border-slate-200"
+                              style={{
+                                background: `linear-gradient(135deg, ${banner.customBgColor || '#7c3aed'}, ${
+                                  banner.customBgColorEnd || '#ec4899'
+                                })`,
+                              }}
+                            />
+                            <span>🎨 Custom Palette</span>
+                          </button>
                         </div>
+
+                        {/* Opacity Slider (works for ALL presets & custom colors) */}
+                        <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center gap-3">
+                          <label className="text-[11px] font-bold text-slate-700 shrink-0 min-w-[130px]">
+                            Background Opacity: <span className="text-slate-950 font-black">{banner.bgOpacity ?? 100}%</span>
+                          </label>
+                          <input
+                            type="range"
+                            min="10"
+                            max="100"
+                            step="5"
+                            value={banner.bgOpacity ?? 100}
+                            onChange={(e) => updateBannerAt(idx, { bgOpacity: Number(e.target.value) })}
+                            className="flex-1 accent-slate-900 cursor-pointer"
+                          />
+                        </div>
+
+                        {/* Custom Color Palette Picker & Text Contrast */}
+                        {banner.theme === 'custom' && (
+                          <div className="pt-3 border-t border-slate-100 space-y-3">
+                            <div>
+                              <span className="text-[11px] font-bold text-slate-600 block mb-1.5">
+                                Quick Color Swatches (1-click apply):
+                              </span>
+                              <div className="flex flex-wrap items-center gap-2">
+                                {PALETTE_SWATCHES.map((sw) => (
+                                  <button
+                                    key={sw.name}
+                                    type="button"
+                                    title={sw.name}
+                                    onClick={() =>
+                                      updateBannerAt(idx, {
+                                        theme: 'custom',
+                                        customBgColor: sw.hex,
+                                        customBgColorEnd: sw.end,
+                                      })
+                                    }
+                                    className={`w-7 h-7 rounded-full border-2 cursor-pointer transition-transform hover:scale-110 ${
+                                      banner.customBgColor?.toLowerCase() === sw.hex.toLowerCase()
+                                        ? 'border-slate-950 scale-110 shadow-sm'
+                                        : 'border-slate-200'
+                                    }`}
+                                    style={{
+                                      background: `linear-gradient(135deg, ${sw.hex}, ${sw.end})`,
+                                    }}
+                                  />
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                              <div>
+                                <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                                  Primary Color
+                                </label>
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="color"
+                                    value={banner.customBgColor || '#7c3aed'}
+                                    onChange={(e) =>
+                                      updateBannerAt(idx, {
+                                        theme: 'custom',
+                                        customBgColor: e.target.value,
+                                      })
+                                    }
+                                    className="w-10 h-9 rounded-lg border border-slate-200 cursor-pointer shrink-0"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={banner.customBgColor || '#7c3aed'}
+                                    onChange={(e) =>
+                                      updateBannerAt(idx, {
+                                        theme: 'custom',
+                                        customBgColor: e.target.value,
+                                      })
+                                    }
+                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold uppercase"
+                                  />
+                                </div>
+                              </div>
+
+                              <div>
+                                <div className="flex items-center justify-between mb-1">
+                                  <label className="text-[11px] font-bold text-slate-700">
+                                    Gradient End Color
+                                  </label>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateBannerAt(idx, {
+                                        customBgColorEnd: banner.customBgColor || '#7c3aed',
+                                      })
+                                    }
+                                    className="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer"
+                                  >
+                                    Make Solid
+                                  </button>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="color"
+                                    value={banner.customBgColorEnd || '#ec4899'}
+                                    onChange={(e) =>
+                                      updateBannerAt(idx, {
+                                        theme: 'custom',
+                                        customBgColorEnd: e.target.value,
+                                      })
+                                    }
+                                    className="w-10 h-9 rounded-lg border border-slate-200 cursor-pointer shrink-0"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={banner.customBgColorEnd || '#ec4899'}
+                                    onChange={(e) =>
+                                      updateBannerAt(idx, {
+                                        theme: 'custom',
+                                        customBgColorEnd: e.target.value,
+                                      })
+                                    }
+                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold uppercase"
+                                  />
+                                </div>
+                              </div>
+
+                              <div>
+                                <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                                  Banner Text Color
+                                </label>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                  {[
+                                    { id: 'auto', label: 'Auto' },
+                                    { id: 'dark', label: 'Dark' },
+                                    { id: 'light', label: 'White' },
+                                  ].map((tc) => (
+                                    <button
+                                      key={tc.id}
+                                      type="button"
+                                      onClick={() => updateBannerAt(idx, { customTextColor: tc.id })}
+                                      className={`py-2 rounded-lg border text-[11px] font-extrabold cursor-pointer ${
+                                        (banner.customTextColor || 'auto') === tc.id
+                                          ? 'bg-slate-900 text-yellow-400 border-slate-900'
+                                          : 'bg-slate-50 text-slate-700 border-slate-200'
+                                      }`}
+                                    >
+                                      {tc.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       {/* Text Content Fields */}

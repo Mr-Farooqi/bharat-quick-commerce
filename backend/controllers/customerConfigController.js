@@ -7,6 +7,10 @@ const DEFAULT_BANNER = {
   imageUrl: '',
   imageFit: 'cover',
   theme: 'amber',
+  customBgColor: '#fbbf24',
+  customBgColorEnd: '#fcd34d',
+  bgOpacity: 100,
+  customTextColor: 'auto',
   badge: 'Superfast 5km Hyperlocal Delivery',
   title: 'Fresh Daily Groceries & Milk in 10-15 Minutes!',
   subtitle: 'Dispatched from verified partner stores within 5 km of your location.',
@@ -18,7 +22,8 @@ const DEFAULT_BANNER = {
   ctaText: '',
 };
 
-const VALID_THEMES = ['amber', 'emerald', 'indigo', 'rose', 'dark'];
+const VALID_THEMES = ['amber', 'emerald', 'indigo', 'rose', 'dark', 'custom'];
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 const DEFAULT_CONFIG = {
   configKey: 'main',
@@ -147,6 +152,18 @@ exports.updateCustomerConfig = async (req, res, next) => {
               imageUrl: String(b.imageUrl ?? '').trim(),
               imageFit: b.imageFit === 'contain' ? 'contain' : 'cover',
               theme: VALID_THEMES.includes(b.theme) ? b.theme : 'amber',
+              customBgColor: HEX_COLOR_RE.test(String(b.customBgColor || ''))
+                ? String(b.customBgColor)
+                : '#7c3aed',
+              customBgColorEnd: HEX_COLOR_RE.test(String(b.customBgColorEnd || ''))
+                ? String(b.customBgColorEnd)
+                : HEX_COLOR_RE.test(String(b.customBgColor || ''))
+                ? String(b.customBgColor)
+                : '#ec4899',
+              bgOpacity: Math.min(100, Math.max(0, Number(b.bgOpacity ?? 100) || 0)),
+              customTextColor: ['auto', 'dark', 'light'].includes(b.customTextColor)
+                ? b.customTextColor
+                : 'auto',
               badge: String(b.badge ?? ''),
               title: String(b.title ?? ''),
               subtitle: String(b.subtitle ?? ''),
@@ -161,7 +178,9 @@ exports.updateCustomerConfig = async (req, res, next) => {
           // Keep legacy single-banner fields aligned with Banner #1
           const first = config.promoBanners[0];
           if (first) {
-            config.bannerTheme = first.theme;
+            config.bannerTheme = ['amber', 'emerald', 'indigo', 'rose', 'dark'].includes(first.theme)
+              ? first.theme
+              : 'amber';
             config.bannerBadge = first.badge;
             config.bannerTitle = first.title;
             config.bannerSubtitle = first.subtitle;

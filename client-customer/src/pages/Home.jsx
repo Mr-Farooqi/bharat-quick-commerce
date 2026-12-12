@@ -17,28 +17,70 @@ import {
   ChevronRight
 } from 'lucide-react';
 
-const BANNER_THEMES = {
-  amber: {
-    container: 'from-amber-400 via-yellow-400 to-amber-300 text-slate-950',
-    subtitle: 'text-slate-800',
-  },
-  emerald: {
-    container: 'from-emerald-600 via-emerald-500 to-teal-500 text-white',
-    subtitle: 'text-emerald-50',
-  },
-  indigo: {
-    container: 'from-indigo-600 via-violet-600 to-purple-600 text-white',
-    subtitle: 'text-indigo-100',
-  },
-  rose: {
-    container: 'from-rose-500 via-pink-500 to-orange-400 text-white',
-    subtitle: 'text-rose-50',
-  },
-  dark: {
-    container: 'from-slate-900 via-slate-800 to-slate-950 text-white',
-    subtitle: 'text-slate-300',
-  },
+const PRESET_BANNER_COLORS = {
+  amber: { c1: '#fbbf24', c2: '#fcd34d', darkText: true },
+  emerald: { c1: '#059669', c2: '#14b8a6', darkText: false },
+  indigo: { c1: '#4f46e5', c2: '#9333ea', darkText: false },
+  rose: { c1: '#f43f5e', c2: '#fb923c', darkText: false },
+  dark: { c1: '#0f172a', c2: '#1e293b', darkText: false },
 };
+
+function hexToRgb(hex) {
+  const clean = String(hex || '').replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return { r: 251, g: 191, b: 36 };
+  return {
+    r: parseInt(clean.slice(0, 2), 16),
+    g: parseInt(clean.slice(2, 4), 16),
+    b: parseInt(clean.slice(4, 6), 16),
+  };
+}
+
+function getBannerPresentation(banner) {
+  const opacityPct = Math.min(100, Math.max(0, Number(banner?.bgOpacity ?? 100)));
+  const alpha = opacityPct / 100;
+
+  let c1;
+  let c2;
+  let presetDarkText = true;
+
+  if (banner?.theme === 'custom') {
+    c1 = /^#[0-9a-fA-F]{6}$/.test(banner.customBgColor || '') ? banner.customBgColor : '#7c3aed';
+    c2 = /^#[0-9a-fA-F]{6}$/.test(banner.customBgColorEnd || '') ? banner.customBgColorEnd : c1;
+  } else {
+    const preset = PRESET_BANNER_COLORS[banner?.theme] || PRESET_BANNER_COLORS.amber;
+    c1 = preset.c1;
+    c2 = preset.c2;
+    presetDarkText = preset.darkText;
+  }
+
+  const rgb1 = hexToRgb(c1);
+  const rgb2 = hexToRgb(c2);
+  const style = {
+    background: `linear-gradient(135deg, rgba(${rgb1.r}, ${rgb1.g}, ${rgb1.b}, ${alpha}), rgba(${rgb2.r}, ${rgb2.g}, ${rgb2.b}, ${alpha}))`,
+  };
+
+  let useDarkText;
+  if (banner?.customTextColor === 'dark') {
+    useDarkText = true;
+  } else if (banner?.customTextColor === 'light') {
+    useDarkText = false;
+  } else if (banner?.theme !== 'custom' && opacityPct >= 65) {
+    useDarkText = presetDarkText;
+  } else {
+    // Composite midpoint color over light storefront background (#F4F6FB) for readability check
+    const midR = ((rgb1.r + rgb2.r) / 2) * alpha + 244 * (1 - alpha);
+    const midG = ((rgb1.g + rgb2.g) / 2) * alpha + 246 * (1 - alpha);
+    const midB = ((rgb1.b + rgb2.b) / 2) * alpha + 251 * (1 - alpha);
+    const luminance = (0.299 * midR + 0.587 * midG + 0.114 * midB) / 255;
+    useDarkText = luminance > 0.6;
+  }
+
+  return {
+    style,
+    textClass: useDarkText ? 'text-slate-950' : 'text-white',
+    subtitleClass: useDarkText ? 'text-slate-800/90' : 'text-white/90',
+  };
+}
 
 const Home = ({ search, setSearch, activeCategory = 'all' }) => {
   const { location, setShowLocationModal, presetLocations, updateLocation } = useLocation();
@@ -157,14 +199,15 @@ const Home = ({ search, setSearch, activeCategory = 'all' }) => {
               style={{ transform: `translateX(-${safeBannerIndex * 100}%)` }}
             >
               {activeBanners.map((banner, idx) => {
-                const theme = BANNER_THEMES[banner.theme] || BANNER_THEMES.amber;
+                const presentation = getBannerPresentation(banner);
                 const isImageBanner = banner.bannerType === 'image' && Boolean(String(banner.imageUrl || '').trim());
 
                 if (isImageBanner) {
                   return (
                     <div
                       key={banner.id || idx}
-                      className={`w-full shrink-0 bg-gradient-to-r ${theme.container} relative flex items-center justify-center overflow-hidden`}
+                      style={presentation.style}
+                      className="w-full shrink-0 relative flex items-center justify-center overflow-hidden"
                     >
                       <img
                         src={banner.imageUrl}
@@ -191,7 +234,8 @@ const Home = ({ search, setSearch, activeCategory = 'all' }) => {
                 return (
                   <div
                     key={banner.id || idx}
-                    className={`w-full shrink-0 bg-gradient-to-r ${theme.container} p-4 sm:p-6 md:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6 relative ${
+                    style={presentation.style}
+                    className={`w-full shrink-0 ${presentation.textClass} p-4 sm:p-6 md:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6 relative ${
                       activeBanners.length > 1 ? 'pb-9 sm:pb-10' : ''
                     }`}
                   >
@@ -208,7 +252,7 @@ const Home = ({ search, setSearch, activeCategory = 'all' }) => {
                         </h2>
                       )}
                       {hasSubtitle && (
-                        <p className={`text-xs font-semibold ${theme.subtitle}`}>{banner.subtitle}</p>
+                        <p className={`text-xs font-semibold ${presentation.subtitleClass}`}>{banner.subtitle}</p>
                       )}
                       {hasCta && (
                         <div className="pt-1">
