@@ -16,6 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLocation } from '../context/LocationContext';
 import { useShop } from '../context/ShopContext';
 import { useConfig } from '../context/ConfigContext';
+import CategoryBar from './CategoryBar';
 
 const DEFAULT_SKY_SCHEDULE = {
   morningStart: '05:00',
@@ -67,28 +68,28 @@ function resolveSkyKey(mode = 'auto', schedule = DEFAULT_SKY_SCHEDULE) {
 
 const SKY_THEMES = {
   morning: {
-    gradient: 'linear-gradient(180deg, #EAB308 0%, #FACC15 44%, #FEF08A 82%, #FFFFFF 100%)',
+    gradient: 'linear-gradient(180deg, #EAB308 0%, #FACC15 44%, #FDE047 76%, #FEF08A 94%, rgba(255,255,255,0.92) 100%)',
     statusBarHex: '#EAB308',
     darkStatusIcons: true,
     isDarkBg: false,
     skylineFill: 'rgba(133, 77, 14, 0.14)',
   },
   afternoon: {
-    gradient: 'linear-gradient(180deg, #C2410C 0%, #EA580C 44%, #FB923C 82%, #FFFFFF 100%)',
+    gradient: 'linear-gradient(180deg, #C2410C 0%, #EA580C 44%, #F97316 74%, #FDBA74 94%, rgba(255,255,255,0.92) 100%)',
     statusBarHex: '#C2410C',
     darkStatusIcons: false,
     isDarkBg: true,
     skylineFill: 'rgba(124, 45, 18, 0.20)',
   },
   evening: {
-    gradient: 'linear-gradient(180deg, #FB923C 0%, #FDBA74 46%, #FFEDD5 82%, #FFFFFF 100%)',
+    gradient: 'linear-gradient(180deg, #FB923C 0%, #FDBA74 46%, #FED7AA 76%, #FFEDD5 94%, rgba(255,255,255,0.92) 100%)',
     statusBarHex: '#FB923C',
     darkStatusIcons: true,
     isDarkBg: false,
     skylineFill: 'rgba(154, 52, 18, 0.14)',
   },
   night: {
-    gradient: 'linear-gradient(180deg, #10141c 0%, #232833 44%, #6a717d 82%, #FFFFFF 100%)',
+    gradient: 'linear-gradient(180deg, #10141c 0%, #232833 42%, #525965 72%, #9aa1ac 92%, rgba(255,255,255,0.92) 100%)',
     statusBarHex: '#10141C',
     darkStatusIcons: false,
     isDarkBg: true,
@@ -96,7 +97,16 @@ const SKY_THEMES = {
   },
 };
 
-const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
+const Header = ({
+  search,
+  setSearch,
+  onOpenLogin,
+  onOpenOrders,
+  showCategories = false,
+  categories = [],
+  activeCategory = 'all',
+  setActiveCategory = () => {},
+}) => {
   const { user, logout } = useAuth();
   const { location, setShowLocationModal } = useLocation();
   const { shops, activeShop, selectShop } = useShop();
@@ -237,7 +247,7 @@ const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
         </svg>
       </div>
 
-      <div className="relative max-w-7xl mx-auto px-3.5 sm:px-6 pt-3.5 sm:pt-4 pb-3">
+      <div className="relative max-w-7xl mx-auto px-3.5 sm:px-6 pt-3.5 sm:pt-4 pb-2">
         {/* Top Row: Brand "BharatBasket in" + Store Switcher */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 select-none">
@@ -520,6 +530,16 @@ const Header = ({ search, setSearch, onOpenLogin, onOpenOrders }) => {
           </div>
         </div>
       </div>
+
+      {/* Transparent Category Bar extending the Header Sky Time Theme */}
+      {showCategories && config.showCategoriesBar !== false && (
+        <CategoryBar
+          transparent
+          categories={categories}
+          activeCategory={activeCategory}
+          setActiveCategory={setActiveCategory}
+        />
+      )}
     </header>
   );
 };

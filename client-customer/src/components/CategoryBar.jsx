@@ -22,14 +22,20 @@ function getCategoryIcon(slug = '') {
   return ShoppingBag;
 }
 
-const CategoryBar = ({ categories, activeCategory, setActiveCategory }) => {
+const CategoryBar = ({ categories, activeCategory, setActiveCategory, transparent = false }) => {
   const items = [
     { _id: 'all', slug: 'all', name: 'All' },
     ...(categories || []),
   ];
 
   return (
-    <div className="bg-white border-b border-slate-200/90 sticky top-0 z-30 shadow-2xs">
+    <div
+      className={
+        transparent
+          ? 'relative z-20 bg-transparent border-b border-slate-900/10'
+          : 'bg-white border-b border-slate-200/90 sticky top-0 z-30 shadow-2xs'
+      }
+    >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 overflow-x-auto flex items-stretch gap-5 sm:gap-8 no-scrollbar">
         {items.map((cat) => {
           const isActive = activeCategory === cat.slug;
@@ -43,12 +49,18 @@ const CategoryBar = ({ categories, activeCategory, setActiveCategory }) => {
               className={`relative flex flex-col items-center justify-center gap-1 pt-2.5 pb-2.5 shrink-0 transition-colors cursor-pointer whitespace-nowrap min-w-[56px] sm:min-w-[72px] ${
                 isActive
                   ? 'text-slate-950 font-extrabold'
+                  : transparent
+                  ? 'text-slate-900/75 hover:text-slate-950 font-semibold'
                   : 'text-slate-600 hover:text-slate-950 font-semibold'
               }`}
             >
               <Icon
                 className={`w-5 h-5 sm:w-6 sm:h-6 transition-transform ${
-                  isActive ? 'text-slate-950 stroke-[2.25]' : 'text-slate-700 stroke-[1.75]'
+                  isActive
+                    ? 'text-slate-950 stroke-[2.25]'
+                    : transparent
+                    ? 'text-slate-900/80 stroke-[1.75]'
+                    : 'text-slate-700 stroke-[1.75]'
                 }`}
               />
               <span className="text-[11px] sm:text-xs tracking-tight leading-none">

@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api';
 import ProductCard from '../components/ProductCard';
-import CategoryBar from '../components/CategoryBar';
 import { useLocation } from '../context/LocationContext';
 import { useShop } from '../context/ShopContext';
 import { useConfig } from '../context/ConfigContext';
@@ -39,32 +38,17 @@ const BANNER_THEMES = {
   },
 };
 
-const Home = ({ search, setSearch }) => {
+const Home = ({ search, setSearch, activeCategory = 'all' }) => {
   const { location, setShowLocationModal, presetLocations, updateLocation } = useLocation();
   const { shops, activeShop, isServiceAvailable, loadingShops } = useShop();
   const { config } = useConfig();
   const radiusKm = Number(config?.deliveryRadiusKm) || 5;
   const freeThreshold = Number(config?.freeDeliveryThreshold ?? 199);
   const bannerTheme = BANNER_THEMES[config?.bannerTheme] || BANNER_THEMES.amber;
-  const [categories, setCategories] = useState([]);
-  const [activeCategory, setActiveCategory] = useState('all');
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // 1. Fetch categories
-  useEffect(() => {
-    const fetchCategories = async () => {
-      try {
-        const catsRes = await api.get('/customer/categories');
-        setCategories(catsRes.data.categories || []);
-      } catch (err) {
-        console.error('Failed to load categories:', err);
-      }
-    };
-    fetchCategories();
-  }, []);
-
-  // 2. Fetch products exclusively for active shop
+  // Fetch products exclusively for active shop
   useEffect(() => {
     if (!activeShop?._id) {
       setProducts([]);
@@ -98,16 +82,7 @@ const Home = ({ search, setSearch }) => {
   });
 
   return (
-    <div className="space-y-6 pb-20">
-      {/* Category Bar */}
-      {config.showCategoriesBar !== false && (
-        <CategoryBar
-          categories={categories}
-          activeCategory={activeCategory}
-          setActiveCategory={setActiveCategory}
-        />
-      )}
-
+    <div className="pt-4 sm:pt-6 space-y-6 pb-20">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 space-y-4 sm:space-y-6">
         
         {/* Promotional Banner */}

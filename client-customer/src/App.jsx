@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Wrench } from 'lucide-react';
+import api from './api';
 import { AuthProvider } from './context/AuthContext';
 import { ConfigProvider, useConfig } from './context/ConfigContext';
 import { LocationProvider, useLocation } from './context/LocationContext';
@@ -21,9 +22,23 @@ import MyOrders from './pages/MyOrders';
 const CustomerAppContent = () => {
   const [currentView, setCurrentView] = useState('home'); // home | orders
   const [search, setSearch] = useState('');
+  const [categories, setCategories] = useState([]);
+  const [activeCategory, setActiveCategory] = useState('all');
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [trackingOrder, setTrackingOrder] = useState(null);
+
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const catsRes = await api.get('/customer/categories');
+        setCategories(catsRes.data.categories || []);
+      } catch (err) {
+        console.error('Failed to load categories:', err);
+      }
+    };
+    fetchCategories();
+  }, []);
 
   const { showLocationModal, setShowLocationModal } = useLocation();
   const { itemCount } = useCart();
@@ -74,11 +89,15 @@ const CustomerAppContent = () => {
           setSearch={setSearch}
           onOpenLogin={() => setShowLoginModal(true)}
           onOpenOrders={() => setCurrentView('orders')}
+          showCategories={currentView === 'home'}
+          categories={categories}
+          activeCategory={activeCategory}
+          setActiveCategory={setActiveCategory}
         />
 
         <main className={itemCount > 0 && config?.showBottomCartBar !== false ? 'pb-24 sm:pb-28' : ''}>
           {currentView === 'home' ? (
-            <Home search={search} setSearch={setSearch} />
+            <Home search={search} setSearch={setSearch} activeCategory={activeCategory} />
           ) : (
             <MyOrders
               onBack={() => setCurrentView('home')}
