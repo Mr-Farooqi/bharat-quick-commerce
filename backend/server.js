@@ -32,6 +32,7 @@ const allowedOrigins = [
 
 // Setup Socket.io
 const io = new Server(server, {
+  maxHttpBufferSize: 15e6,
   cors: {
     origin: (origin, callback) => {
       // Allow requests with no origin (like mobile apps or curl) or if in allowed list
@@ -88,8 +89,8 @@ app.use(cors({
   origin: true, // Allow configured origins
   credentials: true,
 }));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '15mb' }));
+app.use(express.urlencoded({ limit: '15mb', extended: true }));
 
 if (process.env.NODE_ENV === 'development') {
   app.use(morgan('dev'));

@@ -3,6 +3,9 @@ const CustomerAppConfig = require('../models/CustomerAppConfig');
 const DEFAULT_BANNER = {
   id: 'banner-1',
   active: true,
+  bannerType: 'card',
+  imageUrl: '',
+  imageFit: 'cover',
   theme: 'amber',
   badge: 'Superfast 5km Hyperlocal Delivery',
   title: 'Fresh Daily Groceries & Milk in 10-15 Minutes!',
@@ -140,6 +143,9 @@ exports.updateCustomerConfig = async (req, res, next) => {
             .map((b, idx) => ({
               id: String(b.id || `banner-${idx + 1}`).trim() || `banner-${idx + 1}`,
               active: b.active !== false,
+              bannerType: b.bannerType === 'image' ? 'image' : 'card',
+              imageUrl: String(b.imageUrl ?? '').trim(),
+              imageFit: b.imageFit === 'contain' ? 'contain' : 'cover',
               theme: VALID_THEMES.includes(b.theme) ? b.theme : 'amber',
               badge: String(b.badge ?? ''),
               title: String(b.title ?? ''),

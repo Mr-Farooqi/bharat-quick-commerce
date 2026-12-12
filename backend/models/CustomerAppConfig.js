@@ -42,6 +42,17 @@ const CustomerAppConfigSchema = new mongoose.Schema(
         {
           id: { type: String, required: true },
           active: { type: Boolean, default: true },
+          bannerType: {
+            type: String,
+            enum: ['card', 'image'],
+            default: 'card',
+          },
+          imageUrl: { type: String, default: '' },
+          imageFit: {
+            type: String,
+            enum: ['cover', 'contain'],
+            default: 'cover',
+          },
           theme: {
             type: String,
             enum: ['amber', 'emerald', 'indigo', 'rose', 'dark'],
@@ -65,6 +76,9 @@ const CustomerAppConfigSchema = new mongoose.Schema(
         {
           id: 'banner-1',
           active: true,
+          bannerType: 'card',
+          imageUrl: '',
+          imageFit: 'cover',
           theme: 'amber',
           badge: 'Superfast 5km Hyperlocal Delivery',
           title: 'Fresh Daily Groceries & Milk in 10-15 Minutes!',

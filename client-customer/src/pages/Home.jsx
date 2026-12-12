@@ -68,7 +68,13 @@ const Home = ({ search, setSearch, activeCategory = 'all' }) => {
             ctaText: '',
           },
         ];
-  const activeBanners = rawBanners.filter((b) => b && b.active !== false);
+  const activeBanners = rawBanners.filter((b) => {
+    if (!b || b.active === false) return false;
+    if (b.bannerType === 'image') {
+      return Boolean(String(b.imageUrl || '').trim());
+    }
+    return true;
+  });
 
   const [bannerIndex, setBannerIndex] = useState(0);
   const touchStartXRef = useRef(null);
@@ -152,6 +158,31 @@ const Home = ({ search, setSearch, activeCategory = 'all' }) => {
             >
               {activeBanners.map((banner, idx) => {
                 const theme = BANNER_THEMES[banner.theme] || BANNER_THEMES.amber;
+                const isImageBanner = banner.bannerType === 'image' && Boolean(String(banner.imageUrl || '').trim());
+
+                if (isImageBanner) {
+                  return (
+                    <div
+                      key={banner.id || idx}
+                      className={`w-full shrink-0 bg-gradient-to-r ${theme.container} relative flex items-center justify-center overflow-hidden`}
+                    >
+                      <img
+                        src={banner.imageUrl}
+                        alt={banner.title || banner.badge || `Offer Poster ${idx + 1}`}
+                        className={`w-full h-44 sm:h-56 md:h-64 block ${
+                          banner.imageFit === 'contain' ? 'object-contain p-1.5 sm:p-2' : 'object-cover'
+                        }`}
+                      />
+                      {String(banner.ctaText || '').trim() && (
+                        <span className="absolute bottom-4 left-4 sm:bottom-5 sm:left-6 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/95 text-slate-950 font-black text-[11px] uppercase tracking-wide shadow-md">
+                          <span>{banner.ctaText}</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </span>
+                      )}
+                    </div>
+                  );
+                }
+
                 const hasBadge = Boolean(String(banner.badge || '').trim());
                 const hasTitle = Boolean(String(banner.title || '').trim());
                 const hasSubtitle = Boolean(String(banner.subtitle || '').trim());

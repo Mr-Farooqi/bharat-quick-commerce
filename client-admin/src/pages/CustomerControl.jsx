@@ -24,7 +24,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Layers,
-  ArrowRight
+  ArrowRight,
+  Image as ImageIcon,
+  Upload,
+  FileText
 } from 'lucide-react';
 
 const DEFAULT_SKY_SCHEDULE = {
@@ -252,6 +255,9 @@ const CustomerControl = () => {
     const created = {
       id: `banner-${Date.now()}`,
       active: true,
+      bannerType: 'card',
+      imageUrl: '',
+      imageFit: 'cover',
       theme: nextTheme,
       badge: `Special Offer #${nextNum}`,
       title: 'Flat ₹50 Off on Fresh Fruits & Vegetables!',
@@ -265,6 +271,75 @@ const CustomerControl = () => {
     };
     setBanners([...bannersList, created]);
     setPreviewBannerIdx(bannersList.length);
+  };
+
+  const addPosterBanner = () => {
+    const nextNum = bannersList.length + 1;
+    const created = {
+      id: `poster-${Date.now()}`,
+      active: true,
+      bannerType: 'image',
+      imageUrl: '',
+      imageFit: 'cover',
+      theme: 'amber',
+      badge: '',
+      title: `Ad Poster #${nextNum}`,
+      subtitle: '',
+      stat1Value: '',
+      stat1Label: '',
+      stat2Value: '',
+      stat2Label: '',
+      showStats: false,
+      ctaText: '',
+    };
+    setBanners([...bannersList, created]);
+    setPreviewBannerIdx(bannersList.length);
+  };
+
+  const handlePosterUpload = (index, file) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setFeedback({ type: 'error', text: 'Please select a valid image file (PNG, JPG, WebP, GIF).' });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawDataUrl = reader.result;
+      if (file.type === 'image/gif') {
+        updateBannerAt(index, { bannerType: 'image', imageUrl: String(rawDataUrl || '') });
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const MAX_WIDTH = 1400;
+        let width = img.naturalWidth || img.width;
+        let height = img.naturalHeight || img.height;
+        if (width > MAX_WIDTH) {
+          height = Math.round((height * MAX_WIDTH) / width);
+          width = MAX_WIDTH;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          updateBannerAt(index, { bannerType: 'image', imageUrl: String(rawDataUrl || '') });
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressed = canvas.toDataURL('image/jpeg', 0.86);
+        updateBannerAt(index, {
+          bannerType: 'image',
+          imageUrl: compressed,
+          title: bannersList[index]?.title || file.name.replace(/\.[^/.]+$/, ''),
+        });
+      };
+      img.onerror = () => {
+        updateBannerAt(index, { bannerType: 'image', imageUrl: String(rawDataUrl || '') });
+      };
+      img.src = String(rawDataUrl || '');
+    };
+    reader.readAsDataURL(file);
   };
 
   const duplicateBanner = (index) => {
@@ -428,7 +503,30 @@ const CustomerControl = () => {
             {config.showBanner && activePreviewBanners.length > 0 && previewBanner && (
               <div className="space-y-2">
                 <div className="relative rounded-2xl overflow-hidden shadow-xs">
-                  <div className={`bg-gradient-to-r ${selectedTheme.preview} p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4`}>
+                  {previewBanner.bannerType === 'image' ? (
+                    <div className={`bg-gradient-to-r ${selectedTheme.preview} relative flex items-center justify-center overflow-hidden min-h-[160px]`}>
+                      {previewBanner.imageUrl ? (
+                        <img
+                          src={previewBanner.imageUrl}
+                          alt={previewBanner.title || 'Offer Poster'}
+                          className={`w-full h-44 sm:h-52 block ${
+                            previewBanner.imageFit === 'contain' ? 'object-contain p-2' : 'object-cover'
+                          }`}
+                        />
+                      ) : (
+                        <div className="py-10 text-center text-xs font-bold opacity-75">
+                          No poster image uploaded yet for this slide
+                        </div>
+                      )}
+                      {previewBanner.ctaText && (
+                        <span className="absolute bottom-3 left-4 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/95 text-slate-950 text-[10px] font-black uppercase shadow">
+                          <span>{previewBanner.ctaText}</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <div className={`bg-gradient-to-r ${selectedTheme.preview} p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4`}>
                     <div className="space-y-1.5 max-w-lg">
                       {previewBanner.badge && (
                         <span className="px-2.5 py-0.5 rounded-full bg-slate-950/90 text-yellow-300 text-[10px] font-extrabold uppercase inline-block">
@@ -467,7 +565,8 @@ const CustomerControl = () => {
                         )}
                       </div>
                     )}
-                  </div>
+                    </div>
+                  )}
 
                   {activePreviewBanners.length > 1 && (
                     <div className="bg-slate-900/5 px-3 py-1.5 flex items-center justify-between text-[11px] font-bold text-slate-600">
@@ -757,14 +856,24 @@ const CustomerControl = () => {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={addNewBanner}
-                  className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-yellow-400 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Add New Banner</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={addNewBanner}
+                    className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-yellow-400 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Add Text Banner</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={addPosterBanner}
+                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+                  >
+                    <ImageIcon className="w-4 h-4" />
+                    <span>Add Poster Image</span>
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-4">
@@ -858,7 +967,167 @@ const CustomerControl = () => {
                         </div>
                       </div>
 
-                      {/* Banner Color Theme */}
+                      {/* Banner Type Switcher: Text Offer Card vs Image Poster */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-2.5 rounded-xl border border-slate-200">
+                        <span className="text-[11px] font-black uppercase tracking-wider text-slate-600 pl-1">
+                          Banner Style
+                        </span>
+                        <div className="inline-flex rounded-xl bg-slate-100 p-1 gap-1">
+                          <button
+                            type="button"
+                            onClick={() => updateBannerAt(idx, { bannerType: 'card' })}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                              (banner.bannerType || 'card') === 'card'
+                                ? 'bg-slate-900 text-yellow-400 shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            <FileText className="w-3.5 h-3.5" />
+                            <span>Editable Offer Card</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateBannerAt(idx, { bannerType: 'image' })}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                              banner.bannerType === 'image'
+                                ? 'bg-emerald-600 text-white shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            <ImageIcon className="w-3.5 h-3.5" />
+                            <span>Image Poster / Ad</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {banner.bannerType === 'image' ? (
+                        <div className="space-y-4 bg-white rounded-2xl border border-slate-200 p-4">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                              <h5 className="text-xs font-black text-slate-900">
+                                Upload Advertisement Poster / Offer Image
+                              </h5>
+                              <p className="text-[11px] text-slate-500">
+                                Recommended wide banner image (e.g. 1200×450 px). Auto-compressed for fast loading on APK &amp; Web.
+                              </p>
+                            </div>
+                            <label className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center gap-2 shadow-sm cursor-pointer shrink-0">
+                              <Upload className="w-4 h-4" />
+                              <span>{banner.imageUrl ? 'Replace Image' : 'Upload Poster Image'}</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f) handlePosterUpload(idx, f);
+                                  e.target.value = '';
+                                }}
+                                className="hidden"
+                              />
+                            </label>
+                          </div>
+
+                          {banner.imageUrl && (
+                            <div className={`relative rounded-2xl overflow-hidden border border-slate-200 bg-gradient-to-r ${bTheme.preview}`}>
+                              <img
+                                src={banner.imageUrl}
+                                alt={banner.title || `Poster ${idx + 1}`}
+                                className={`w-full h-44 sm:h-52 block ${
+                                  banner.imageFit === 'contain' ? 'object-contain p-2' : 'object-cover'
+                                }`}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => updateBannerAt(idx, { imageUrl: '' })}
+                                className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-950/80 hover:bg-rose-600 text-white text-[11px] font-bold cursor-pointer"
+                              >
+                                Remove Image
+                              </button>
+                            </div>
+                          )}
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div className="sm:col-span-2">
+                              <label className="text-xs font-bold text-slate-700 block mb-1">
+                                Or Paste Direct Image URL (Optional if uploaded above)
+                              </label>
+                              <input
+                                type="text"
+                                value={
+                                  banner.imageUrl?.startsWith('data:image/')
+                                    ? ''
+                                    : banner.imageUrl || ''
+                                }
+                                onChange={(e) => updateBannerAt(idx, { imageUrl: e.target.value })}
+                                placeholder={
+                                  banner.imageUrl?.startsWith('data:image/')
+                                    ? 'Uploaded image stored (paste https://... URL here to switch)'
+                                    : 'https://example.com/offer-poster.jpg'
+                                }
+                                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="text-xs font-bold text-slate-700 block mb-1">
+                                Poster Name / Alt Label
+                              </label>
+                              <input
+                                type="text"
+                                value={banner.title || ''}
+                                onChange={(e) => updateBannerAt(idx, { title: e.target.value })}
+                                placeholder="e.g. Weekend Mega Fruit Sale"
+                                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="text-xs font-bold text-slate-700 block mb-1">
+                                Image Fit Mode
+                              </label>
+                              <div className="grid grid-cols-2 gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => updateBannerAt(idx, { imageFit: 'cover' })}
+                                  className={`py-2 px-3 rounded-xl border text-xs font-bold cursor-pointer ${
+                                    (banner.imageFit || 'cover') === 'cover'
+                                      ? 'bg-slate-900 text-white border-slate-900'
+                                      : 'bg-slate-50 text-slate-700 border-slate-200'
+                                  }`}
+                                >
+                                  Fill Box (Cover)
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => updateBannerAt(idx, { imageFit: 'contain' })}
+                                  className={`py-2 px-3 rounded-xl border text-xs font-bold cursor-pointer ${
+                                    banner.imageFit === 'contain'
+                                      ? 'bg-slate-900 text-white border-slate-900'
+                                      : 'bg-slate-50 text-slate-700 border-slate-200'
+                                  }`}
+                                >
+                                  Full Poster (No Crop)
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="sm:col-span-2">
+                              <label className="text-xs font-bold text-slate-700 block mb-1">
+                                Optional Corner Tag / Coupon Pill (leave empty for pure image)
+                              </label>
+                              <input
+                                type="text"
+                                value={banner.ctaText || ''}
+                                onChange={(e) => updateBannerAt(idx, { ctaText: e.target.value })}
+                                placeholder="e.g. FLAT 30% OFF • SHOP NOW"
+                                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          {/* Banner Color Theme */}
                       <div>
                         <label className="text-xs font-bold text-slate-700 block mb-2">
                           Banner Color Theme
@@ -1007,6 +1276,8 @@ const CustomerControl = () => {
                           </div>
                         )}
                       </div>
+                        </>
+                      )}
                     </div>
                   );
                 })}

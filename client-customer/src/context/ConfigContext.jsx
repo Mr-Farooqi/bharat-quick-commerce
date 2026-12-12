@@ -22,6 +22,9 @@ export const DEFAULT_CUSTOMER_CONFIG = {
     {
       id: 'banner-1',
       active: true,
+      bannerType: 'card',
+      imageUrl: '',
+      imageFit: 'cover',
       theme: 'amber',
       badge: 'Superfast 5km Hyperlocal Delivery',
       title: 'Fresh Daily Groceries & Milk in 10-15 Minutes!',
