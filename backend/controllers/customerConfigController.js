@@ -22,6 +22,87 @@ const DEFAULT_BANNER = {
   ctaText: '',
 };
 
+const DEFAULT_BESTSELLERS = [
+  {
+    id: 'bs-chips',
+    active: true,
+    title: 'Chips & Namkeen',
+    moreText: '+389 more',
+    categorySlug: 'snacks-munchies',
+    images: [
+      'https://images.unsplash.com/photo-1566478989037-eec170784d0b?auto=format&fit=crop&w=300&q=80',
+      'https://images.unsplash.com/photo-1513456852971-30c0b8199d4d?auto=format&fit=crop&w=300&q=80',
+      'https://images.unsplash.com/photo-1613919113640-25732ec5e61f?auto=format&fit=crop&w=300&q=80',
+      'https://images.unsplash.com/photo-1621447504864-d8686e12698c?auto=format&fit=crop&w=300&q=80',
+    ],
+  },
+  {
+    id: 'bs-sweets',
+    active: true,
+    title: 'Sweets & Chocolates',
+    moreText: '+172 more',
+    categorySlug: 'snacks-munchies',
+    images: [
+      'https://images.unsplash.com/photo-1549007994-cb92caebd54b?auto=format&fit=crop&w=300&q=80',
+      'https://images.unsplash.com/photo-1606312619070-d48b4c652a52?auto=format&fit=crop&w=300&q=80',
+      'https://images.unsplash.com/photo-1582058091505-f87a2e55a40f?auto=format&fit=crop&w=300&q=80',
+      'https://images.unsplash.com/photo-1511381939415-e44015466834?auto=format&fit=crop&w=300&q=80',
+    ],
+  },
+  {
+    id: 'bs-drinks',
+    active: true,
+    title: 'Drinks & Juices',
+    moreText: '+133 more',
+    categorySlug: 'cold-drinks-juices',
+    images: [
+      'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=300&q=80',
+      'https://images.unsplash.com/photo-1600271886742-f049cd451bba?auto=format&fit=crop&w=300&q=80',
+      'https://images.unsplash.com/photo-1551024709-8f23befc6f87?auto=format&fit=crop&w=300&q=80',
+      'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=300&q=80',
+    ],
+  },
+  {
+    id: 'bs-bakery',
+    active: true,
+    title: 'Bakery & Biscuits',
+    moreText: '+158 more',
+    categorySlug: 'dairy-bread-eggs',
+    images: [
+      'https://images.unsplash.com/photo-1558961363-fa8fdf82db35?auto=format&fit=crop&w=300&q=80',
+      'https://images.unsplash.com/photo-1499636136210-6f4ee915583e?auto=format&fit=crop&w=300&q=80',
+      'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=300&q=80',
+      'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=300&q=80',
+    ],
+  },
+  {
+    id: 'bs-veggies',
+    active: true,
+    title: 'Vegetables & Fruits',
+    moreText: '+135 more',
+    categorySlug: 'vegetables-fruits',
+    images: [
+      'https://images.unsplash.com/photo-1508747703725-719777637510?auto=format&fit=crop&w=300&q=80',
+      'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=300&q=80',
+      'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=300&q=80',
+      'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=300&q=80',
+    ],
+  },
+  {
+    id: 'bs-icecream',
+    active: true,
+    title: 'Ice Creams & More',
+    moreText: '+67 more',
+    categorySlug: 'dairy-bread-eggs',
+    images: [
+      'https://images.unsplash.com/photo-1497034825429-c343d7c6a68f?auto=format&fit=crop&w=300&q=80',
+      'https://images.unsplash.com/photo-1563805042-7684c019e1cb?auto=format&fit=crop&w=300&q=80',
+      'https://images.unsplash.com/photo-1501443762994-82bd5dace89a?auto=format&fit=crop&w=300&q=80',
+      'https://images.unsplash.com/photo-1576506295286-5cda18df43e7?auto=format&fit=crop&w=300&q=80',
+    ],
+  },
+];
+
 const VALID_THEMES = ['amber', 'emerald', 'indigo', 'rose', 'dark', 'custom'];
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -55,6 +136,8 @@ const DEFAULT_CONFIG = {
     nightStart: '20:00',
   },
   showCategoriesBar: true,
+  showBestsellersSection: true,
+  bestsellersItems: DEFAULT_BESTSELLERS,
   showStoreSelector: true,
   showLoginButton: true,
   showBottomCartBar: true,
@@ -77,19 +160,29 @@ async function getOrCreateCustomerConfig() {
   let config = await CustomerAppConfig.findOne({ configKey: 'main' });
   if (!config) {
     config = await CustomerAppConfig.create(DEFAULT_CONFIG);
-  } else if (!Array.isArray(config.promoBanners) || config.promoBanners.length === 0) {
-    config.promoBanners = [
-      {
-        ...DEFAULT_BANNER,
-        theme: VALID_THEMES.includes(config.bannerTheme) ? config.bannerTheme : 'amber',
-        badge: config.bannerBadge || DEFAULT_BANNER.badge,
-        title: config.bannerTitle || DEFAULT_BANNER.title,
-        subtitle: config.bannerSubtitle || DEFAULT_BANNER.subtitle,
-        stat1Value: config.deliveryAvgMins || DEFAULT_BANNER.stat1Value,
-        stat2Label: `Free delivery > ₹${config.freeDeliveryThreshold ?? 199}`,
-      },
-    ];
-    await config.save();
+  } else {
+    let dirty = false;
+    if (!Array.isArray(config.promoBanners) || config.promoBanners.length === 0) {
+      config.promoBanners = [
+        {
+          ...DEFAULT_BANNER,
+          theme: VALID_THEMES.includes(config.bannerTheme) ? config.bannerTheme : 'amber',
+          badge: config.bannerBadge || DEFAULT_BANNER.badge,
+          title: config.bannerTitle || DEFAULT_BANNER.title,
+          subtitle: config.bannerSubtitle || DEFAULT_BANNER.subtitle,
+          stat1Value: config.deliveryAvgMins || DEFAULT_BANNER.stat1Value,
+          stat2Label: `Free delivery > ₹${config.freeDeliveryThreshold ?? 199}`,
+        },
+      ];
+      dirty = true;
+    }
+    if (!Array.isArray(config.bestsellersItems) || config.bestsellersItems.length === 0) {
+      config.bestsellersItems = DEFAULT_BESTSELLERS;
+      dirty = true;
+    }
+    if (dirty) {
+      await config.save();
+    }
   }
   return config;
 }
@@ -188,6 +281,23 @@ exports.updateCustomerConfig = async (req, res, next) => {
             config.bannerSubtitle = first.subtitle;
             config.deliveryAvgMins = first.stat1Value || config.deliveryAvgMins;
           }
+        } else if (field === 'bestsellersItems' && Array.isArray(req.body[field])) {
+          const sanitizedBs = req.body[field]
+            .filter((item) => item && typeof item === 'object')
+            .slice(0, 24)
+            .map((item, idx) => {
+              const rawImgs = Array.isArray(item.images) ? item.images : [];
+              const imgs = [0, 1, 2, 3].map((i) => String(rawImgs[i] || '').trim());
+              return {
+                id: String(item.id || `bs-${idx + 1}`).trim() || `bs-${idx + 1}`,
+                active: item.active !== false,
+                title: String(item.title ?? '').trim() || `Category #${idx + 1}`,
+                moreText: String(item.moreText ?? '').trim(),
+                categorySlug: String(item.categorySlug || 'all').trim() || 'all',
+                images: imgs,
+              };
+            });
+          config.bestsellersItems = sanitizedBs;
         } else {
           config[field] = req.body[field];
         }

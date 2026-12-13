@@ -53,6 +53,87 @@ export const DEFAULT_CUSTOMER_CONFIG = {
     nightStart: '20:00',
   },
   showCategoriesBar: true,
+  showBestsellersSection: true,
+  bestsellersItems: [
+    {
+      id: 'bs-chips',
+      active: true,
+      title: 'Chips & Namkeen',
+      moreText: '+389 more',
+      categorySlug: 'snacks-munchies',
+      images: [
+        'https://images.unsplash.com/photo-1566478989037-eec170784d0b?auto=format&fit=crop&w=300&q=80',
+        'https://images.unsplash.com/photo-1513456852971-30c0b8199d4d?auto=format&fit=crop&w=300&q=80',
+        'https://images.unsplash.com/photo-1613919113640-25732ec5e61f?auto=format&fit=crop&w=300&q=80',
+        'https://images.unsplash.com/photo-1621447504864-d8686e12698c?auto=format&fit=crop&w=300&q=80',
+      ],
+    },
+    {
+      id: 'bs-sweets',
+      active: true,
+      title: 'Sweets & Chocolates',
+      moreText: '+172 more',
+      categorySlug: 'snacks-munchies',
+      images: [
+        'https://images.unsplash.com/photo-1549007994-cb92caebd54b?auto=format&fit=crop&w=300&q=80',
+        'https://images.unsplash.com/photo-1606312619070-d48b4c652a52?auto=format&fit=crop&w=300&q=80',
+        'https://images.unsplash.com/photo-1582058091505-f87a2e55a40f?auto=format&fit=crop&w=300&q=80',
+        'https://images.unsplash.com/photo-1511381939415-e44015466834?auto=format&fit=crop&w=300&q=80',
+      ],
+    },
+    {
+      id: 'bs-drinks',
+      active: true,
+      title: 'Drinks & Juices',
+      moreText: '+133 more',
+      categorySlug: 'cold-drinks-juices',
+      images: [
+        'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=300&q=80',
+        'https://images.unsplash.com/photo-1600271886742-f049cd451bba?auto=format&fit=crop&w=300&q=80',
+        'https://images.unsplash.com/photo-1551024709-8f23befc6f87?auto=format&fit=crop&w=300&q=80',
+        'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=300&q=80',
+      ],
+    },
+    {
+      id: 'bs-bakery',
+      active: true,
+      title: 'Bakery & Biscuits',
+      moreText: '+158 more',
+      categorySlug: 'dairy-bread-eggs',
+      images: [
+        'https://images.unsplash.com/photo-1558961363-fa8fdf82db35?auto=format&fit=crop&w=300&q=80',
+        'https://images.unsplash.com/photo-1499636136210-6f4ee915583e?auto=format&fit=crop&w=300&q=80',
+        'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=300&q=80',
+        'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=300&q=80',
+      ],
+    },
+    {
+      id: 'bs-veggies',
+      active: true,
+      title: 'Vegetables & Fruits',
+      moreText: '+135 more',
+      categorySlug: 'vegetables-fruits',
+      images: [
+        'https://images.unsplash.com/photo-1508747703725-719777637510?auto=format&fit=crop&w=300&q=80',
+        'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=300&q=80',
+        'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=300&q=80',
+        'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=300&q=80',
+      ],
+    },
+    {
+      id: 'bs-icecream',
+      active: true,
+      title: 'Ice Creams & More',
+      moreText: '+67 more',
+      categorySlug: 'dairy-bread-eggs',
+      images: [
+        'https://images.unsplash.com/photo-1497034825429-c343d7c6a68f?auto=format&fit=crop&w=300&q=80',
+        'https://images.unsplash.com/photo-1563805042-7684c019e1cb?auto=format&fit=crop&w=300&q=80',
+        'https://images.unsplash.com/photo-1501443762994-82bd5dace89a?auto=format&fit=crop&w=300&q=80',
+        'https://images.unsplash.com/photo-1576506295286-5cda18df43e7?auto=format&fit=crop&w=300&q=80',
+      ],
+    },
+  ],
   showStoreSelector: true,
   showLoginButton: true,
   showBottomCartBar: true,
@@ -99,6 +180,10 @@ const mergeCustomerConfig = (incoming) => {
       Array.isArray(incoming.promoBanners) && incoming.promoBanners.length > 0
         ? incoming.promoBanners
         : [fallbackBanner],
+    bestsellersItems:
+      Array.isArray(incoming.bestsellersItems) && incoming.bestsellersItems.length > 0
+        ? incoming.bestsellersItems
+        : DEFAULT_CUSTOMER_CONFIG.bestsellersItems,
   };
 };
 

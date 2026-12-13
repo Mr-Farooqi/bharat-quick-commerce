@@ -97,7 +97,12 @@ const CustomerAppContent = () => {
 
         <main className={itemCount > 0 && config?.showBottomCartBar !== false ? 'pb-24 sm:pb-28' : ''}>
           {currentView === 'home' ? (
-            <Home search={search} setSearch={setSearch} activeCategory={activeCategory} />
+            <Home
+              search={search}
+              setSearch={setSearch}
+              activeCategory={activeCategory}
+              setActiveCategory={setActiveCategory}
+            />
           ) : (
             <MyOrders
               onBack={() => setCurrentView('home')}

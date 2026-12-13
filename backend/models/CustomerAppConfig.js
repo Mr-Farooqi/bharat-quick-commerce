@@ -122,6 +122,23 @@ const CustomerAppConfigSchema = new mongoose.Schema(
 
     // UI Visibility Controls
     showCategoriesBar: { type: Boolean, default: true },
+    showBestsellersSection: { type: Boolean, default: true },
+    bestsellersItems: {
+      type: [
+        {
+          id: { type: String, required: true },
+          active: { type: Boolean, default: true },
+          title: { type: String, required: true },
+          moreText: { type: String, default: '+99 more' },
+          categorySlug: { type: String, default: 'all' },
+          images: {
+            type: [String],
+            default: ['', '', '', ''],
+          },
+        },
+      ],
+      default: [],
+    },
     showStoreSelector: { type: Boolean, default: true },
     showLoginButton: { type: Boolean, default: true },
     showBottomCartBar: { type: Boolean, default: true },

@@ -20,7 +20,9 @@ import {
   ChevronLeft,
   ChevronRight,
   ArrowRight,
-  Megaphone
+  Megaphone,
+  Grid,
+  ShoppingBag
 } from 'lucide-react';
 import {
   DEFAULT_SKY_SCHEDULE,
@@ -31,11 +33,13 @@ import {
   getBannerPresentation
 } from '../components/customer-control/bannerUtils';
 import BannerCardEditor from '../components/customer-control/BannerCardEditor';
+import BestsellerCardEditor from '../components/customer-control/BestsellerCardEditor';
 
 const STUDIO_TABS = [
   { id: 'identity', label: 'Identity & Copy', icon: Palette },
   { id: 'sky', label: 'Sky Header Theme', icon: Sun },
   { id: 'banners', label: 'Banners & Posters', icon: Layers },
+  { id: 'bestsellers', label: 'Bestsellers', icon: Grid },
   { id: 'toggles', label: 'Offers & Toggles', icon: Eye },
   { id: 'pricing', label: 'Pricing & Delivery', icon: IndianRupee },
   { id: 'maintenance', label: 'Maintenance', icon: Wrench },
@@ -49,18 +53,29 @@ const CustomerControl = () => {
   const [activeSection, setActiveSection] = useState('banners');
   const [previewBannerIdx, setPreviewBannerIdx] = useState(0);
   const [expandedBannerId, setExpandedBannerId] = useState('banner-1');
+  const [expandedBestsellerId, setExpandedBestsellerId] = useState(null);
+  const [storeCategories, setStoreCategories] = useState([]);
   const [posterDims, setPosterDims] = useState({});
   const [feedback, setFeedback] = useState(null);
 
   const loadConfig = async () => {
     setLoading(true);
     try {
-      const res = await api.get('/admin/customer-config');
-      if (res.data?.success && res.data?.config) {
-        const cfg = res.data.config;
+      const [cfgRes, catsRes] = await Promise.all([
+        api.get('/admin/customer-config'),
+        api.get('/customer/categories').catch(() => ({ data: { categories: [] } })),
+      ]);
+      if (catsRes.data?.categories) {
+        setStoreCategories(catsRes.data.categories);
+      }
+      if (cfgRes.data?.success && cfgRes.data?.config) {
+        const cfg = cfgRes.data.config;
         setConfig(cfg);
         if (Array.isArray(cfg.promoBanners) && cfg.promoBanners[0]?.id) {
           setExpandedBannerId(cfg.promoBanners[0].id);
+        }
+        if (Array.isArray(cfg.bestsellersItems) && cfg.bestsellersItems[0]?.id) {
+          setExpandedBestsellerId(cfg.bestsellersItems[0].id);
         }
       }
     } catch (err) {
@@ -337,6 +352,101 @@ const CustomerControl = () => {
     setBanners(next);
   };
 
+  // Bestsellers Categories State & Helpers
+  const bestsellersList = Array.isArray(config.bestsellersItems) ? config.bestsellersItems : [];
+
+  const updateBestsellerAt = (index, patch) => {
+    const next = bestsellersList.map((item, i) => (i === index ? { ...item, ...patch } : item));
+    updateField('bestsellersItems', next);
+  };
+
+  const addBestsellerCategory = () => {
+    const newId = `bs-${Date.now()}`;
+    const created = {
+      id: newId,
+      active: true,
+      title: `New Category #${bestsellersList.length + 1}`,
+      moreText: '+49 more',
+      categorySlug: 'all',
+      images: ['', '', '', ''],
+    };
+    updateField('bestsellersItems', [...bestsellersList, created]);
+    setExpandedBestsellerId(newId);
+  };
+
+  const duplicateBestsellerCategory = (index) => {
+    const src = bestsellersList[index];
+    if (!src) return;
+    const newId = `bs-${Date.now()}`;
+    const copy = {
+      ...src,
+      id: newId,
+      title: `${src.title} (Copy)`,
+      images: [...(src.images || ['', '', '', ''])],
+    };
+    const next = [...bestsellersList];
+    next.splice(index + 1, 0, copy);
+    updateField('bestsellersItems', next);
+    setExpandedBestsellerId(newId);
+  };
+
+  const removeBestsellerCategory = (index) => {
+    const next = bestsellersList.filter((_, i) => i !== index);
+    updateField('bestsellersItems', next);
+    setExpandedBestsellerId(next[0]?.id || null);
+  };
+
+  const moveBestsellerCategory = (index, direction) => {
+    const target = index + direction;
+    if (target < 0 || target >= bestsellersList.length) return;
+    const next = [...bestsellersList];
+    const [item] = next.splice(index, 1);
+    next.splice(target, 0, item);
+    updateField('bestsellersItems', next);
+  };
+
+  const handleBestsellerSlotUpload = (catIndex, slotIdx, file) => {
+    if (!file || !file.type.startsWith('image/')) {
+      setFeedback({ type: 'error', text: 'Please select a valid image file (PNG, JPG, WebP).' });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawDataUrl = String(reader.result || '');
+      const img = new Image();
+      img.onload = () => {
+        const MAX_DIM = 520;
+        let width = img.naturalWidth || img.width;
+        let height = img.naturalHeight || img.height;
+        if (width > MAX_DIM || height > MAX_DIM) {
+          const ratio = Math.min(MAX_DIM / width, MAX_DIM / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        const finalUrl = ctx
+          ? (ctx.drawImage(img, 0, 0, width, height), canvas.toDataURL('image/jpeg', 0.85))
+          : rawDataUrl;
+
+        const targetItem = bestsellersList[catIndex];
+        const nextImgs = [0, 1, 2, 3].map((i) => targetItem?.images?.[i] || '');
+        nextImgs[slotIdx] = finalUrl;
+        updateBestsellerAt(catIndex, { images: nextImgs });
+      };
+      img.onerror = () => {
+        const targetItem = bestsellersList[catIndex];
+        const nextImgs = [0, 1, 2, 3].map((i) => targetItem?.images?.[i] || '');
+        nextImgs[slotIdx] = rawDataUrl;
+        updateBestsellerAt(catIndex, { images: nextImgs });
+      };
+      img.src = rawDataUrl;
+    };
+    reader.readAsDataURL(file);
+  };
+
   const currentSchedule = { ...DEFAULT_SKY_SCHEDULE, ...(config.headerSkySchedule || {}) };
   const { rangeMap, activeKey } = computeSkyRanges(currentSchedule);
   const previewSkyKey =
@@ -434,6 +544,15 @@ const CustomerControl = () => {
                   }`}
                 >
                   {bannersList.length}
+                </span>
+              )}
+              {tab.id === 'bestsellers' && (
+                <span
+                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-black ${
+                    active ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {bestsellersList.length}
                 </span>
               )}
             </button>
@@ -907,7 +1026,187 @@ const CustomerControl = () => {
         </div>
       )}
 
-      {/* TAB 4: OFFERS & SECTION TOGGLES */}
+      {/* TAB 4: BESTSELLERS MULTI-CATEGORY 4-IMAGE SHOWCASE */}
+      {activeSection === 'bestsellers' && (
+        <div className="space-y-5">
+          {/* Enable / Disable & Heading Controls */}
+          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-sm font-black text-slate-900">
+                  Bestsellers Section Control
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Enable or disable the Bestsellers grid anytime and manage multiple 4-image categories.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  updateField('showBestsellersSection', config.showBestsellersSection === false)
+                }
+                className={`px-4 py-2.5 rounded-xl text-xs font-black inline-flex items-center gap-2.5 shrink-0 cursor-pointer transition-all ${
+                  config.showBestsellersSection !== false
+                    ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/20'
+                    : 'bg-slate-200 text-slate-700'
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    config.showBestsellersSection !== false ? 'bg-white' : 'bg-slate-500'
+                  }`}
+                />
+                <span>
+                  {config.showBestsellersSection !== false
+                    ? 'ENABLED ON STOREFRONT'
+                    : 'DISABLED (HIDDEN)'}
+                </span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-slate-100">
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">
+                  Section Title Heading
+                </label>
+                <input
+                  type="text"
+                  value={config.productsSectionTitle ?? 'Bestsellers'}
+                  onChange={(e) => updateField('productsSectionTitle', e.target.value)}
+                  placeholder="Bestsellers"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-bold text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">
+                  Optional Subtitle (leave blank to hide)
+                </label>
+                <input
+                  type="text"
+                  value={config.productsSectionSubtitle ?? ''}
+                  onChange={(e) => updateField('productsSectionSubtitle', e.target.value)}
+                  placeholder="Leave blank for clean Bestsellers look"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Live 3-Column Storefront Preview */}
+          <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">
+                Live Bestsellers Preview (3-Column Grid)
+              </span>
+              <span
+                className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${
+                  config.showBestsellersSection !== false
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    : 'bg-slate-100 text-slate-500'
+                }`}
+              >
+                {config.showBestsellersSection !== false ? 'Visible Live' : 'Currently Hidden'}
+              </span>
+            </div>
+
+            {config.showBestsellersSection !== false ? (
+              <div className="space-y-3">
+                <h4 className="text-base font-black text-slate-900">
+                  {String(config.productsSectionTitle || '').trim() || 'Bestsellers'}
+                </h4>
+                <div className="grid grid-cols-3 md:grid-cols-6 gap-2.5">
+                  {bestsellersList
+                    .filter((item) => item && item.active !== false)
+                    .map((item, idx) => {
+                      const imgs = [0, 1, 2, 3].map((slot) => item.images?.[slot] || '');
+                      return (
+                        <div
+                          key={item.id || idx}
+                          className="bg-[#F1F5F9] rounded-2xl p-2 flex flex-col items-center text-center border border-slate-200/50"
+                        >
+                          <div className="w-full grid grid-cols-2 gap-1">
+                            {imgs.map((src, sIdx) => (
+                              <div
+                                key={sIdx}
+                                className="aspect-square rounded-lg bg-white overflow-hidden flex items-center justify-center"
+                              >
+                                {src ? (
+                                  <img src={src} alt="" className="w-full h-full object-cover" />
+                                ) : (
+                                  <ShoppingBag className="w-3 h-3 text-slate-300" />
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                          {String(item.moreText || '').trim() && (
+                            <span className="-mt-2 relative z-10 px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[9px] font-extrabold text-slate-600 shadow-2xs">
+                              {item.moreText}
+                            </span>
+                          )}
+                          <span className="mt-1 text-[11px] font-extrabold text-slate-900 leading-tight line-clamp-2">
+                            {item.title}
+                          </span>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+            ) : (
+              <div className="py-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                Bestsellers section is disabled. Turn ON the toggle above to show it on Customer App.
+              </div>
+            )}
+          </div>
+
+          {/* Add Category Header */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-black text-slate-900">
+                Bestseller Categories ({bestsellersList.length})
+              </h3>
+              <p className="text-xs text-slate-500">
+                Add categories and upload 4 custom product images per card.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={addBestsellerCategory}
+              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Bestseller Category</span>
+            </button>
+          </div>
+
+          {/* Collapsible Bestseller Categories */}
+          <div className="space-y-3">
+            {bestsellersList.map((item, idx) => {
+              const keyId = item.id || `bs-${idx}`;
+              return (
+                <BestsellerCardEditor
+                  key={keyId}
+                  item={item}
+                  index={idx}
+                  totalCount={bestsellersList.length}
+                  categories={storeCategories}
+                  isExpanded={expandedBestsellerId === keyId}
+                  onToggleExpand={() =>
+                    setExpandedBestsellerId((prev) => (prev === keyId ? null : keyId))
+                  }
+                  onUpdate={(patch) => updateBestsellerAt(idx, patch)}
+                  onMove={(dir) => moveBestsellerCategory(idx, dir)}
+                  onDuplicate={() => duplicateBestsellerCategory(idx)}
+                  onRemove={() => removeBestsellerCategory(idx)}
+                  onUploadSlotImage={(slotIdx, file) => handleBestsellerSlotUpload(idx, slotIdx, file)}
+                />
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: OFFERS & SECTION TOGGLES */}
       {activeSection === 'toggles' && (
         <div className="space-y-5">
           {/* Announcement Strip Card */}
@@ -987,6 +1286,11 @@ const CustomerControl = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {[
+                {
+                  key: 'showBestsellersSection',
+                  title: 'Show Bestsellers Grid',
+                  desc: 'Blinkit-style 4-image multi-category Bestsellers cards.',
+                },
                 {
                   key: 'showCategoriesBar',
                   title: 'Show Categories Bar',

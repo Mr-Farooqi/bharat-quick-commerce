@@ -14,7 +14,8 @@ import {
   Compass,
   ArrowRight,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  ShoppingBag
 } from 'lucide-react';
 
 const PRESET_BANNER_COLORS = {
@@ -82,7 +83,7 @@ function getBannerPresentation(banner) {
   };
 }
 
-const Home = ({ search, setSearch, activeCategory = 'all' }) => {
+const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = () => {} }) => {
   const { location, setShowLocationModal, presetLocations, updateLocation } = useLocation();
   const { shops, activeShop, isServiceAvailable, loadingShops } = useShop();
   const { config } = useConfig();
@@ -402,22 +403,107 @@ const Home = ({ search, setSearch, activeCategory = 'all' }) => {
         ) : (
           /* CONDITION 2: SERVICE ALLOWED (SHOPS AVAILABLE WITHIN 5KM) */
           <>
+            {/* Bestsellers Multi-Category 4-Image Showcase (Blinkit-style) */}
+            {config?.showBestsellersSection !== false &&
+              activeCategory === 'all' &&
+              !search.trim() &&
+              Array.isArray(config?.bestsellersItems) &&
+              config.bestsellersItems.some((item) => item && item.active !== false) && (
+                <section className="space-y-3">
+                  <div className="flex items-end justify-between gap-2">
+                    <div>
+                      <h3 className="font-black text-lg sm:text-xl text-slate-900 tracking-tight">
+                        {String(config?.productsSectionTitle || '').trim() || 'Bestsellers'}
+                      </h3>
+                      {String(config?.productsSectionSubtitle || '').trim() && (
+                        <p className="text-xs text-slate-500 font-medium mt-0.5">
+                          {config.productsSectionSubtitle}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 md:grid-cols-6 gap-2.5 sm:gap-3.5">
+                    {config.bestsellersItems
+                      .filter((item) => item && item.active !== false)
+                      .map((item, idx) => {
+                        const imgs = [0, 1, 2, 3].map((slot) => item.images?.[slot] || '');
+                        return (
+                          <button
+                            key={item.id || idx}
+                            type="button"
+                            onClick={() => {
+                              if (item.categorySlug && item.categorySlug !== 'all') {
+                                setActiveCategory(item.categorySlug);
+                              }
+                              const el = document.getElementById('customer-products-grid');
+                              if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }}
+                            className="bg-[#F1F5F9] hover:bg-slate-200/75 rounded-2xl p-2 sm:p-2.5 flex flex-col items-center text-center transition-all cursor-pointer active:scale-[0.98] border border-slate-200/50"
+                          >
+                            <div className="w-full grid grid-cols-2 gap-1.5">
+                              {imgs.map((src, sIdx) => (
+                                <div
+                                  key={sIdx}
+                                  className="aspect-square rounded-xl bg-white overflow-hidden flex items-center justify-center shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+                                >
+                                  {src ? (
+                                    <img
+                                      src={src}
+                                      alt=""
+                                      loading="lazy"
+                                      className="w-full h-full object-cover"
+                                    />
+                                  ) : (
+                                    <ShoppingBag className="w-4 h-4 text-slate-300" />
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+
+                            {String(item.moreText || '').trim() && (
+                              <span className="-mt-2.5 relative z-10 px-2.5 py-0.5 rounded-full bg-white border border-slate-200/80 shadow-xs text-[10px] font-extrabold text-slate-600 whitespace-nowrap">
+                                {item.moreText}
+                              </span>
+                            )}
+
+                            <span className="mt-1.5 px-0.5 text-[11px] sm:text-xs font-extrabold text-slate-900 leading-tight line-clamp-2 min-h-[28px] flex items-center justify-center">
+                              {item.title}
+                            </span>
+                          </button>
+                        );
+                      })}
+                  </div>
+                </section>
+              )}
+
             {/* Products Grid */}
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h3 className="font-extrabold text-base text-slate-900">
-                    {activeCategory === 'all'
-                      ? (String(config?.productsSectionTitle || '').trim() || 'Bestsellers')
-                      : activeCategory.replace(/-/g, ' ').toUpperCase()}
-                  </h3>
-                  {String(config?.productsSectionSubtitle || '').trim() && (
-                    <p className="text-xs text-slate-500 font-medium">
-                      {config.productsSectionSubtitle}
-                    </p>
+            <div id="customer-products-grid">
+              {(activeCategory !== 'all' || config?.showBestsellersSection === false) && (
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h3 className="font-extrabold text-base text-slate-900">
+                      {activeCategory === 'all'
+                        ? (String(config?.productsSectionTitle || '').trim() || 'Bestsellers')
+                        : activeCategory.replace(/-/g, ' ').toUpperCase()}
+                    </h3>
+                    {String(config?.productsSectionSubtitle || '').trim() && (
+                      <p className="text-xs text-slate-500 font-medium">
+                        {config.productsSectionSubtitle}
+                      </p>
+                    )}
+                  </div>
+                  {activeCategory !== 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveCategory('all')}
+                      className="text-xs font-extrabold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl border border-emerald-200 cursor-pointer"
+                    >
+                      View All
+                    </button>
                   )}
                 </div>
-              </div>
+              )}
 
               {loading ? (
                 <div className="py-20 flex justify-center">
