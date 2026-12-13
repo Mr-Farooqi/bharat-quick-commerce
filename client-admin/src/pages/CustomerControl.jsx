@@ -175,6 +175,7 @@ const CustomerControl = () => {
   const [resetting, setResetting] = useState(false);
   const [activeSection, setActiveSection] = useState('branding'); // branding | pricing | toggles | maintenance
   const [previewBannerIdx, setPreviewBannerIdx] = useState(0);
+  const [posterDims, setPosterDims] = useState({});
   const [feedback, setFeedback] = useState(null);
 
   const loadConfig = async () => {
@@ -1097,7 +1098,7 @@ const CustomerControl = () => {
                                 Upload Advertisement Poster / Offer Image
                               </h5>
                               <p className="text-[11px] text-slate-500">
-                                Recommended wide banner image (e.g. 1200×450 px). Auto-compressed for fast loading on APK &amp; Web.
+                                Auto-compressed for fast loading on Customer APK &amp; Webapp.
                               </p>
                             </div>
                             <label className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center gap-2 shadow-sm cursor-pointer shrink-0">
@@ -1116,24 +1117,76 @@ const CustomerControl = () => {
                             </label>
                           </div>
 
-                          {banner.imageUrl && (
-                            <div className={`relative rounded-2xl overflow-hidden border border-slate-200 bg-gradient-to-r ${bTheme.preview}`}>
-                              <img
-                                src={banner.imageUrl}
-                                alt={banner.title || `Poster ${idx + 1}`}
-                                className={`w-full h-44 sm:h-52 block ${
-                                  banner.imageFit === 'contain' ? 'object-contain p-2' : 'object-cover'
-                                }`}
-                              />
-                              <button
-                                type="button"
-                                onClick={() => updateBannerAt(idx, { imageUrl: '' })}
-                                className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-950/80 hover:bg-rose-600 text-white text-[11px] font-bold cursor-pointer"
-                              >
-                                Remove Image
-                              </button>
+                          {/* Exact Recommended Banner Width & Height Guide */}
+                          <div className="rounded-xl bg-emerald-50/80 border border-emerald-200 px-3.5 py-2.5 text-[11px] text-emerald-950 space-y-1.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-black uppercase tracking-wide text-emerald-900">
+                                📐 Proper Fit Banner Size Guide
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-extrabold">
+                                Best: 1200 × 450 px (8:3 Ratio)
+                              </span>
                             </div>
-                          )}
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-0.5 text-[11px]">
+                              <div className="bg-white/80 rounded-lg px-2.5 py-1.5 border border-emerald-100">
+                                <span className="text-[10px] font-bold text-slate-500 block uppercase">Recommended Width</span>
+                                <span className="font-black text-slate-900">1200 px</span> <span className="text-slate-500">(Min 800 px)</span>
+                              </div>
+                              <div className="bg-white/80 rounded-lg px-2.5 py-1.5 border border-emerald-100">
+                                <span className="text-[10px] font-bold text-slate-500 block uppercase">Recommended Height / Length</span>
+                                <span className="font-black text-slate-900">400 – 450 px</span> <span className="text-slate-500">(3:1 / 8:3)</span>
+                              </div>
+                              <div className="bg-white/80 rounded-lg px-2.5 py-1.5 border border-emerald-100">
+                                <span className="text-[10px] font-bold text-slate-500 block uppercase">Text Safe Zone</span>
+                                <span className="font-black text-slate-900">Center 900 × 360 px</span>
+                              </div>
+                            </div>
+                            <p className="text-[10px] font-semibold text-emerald-900/85 leading-relaxed">
+                              Tip: Wide horizontal banner (<strong>1200 × 450 px</strong>) Mobile APK aur Desktop dono par full proper fit dikhega. Agar aap square ya tall poster upload karein, toh neeche <strong>Full Poster (No Crop)</strong> select karein.
+                            </p>
+                          </div>
+
+                          {banner.imageUrl && (() => {
+                            const dimKey = banner.id || idx;
+                            const dims = posterDims[dimKey];
+                            return (
+                              <div
+                                className="relative rounded-2xl overflow-hidden border border-slate-200"
+                                style={getBannerPresentation(banner).style}
+                              >
+                                <img
+                                  src={banner.imageUrl}
+                                  alt={banner.title || `Poster ${idx + 1}`}
+                                  onLoad={(e) => {
+                                    const w = e.currentTarget.naturalWidth;
+                                    const h = e.currentTarget.naturalHeight;
+                                    if (w && h) {
+                                      setPosterDims((prev) =>
+                                        prev[dimKey]?.w === w && prev[dimKey]?.h === h
+                                          ? prev
+                                          : { ...prev, [dimKey]: { w, h } }
+                                      );
+                                    }
+                                  }}
+                                  className={`w-full h-44 sm:h-52 block ${
+                                    banner.imageFit === 'contain' ? 'object-contain p-2' : 'object-cover'
+                                  }`}
+                                />
+                                {dims && (
+                                  <span className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-slate-950/80 text-white text-[10px] font-extrabold backdrop-blur-xs">
+                                    Uploaded Size: {dims.w} × {dims.h} px
+                                  </span>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => updateBannerAt(idx, { imageUrl: '' })}
+                                  className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-950/80 hover:bg-rose-600 text-white text-[11px] font-bold cursor-pointer"
+                                >
+                                  Remove Image
+                                </button>
+                              </div>
+                            );
+                          })()}
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <div className="sm:col-span-2">
