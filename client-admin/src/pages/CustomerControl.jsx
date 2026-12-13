@@ -581,7 +581,13 @@ const CustomerControl = () => {
 
             {config.showBanner && activePreviewBanners.length > 0 && previewBanner && (
               <div className="space-y-2">
-                <div className="relative rounded-2xl overflow-hidden shadow-xs">
+                <div
+                  className={`relative rounded-2xl overflow-hidden ${
+                    (previewBanner.bgOpacity ?? 100) === 0 && previewBanner.bannerType !== 'image'
+                      ? 'shadow-none border border-dashed border-slate-300'
+                      : 'shadow-xs'
+                  }`}
+                >
                   {previewBanner.bannerType === 'image' ? (
                     <div
                       style={previewPresentation.style}
@@ -1331,9 +1337,9 @@ const CustomerControl = () => {
                           </label>
                           <input
                             type="range"
-                            min="10"
+                            min="0"
                             max="100"
-                            step="5"
+                            step="1"
                             value={banner.bgOpacity ?? 100}
                             onChange={(e) => updateBannerAt(idx, { bgOpacity: Number(e.target.value) })}
                             className="flex-1 accent-slate-900 cursor-pointer"

@@ -176,7 +176,12 @@ const Home = ({ search, setSearch, activeCategory = 'all' }) => {
         {/* Promotional Banner (Single or Auto-Sliding Carousel for 2+ Active Banners) */}
         {config.showBanner !== false && activeBanners.length > 0 && (
           <div
-            className="relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-md group"
+            className={`relative rounded-2xl sm:rounded-3xl overflow-hidden group ${
+              (activeBanners[safeBannerIndex]?.bgOpacity ?? 100) === 0 &&
+              activeBanners[safeBannerIndex]?.bannerType !== 'image'
+                ? 'shadow-none'
+                : 'shadow-md'
+            }`}
             onTouchStart={(e) => {
               touchStartXRef.current = e.touches?.[0]?.clientX ?? null;
             }}
