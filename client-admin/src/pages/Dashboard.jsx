@@ -9,8 +9,9 @@ import {
   DollarSign,
   ArrowUpRight,
   ShieldAlert,
-  CheckCircle2,
-  Package
+  Package,
+  Sliders,
+  Smartphone
 } from 'lucide-react';
 
 const Dashboard = ({ setActiveTab }) => {
@@ -30,14 +31,14 @@ const Dashboard = ({ setActiveTab }) => {
 
   useEffect(() => {
     fetchStats();
-    const interval = setInterval(fetchStats, 10000); // Polling every 10s
+    const interval = setInterval(fetchStats, 10000);
     return () => clearInterval(interval);
   }, []);
 
   if (loading) {
     return (
-      <div className="p-8 flex items-center justify-center min-h-[400px]">
-        <div className="w-8 h-8 border-4 border-yellow-400 border-t-transparent rounded-full animate-spin" />
+      <div className="p-8 flex items-center justify-center min-h-[420px]">
+        <div className="w-8 h-8 border-4 border-amber-400 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -49,144 +50,214 @@ const Dashboard = ({ setActiveTab }) => {
     {
       label: 'Gross Platform Sales',
       value: `₹${stats.totalSales || 0}`,
-      sub: 'All time delivered & active GMV',
+      sub: 'Delivered & active GMV',
       icon: TrendingUp,
-      color: 'from-emerald-500 to-teal-600',
-      badge: '+18.4% this week',
+      iconWrap: 'bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/70',
+      badge: 'Live GMV',
+      badgeClass: 'text-emerald-700 bg-emerald-50',
     },
     {
       label: 'Est. Platform Revenue',
       value: `₹${stats.platformRevenue || 0}`,
-      sub: 'Net commission earned (~10%)',
+      sub: 'Estimated 10% margin',
       icon: DollarSign,
-      color: 'from-amber-500 to-yellow-500',
-      badge: 'Platform Margin',
+      iconWrap: 'bg-amber-50 text-amber-600 ring-1 ring-amber-200/70',
+      badge: 'Commission',
+      badgeClass: 'text-amber-700 bg-amber-50',
     },
     {
       label: 'Total Platform Orders',
       value: stats.totalOrders || 0,
-      sub: 'Processed across all stores',
+      sub: 'Across all dark stores',
       icon: ShoppingBag,
-      color: 'from-blue-500 to-indigo-600',
+      iconWrap: 'bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200/70',
       badge: 'Realtime',
+      badgeClass: 'text-indigo-700 bg-indigo-50',
+      action: () => setActiveTab('orders'),
     },
     {
-      label: 'Pending Shop Approvals',
+      label: 'Pending Approvals',
       value: stats.totalPendingShops || 0,
-      sub: 'Vendors awaiting verification',
+      sub: 'Vendors awaiting review',
       icon: Clock,
-      color: stats.totalPendingShops > 0 ? 'from-rose-500 to-pink-600' : 'from-slate-700 to-slate-800',
+      iconWrap:
+        stats.totalPendingShops > 0
+          ? 'bg-rose-50 text-rose-600 ring-1 ring-rose-200'
+          : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200',
       badge: stats.totalPendingShops > 0 ? 'Action Needed' : 'All Clear',
+      badgeClass:
+        stats.totalPendingShops > 0
+          ? 'text-rose-700 bg-rose-50'
+          : 'text-slate-600 bg-slate-100',
       action: () => setActiveTab('shops'),
     },
   ];
 
+  const shortcuts = [
+    {
+      id: 'customer_control',
+      title: 'Customer App Studio',
+      desc: 'Banners, posters, sky theme & rules',
+      icon: Sliders,
+      accent: 'from-amber-400 to-yellow-400 text-slate-950',
+    },
+    {
+      id: 'app_updates',
+      title: 'OTA App Updates',
+      desc: 'Push popup syncs or new APK',
+      icon: Smartphone,
+      accent: 'from-emerald-500 to-teal-600 text-white',
+    },
+    {
+      id: 'shops',
+      title: 'Store Directory',
+      desc: `${stats.totalApprovedShops || 0} active partner stores`,
+      icon: Store,
+      accent: 'from-indigo-500 to-violet-600 text-white',
+    },
+    {
+      id: 'products',
+      title: 'Master Catalog',
+      desc: 'Add or update global SKUs',
+      icon: Package,
+      accent: 'from-slate-800 to-slate-950 text-white',
+    },
+  ];
+
   return (
-    <div className="p-3 sm:p-6 md:p-8 space-y-6 sm:space-y-8">
-      {/* Alert if pending shops */}
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+      {/* Pending Store Alert */}
       {stats.totalPendingShops > 0 && (
-        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-700 flex items-center justify-center font-bold shrink-0">
-              <ShieldAlert className="w-5 h-5 text-amber-600" />
+            <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <ShieldAlert className="w-5 h-5" />
             </div>
             <div>
-              <h4 className="text-sm font-extrabold text-amber-900">
-                {stats.totalPendingShops} New Merchant Application{stats.totalPendingShops > 1 ? 's' : ''} Pending!
+              <h4 className="text-sm font-extrabold text-amber-950">
+                {stats.totalPendingShops} New Merchant Application{stats.totalPendingShops > 1 ? 's' : ''} Pending
               </h4>
-              <p className="text-xs text-amber-700 mt-0.5">
-                Review store documents and location radius before approving them onto the consumer map.
+              <p className="text-xs text-amber-800/80 mt-0.5">
+                Review store details and location before approving them live.
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={() => setActiveTab('shops')}
-            className="w-full sm:w-auto px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold rounded-xl transition-colors shadow-sm"
+            className="w-full sm:w-auto px-4 py-2 bg-slate-900 hover:bg-slate-800 text-amber-400 text-xs font-extrabold rounded-xl transition-colors cursor-pointer"
           >
-            Review Now
+            Review Applications
           </button>
         </div>
       )}
 
       {/* Primary KPI Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
         {cards.map((card, i) => {
           const Icon = card.icon;
           return (
             <div
               key={i}
               onClick={card.action}
-              className={`bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition-all ${
+              className={`bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-all ${
                 card.action ? 'cursor-pointer' : ''
               }`}
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                  {card.label}
-                </span>
-                <div className={`w-10 h-10 rounded-xl bg-gradient-to-tr ${card.color} text-white flex items-center justify-center shadow-md`}>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                    {card.label}
+                  </span>
+                  <h3 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mt-1.5 tabular-nums">
+                    {card.value}
+                  </h3>
+                </div>
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${card.iconWrap}`}>
                   <Icon className="w-5 h-5" />
                 </div>
               </div>
-              <div className="mt-4">
-                <h3 className="text-3xl font-black text-slate-900 tracking-tight">{card.value}</h3>
-                <p className="text-xs text-slate-500 font-medium mt-1">{card.sub}</p>
-              </div>
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] font-semibold text-slate-600">
-                <span className="text-emerald-600">{card.badge}</span>
-                {card.action && <ArrowUpRight className="w-3.5 h-3.5 text-slate-400" />}
+              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                <span className="text-slate-500 font-medium">{card.sub}</span>
+                <span className={`font-extrabold px-2 py-0.5 rounded-md ${card.badgeClass}`}>
+                  {card.badge}
+                </span>
               </div>
             </div>
           );
         })}
       </div>
 
-      {/* Secondary Stats Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
-        <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-            <Store className="w-6 h-6" />
+      {/* Quick Studio Shortcuts */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {shortcuts.map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveTab(item.id)}
+              className="group bg-white hover:bg-slate-50/90 rounded-2xl p-4 border border-slate-200/80 shadow-xs hover:shadow-sm transition-all flex items-center gap-3.5 text-left cursor-pointer"
+            >
+              <div className={`w-11 h-11 rounded-xl bg-gradient-to-br ${item.accent} flex items-center justify-center shrink-0 shadow-xs`}>
+                <Icon className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-extrabold text-slate-900 flex items-center justify-between gap-1">
+                  <span className="truncate">{item.title}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-900 shrink-0" />
+                </div>
+                <p className="text-[11px] text-slate-500 truncate mt-0.5">{item.desc}</p>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Secondary Ecosystem Stats */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex items-center gap-4">
+          <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <Store className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs font-bold text-slate-400 uppercase">Active Approved Stores</p>
-            <h4 className="text-2xl font-black text-slate-900 mt-0.5">{stats.totalApprovedShops || 0} Shops</h4>
-            <p className="text-[11px] text-slate-500">Live on customer 10-min grid</p>
+            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Approved Stores</p>
+            <h4 className="text-xl font-black text-slate-900 tabular-nums">{stats.totalApprovedShops || 0} Shops</h4>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-            <Users className="w-6 h-6" />
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex items-center gap-4">
+          <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+            <Users className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs font-bold text-slate-400 uppercase">Registered Customers</p>
-            <h4 className="text-2xl font-black text-slate-900 mt-0.5">{stats.totalUsers || 0} Users</h4>
-            <p className="text-[11px] text-slate-500">Active delivery accounts</p>
+            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Customers</p>
+            <h4 className="text-xl font-black text-slate-900 tabular-nums">{stats.totalUsers || 0} Users</h4>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
-            <Package className="w-6 h-6" />
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex items-center gap-4">
+          <div className="w-11 h-11 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
+            <Package className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs font-bold text-slate-400 uppercase">Registered Merchants</p>
-            <h4 className="text-2xl font-black text-slate-900 mt-0.5">{stats.totalSellers || 0} Sellers</h4>
-            <p className="text-[11px] text-slate-500">Partner shop accounts</p>
+            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Partner Sellers</p>
+            <h4 className="text-xl font-black text-slate-900 tabular-nums">{stats.totalSellers || 0} Sellers</h4>
           </div>
         </div>
       </div>
 
-      {/* Recent Orders Overview */}
-      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+      {/* Recent Orders Table */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
           <div>
-            <h3 className="text-base font-extrabold text-slate-900">Live Platform Orders</h3>
-            <p className="text-xs text-slate-500">Real-time status of latest orders placed across all merchant shops</p>
+            <h3 className="text-sm sm:text-base font-extrabold text-slate-900">Recent Platform Orders</h3>
+            <p className="text-xs text-slate-500 mt-0.5">Live stream across all active partner stores</p>
           </div>
           <button
+            type="button"
             onClick={() => setActiveTab('orders')}
-            className="w-full sm:w-auto text-center text-xs font-bold text-yellow-600 hover:text-yellow-700 bg-yellow-50 px-3.5 py-1.5 rounded-xl border border-yellow-200 transition-colors"
+            className="w-full sm:w-auto text-center text-xs font-extrabold text-slate-900 bg-slate-100 hover:bg-slate-200 px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
           >
             View All Orders →
           </button>
@@ -199,12 +270,12 @@ const Dashboard = ({ setActiveTab }) => {
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-100 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  <th className="pb-3">Order ID</th>
-                  <th className="pb-3">Customer</th>
-                  <th className="pb-3">Store</th>
-                  <th className="pb-3">Items</th>
-                  <th className="pb-3">Amount</th>
-                  <th className="pb-3">Payment</th>
+                  <th className="pb-3 pr-4">Order ID</th>
+                  <th className="pb-3 pr-4">Customer</th>
+                  <th className="pb-3 pr-4">Store</th>
+                  <th className="pb-3 pr-4">Items</th>
+                  <th className="pb-3 pr-4">Amount</th>
+                  <th className="pb-3 pr-4">Payment</th>
                   <th className="pb-3">Status</th>
                 </tr>
               </thead>
@@ -220,22 +291,36 @@ const Dashboard = ({ setActiveTab }) => {
                   };
 
                   return (
-                    <tr key={ord._id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3.5 font-bold text-slate-900">{ord.orderNumber}</td>
-                      <td className="py-3.5">
-                        <div className="font-semibold text-slate-800">{ord.customer?.name || 'Customer'}</div>
+                    <tr key={ord._id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="py-3.5 pr-4 font-extrabold text-slate-900 text-xs sm:text-sm">
+                        {ord.orderNumber}
+                      </td>
+                      <td className="py-3.5 pr-4">
+                        <div className="font-semibold text-slate-800 text-xs sm:text-sm">
+                          {ord.customer?.name || 'Customer'}
+                        </div>
                         <div className="text-[11px] text-slate-400">{ord.customer?.phone}</div>
                       </td>
-                      <td className="py-3.5 text-slate-700 font-semibold">{ord.shop?.name || 'Store'}</td>
-                      <td className="py-3.5 text-slate-500 text-xs">{ord.items?.length || 0} items</td>
-                      <td className="py-3.5 font-bold text-slate-900">₹{ord.totalAmount}</td>
-                      <td className="py-3.5">
-                        <span className="text-[11px] px-2 py-0.5 rounded font-bold uppercase bg-slate-100 text-slate-700">
+                      <td className="py-3.5 pr-4 text-slate-700 font-semibold text-xs sm:text-sm">
+                        {ord.shop?.name || 'Store'}
+                      </td>
+                      <td className="py-3.5 pr-4 text-slate-500 text-xs">
+                        {ord.items?.length || 0} items
+                      </td>
+                      <td className="py-3.5 pr-4 font-extrabold text-slate-900 tabular-nums">
+                        ₹{ord.totalAmount}
+                      </td>
+                      <td className="py-3.5 pr-4">
+                        <span className="text-[10px] px-2 py-0.5 rounded-md font-extrabold uppercase bg-slate-100 text-slate-700">
                           {ord.paymentMethod}
                         </span>
                       </td>
                       <td className="py-3.5">
-                        <span className={`text-[11px] px-2.5 py-1 rounded-full font-bold uppercase border ${statusColors[ord.status] || 'bg-slate-100'}`}>
+                        <span
+                          className={`text-[10px] px-2.5 py-1 rounded-full font-extrabold uppercase border ${
+                            statusColors[ord.status] || 'bg-slate-100 text-slate-700 border-slate-200'
+                          }`}
+                        >
                           {ord.status.replace(/_/g, ' ')}
                         </span>
                       </td>
