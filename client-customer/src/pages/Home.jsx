@@ -408,12 +408,14 @@ const Home = ({ search, setSearch, activeCategory = 'all' }) => {
                 <div>
                   <h3 className="font-extrabold text-base text-slate-900">
                     {activeCategory === 'all'
-                      ? 'Daily Essentials & Groceries'
+                      ? (String(config?.productsSectionTitle || '').trim() || 'Bestsellers')
                       : activeCategory.replace(/-/g, ' ').toUpperCase()}
                   </h3>
-                  <p className="text-xs text-slate-500 font-medium">
-                    {filteredProducts.length} items available from <span className="font-bold text-emerald-700">{activeShop?.name || 'Selected Store'}</span> (10-15 min dispatch)
-                  </p>
+                  {String(config?.productsSectionSubtitle || '').trim() && (
+                    <p className="text-xs text-slate-500 font-medium">
+                      {config.productsSectionSubtitle}
+                    </p>
+                  )}
                 </div>
               </div>
 

@@ -7,6 +7,8 @@ export const DEFAULT_CUSTOMER_CONFIG = {
   brandSuffix: 'Basket',
   logoUrl: '/logo.webp',
   searchPlaceholder: 'Search "milk", "lays", "onions"...',
+  productsSectionTitle: 'Bestsellers',
+  productsSectionSubtitle: '',
   footerTagline: 'BharatBasket - 10-Minute Quick Commerce',
   footerCopyright: '© 2027 BharatBasket • Adil. All rights reserved.',
   announcementEnabled: false,

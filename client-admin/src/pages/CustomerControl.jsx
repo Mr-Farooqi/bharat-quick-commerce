@@ -773,6 +773,30 @@ const CustomerControl = () => {
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-emerald-500"
                 />
               </div>
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">
+                  Products Section Heading
+                </label>
+                <input
+                  type="text"
+                  value={config.productsSectionTitle ?? 'Bestsellers'}
+                  onChange={(e) => updateField('productsSectionTitle', e.target.value)}
+                  placeholder="Bestsellers"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-bold text-slate-900 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="text-xs font-bold text-slate-700 block mb-1">
+                  Products Section Subtitle (Optional — leave empty to keep clean)
+                </label>
+                <input
+                  type="text"
+                  value={config.productsSectionSubtitle ?? ''}
+                  onChange={(e) => updateField('productsSectionSubtitle', e.target.value)}
+                  placeholder="Leave empty for only Bestsellers heading"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
             </div>
           </div>
 

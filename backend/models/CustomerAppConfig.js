@@ -12,6 +12,8 @@ const CustomerAppConfigSchema = new mongoose.Schema(
     brandSuffix: { type: String, default: 'Basket' },
     logoUrl: { type: String, default: '/logo.webp' },
     searchPlaceholder: { type: String, default: 'Search "milk", "lays", "onions"...' },
+    productsSectionTitle: { type: String, default: 'Bestsellers' },
+    productsSectionSubtitle: { type: String, default: '' },
     footerTagline: { type: String, default: 'BharatBasket - 10-Minute Quick Commerce' },
     footerCopyright: { type: String, default: '© 2027 BharatBasket • Adil. All rights reserved.' },
 
