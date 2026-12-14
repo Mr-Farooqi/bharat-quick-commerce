@@ -122,6 +122,7 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
   const [bannerIndex, setBannerIndex] = useState(0);
   const touchStartXRef = useRef(null);
   const [allProducts, setAllProducts] = useState([]);
+  const [dealsOnly, setDealsOnly] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const safeBannerIndex = activeBanners.length > 0 ? bannerIndex % activeBanners.length : 0;
@@ -176,6 +177,9 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
       : allProducts.filter((item) => item.product?.category?.slug === activeCategory);
 
   const filteredProducts = products.filter((item) => {
+    if (dealsOnly && !(item.discountPrice && item.discountPrice < item.price)) {
+      return false;
+    }
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     const nameMatch = item.product?.name.toLowerCase().includes(q);
@@ -508,31 +512,57 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
 
             {/* Products Grid */}
             <div id="customer-products-grid">
-              {(activeCategory !== 'all' || config?.showBestsellersSection === false) && (
-                <div className="flex items-center justify-between mb-4">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 mb-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-1.5 h-6 rounded-full bg-emerald-600 shrink-0" />
                   <div>
-                    <h3 className="font-extrabold text-base text-slate-900">
-                      {activeCategory === 'all'
-                        ? (String(config?.productsSectionTitle || '').trim() || 'Bestsellers')
-                        : activeCategory.replace(/-/g, ' ').toUpperCase()}
-                    </h3>
-                    {String(config?.productsSectionSubtitle || '').trim() && (
-                      <p className="text-xs text-slate-500 font-medium">
-                        {config.productsSectionSubtitle}
-                      </p>
-                    )}
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-black text-base sm:text-lg text-slate-900 tracking-tight capitalize">
+                        {activeCategory === 'all'
+                          ? (config?.showBestsellersSection === false
+                              ? String(config?.productsSectionTitle || '').trim() || 'Bestsellers'
+                              : 'Fresh Picks For You')
+                          : activeCategory.replace(/-/g, ' ')}
+                      </h3>
+                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-700">
+                        {filteredProducts.length} {filteredProducts.length === 1 ? 'item' : 'items'}
+                      </span>
+                    </div>
+                    {activeCategory === 'all' &&
+                      config?.showBestsellersSection === false &&
+                      String(config?.productsSectionSubtitle || '').trim() && (
+                        <p className="text-xs text-slate-500 font-medium">
+                          {config.productsSectionSubtitle}
+                        </p>
+                      )}
                   </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDealsOnly((prev) => !prev)}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition-all cursor-pointer inline-flex items-center gap-1 ${
+                      dealsOnly
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    <span>Deals Only</span>
+                  </button>
+
                   {activeCategory !== 'all' && (
                     <button
                       type="button"
                       onClick={() => setActiveCategory('all')}
-                      className="text-xs font-extrabold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl border border-emerald-200 cursor-pointer"
+                      className="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl border border-emerald-200 cursor-pointer"
                     >
                       View All
                     </button>
                   )}
                 </div>
-              )}
+              </div>
 
               {loading ? (
                 <div className="py-20 flex justify-center">
