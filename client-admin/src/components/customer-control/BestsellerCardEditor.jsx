@@ -66,7 +66,7 @@ const BestsellerCardEditor = ({
               </span>
               {item.moreText && (
                 <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                  {item.moreText}
+                  {item.moreText === 'auto' ? 'Live Product Count' : item.moreText}
                 </span>
               )}
               <span
@@ -169,14 +169,42 @@ const BestsellerCardEditor = ({
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">
-                Count Pill Badge (leave blank to hide)
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="text-xs font-bold text-slate-700">Count Pill Badge</label>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => onUpdate({ moreText: 'auto' })}
+                    className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md cursor-pointer ${
+                      (item.moreText || 'auto') === 'auto'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    Auto Count
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onUpdate({ moreText: '' })}
+                    className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md cursor-pointer ${
+                      item.moreText === ''
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    Hide
+                  </button>
+                </div>
+              </div>
               <input
                 type="text"
-                value={item.moreText || ''}
+                value={item.moreText === 'auto' ? '' : item.moreText || ''}
                 onChange={(e) => onUpdate({ moreText: e.target.value })}
-                placeholder="e.g. +389 more"
+                placeholder={
+                  (item.moreText || 'auto') === 'auto'
+                    ? 'Auto: live shop product count (e.g. 2 items)'
+                    : 'Custom text or +{count} items'
+                }
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
               />
             </div>

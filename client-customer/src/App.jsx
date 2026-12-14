@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Wrench } from 'lucide-react';
 import api from './api';
 import { AuthProvider } from './context/AuthContext';
 import { ConfigProvider, useConfig } from './context/ConfigContext';
 import { LocationProvider, useLocation } from './context/LocationContext';
-import { ShopProvider } from './context/ShopContext';
+import { ShopProvider, useShop } from './context/ShopContext';
 import { CartProvider, useCart } from './context/CartContext';
 import Header from './components/Header';
 import CartDrawer from './components/CartDrawer';
@@ -41,8 +41,104 @@ const CustomerAppContent = () => {
   }, []);
 
   const { showLocationModal, setShowLocationModal } = useLocation();
-  const { itemCount } = useCart();
+  const { showShopModal, setShowShopModal } = useShop();
+  const { itemCount, isOpenCart, setIsOpenCart } = useCart();
   const { config } = useConfig();
+
+  const backStateRef = useRef({});
+  backStateRef.current = {
+    trackingOrder,
+    setTrackingOrder,
+    showCheckoutModal,
+    setShowCheckoutModal,
+    isOpenCart,
+    setIsOpenCart,
+    showLoginModal,
+    setShowLoginModal,
+    showLocationModal,
+    setShowLocationModal,
+    showShopModal,
+    setShowShopModal,
+    currentView,
+    setCurrentView,
+    activeCategory,
+    setActiveCategory,
+    search,
+    setSearch,
+  };
+
+  // Push browser history state on mobile/desktop web browsers (native APK handles Back directly via MainActivity)
+  useEffect(() => {
+    const isNative =
+      typeof window !== 'undefined' &&
+      Boolean(window.BharatAndroid || window.Capacitor?.isNativePlatform?.());
+    if (isNative) return;
+    const isSubView = activeCategory !== 'all' || currentView !== 'home';
+    if (isSubView && !window.history.state?.bharatSubView) {
+      try {
+        window.history.pushState({ bharatSubView: true }, '');
+      } catch {}
+    }
+  }, [activeCategory, currentView]);
+
+  // Handle Android APK hardware Back button & Web browser Back navigation
+  useEffect(() => {
+    const handleInAppBack = () => {
+      const s = backStateRef.current;
+      if (s.trackingOrder) {
+        s.setTrackingOrder(null);
+        return true;
+      }
+      if (s.showCheckoutModal) {
+        s.setShowCheckoutModal(false);
+        return true;
+      }
+      if (s.isOpenCart) {
+        s.setIsOpenCart(false);
+        return true;
+      }
+      if (s.showLoginModal) {
+        s.setShowLoginModal(false);
+        return true;
+      }
+      if (s.showLocationModal) {
+        s.setShowLocationModal(false);
+        return true;
+      }
+      if (s.showShopModal) {
+        s.setShowShopModal(false);
+        return true;
+      }
+      if (s.currentView !== 'home') {
+        s.setCurrentView('home');
+        return true;
+      }
+      if (s.activeCategory !== 'all') {
+        s.setActiveCategory('all');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return true;
+      }
+      if (s.search && s.search.trim() !== '') {
+        s.setSearch('');
+        return true;
+      }
+      return false;
+    };
+
+    window.__bharatHandleBack = handleInAppBack;
+
+    const onPopState = () => {
+      handleInAppBack();
+    };
+    window.addEventListener('popstate', onPopState);
+
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      if (window.__bharatHandleBack === handleInAppBack) {
+        delete window.__bharatHandleBack;
+      }
+    };
+  }, []);
 
   // Emergency Maintenance Screen controlled live by Admin
   if (config?.maintenanceMode) {

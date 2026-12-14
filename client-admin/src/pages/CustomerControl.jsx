@@ -366,7 +366,7 @@ const CustomerControl = () => {
       id: newId,
       active: true,
       title: `New Category #${bestsellersList.length + 1}`,
-      moreText: '+49 more',
+      moreText: 'auto',
       categorySlug: 'all',
       images: ['', '', '', ''],
     };
@@ -1141,7 +1141,7 @@ const CustomerControl = () => {
                           </div>
                           {String(item.moreText || '').trim() && (
                             <span className="-mt-2 relative z-10 px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[9px] font-extrabold text-slate-600 shadow-2xs">
-                              {item.moreText}
+                              {item.moreText === 'auto' ? 'Live Count' : item.moreText}
                             </span>
                           )}
                           <span className="mt-1 text-[11px] font-extrabold text-slate-900 leading-tight line-clamp-2">

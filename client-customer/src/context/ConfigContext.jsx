@@ -59,7 +59,7 @@ export const DEFAULT_CUSTOMER_CONFIG = {
       id: 'bs-chips',
       active: true,
       title: 'Chips & Namkeen',
-      moreText: '+389 more',
+      moreText: 'auto',
       categorySlug: 'snacks-munchies',
       images: [
         'https://images.unsplash.com/photo-1566478989037-eec170784d0b?auto=format&fit=crop&w=300&q=80',
@@ -72,7 +72,7 @@ export const DEFAULT_CUSTOMER_CONFIG = {
       id: 'bs-sweets',
       active: true,
       title: 'Sweets & Chocolates',
-      moreText: '+172 more',
+      moreText: 'auto',
       categorySlug: 'snacks-munchies',
       images: [
         'https://images.unsplash.com/photo-1549007994-cb92caebd54b?auto=format&fit=crop&w=300&q=80',
@@ -85,7 +85,7 @@ export const DEFAULT_CUSTOMER_CONFIG = {
       id: 'bs-drinks',
       active: true,
       title: 'Drinks & Juices',
-      moreText: '+133 more',
+      moreText: 'auto',
       categorySlug: 'cold-drinks-juices',
       images: [
         'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=300&q=80',
@@ -98,7 +98,7 @@ export const DEFAULT_CUSTOMER_CONFIG = {
       id: 'bs-bakery',
       active: true,
       title: 'Bakery & Biscuits',
-      moreText: '+158 more',
+      moreText: 'auto',
       categorySlug: 'dairy-bread-eggs',
       images: [
         'https://images.unsplash.com/photo-1558961363-fa8fdf82db35?auto=format&fit=crop&w=300&q=80',
@@ -111,7 +111,7 @@ export const DEFAULT_CUSTOMER_CONFIG = {
       id: 'bs-veggies',
       active: true,
       title: 'Vegetables & Fruits',
-      moreText: '+135 more',
+      moreText: 'auto',
       categorySlug: 'vegetables-fruits',
       images: [
         'https://images.unsplash.com/photo-1508747703725-719777637510?auto=format&fit=crop&w=300&q=80',
@@ -124,7 +124,7 @@ export const DEFAULT_CUSTOMER_CONFIG = {
       id: 'bs-icecream',
       active: true,
       title: 'Ice Creams & More',
-      moreText: '+67 more',
+      moreText: 'auto',
       categorySlug: 'dairy-bread-eggs',
       images: [
         'https://images.unsplash.com/photo-1497034825429-c343d7c6a68f?auto=format&fit=crop&w=300&q=80',

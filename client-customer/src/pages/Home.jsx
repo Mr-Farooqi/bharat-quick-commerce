@@ -121,7 +121,7 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
 
   const [bannerIndex, setBannerIndex] = useState(0);
   const touchStartXRef = useRef(null);
-  const [products, setProducts] = useState([]);
+  const [allProducts, setAllProducts] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const safeBannerIndex = activeBanners.length > 0 ? bannerIndex % activeBanners.length : 0;
@@ -137,10 +137,10 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
     return () => clearInterval(timer);
   }, [activeBanners.length]);
 
-  // Fetch products exclusively for active shop
+  // Fetch all available products for active shop once per shop switch (instant filtering + live category counts)
   useEffect(() => {
     if (!activeShop?._id) {
-      setProducts([]);
+      setAllProducts([]);
       setLoading(false);
       return;
     }
@@ -148,19 +148,32 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
     const fetchShopProducts = async () => {
       setLoading(true);
       try {
-        const catQuery = activeCategory !== 'all' ? `?category=${activeCategory}` : '';
-        const res = await api.get(`/customer/shops/${activeShop._id}/products${catQuery}`);
-        setProducts(res.data.products || []);
+        const res = await api.get(`/customer/shops/${activeShop._id}/products`);
+        setAllProducts(res.data.products || []);
       } catch (err) {
         console.error('Failed to load shop products:', err);
-        setProducts([]);
+        setAllProducts([]);
       } finally {
         setLoading(false);
       }
     };
 
     fetchShopProducts();
-  }, [activeShop?._id, activeCategory]);
+  }, [activeShop?._id]);
+
+  // Compute exact live product count per category slug for the active shop
+  const categoryCounts = allProducts.reduce((acc, item) => {
+    const slug = item.product?.category?.slug;
+    if (slug) {
+      acc[slug] = (acc[slug] || 0) + 1;
+    }
+    return acc;
+  }, {});
+
+  const products =
+    activeCategory === 'all'
+      ? allProducts
+      : allProducts.filter((item) => item.product?.category?.slug === activeCategory);
 
   const filteredProducts = products.filter((item) => {
     if (!search.trim()) return true;
@@ -428,6 +441,22 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
                       .filter((item) => item && item.active !== false)
                       .map((item, idx) => {
                         const imgs = [0, 1, 2, 3].map((slot) => item.images?.[slot] || '');
+                        const liveCount =
+                          item.categorySlug && item.categorySlug !== 'all'
+                            ? categoryCounts[item.categorySlug] || 0
+                            : allProducts.length;
+                        const rawBadge = String(item.moreText ?? '').trim();
+                        const legacyStarter = ['+389 more', '+172 more', '+133 more', '+158 more', '+135 more', '+67 more'].includes(rawBadge);
+
+                        let pillText = '';
+                        if (rawBadge === 'auto' || legacyStarter) {
+                          pillText = `${liveCount} ${liveCount === 1 ? 'item' : 'items'}`;
+                        } else if (rawBadge.includes('{count}')) {
+                          pillText = rawBadge.replace(/\{count\}/g, String(liveCount));
+                        } else {
+                          pillText = rawBadge;
+                        }
+
                         return (
                           <button
                             key={item.id || idx}
@@ -461,9 +490,9 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
                               ))}
                             </div>
 
-                            {String(item.moreText || '').trim() && (
+                            {pillText && (
                               <span className="-mt-2.5 relative z-10 px-2.5 py-0.5 rounded-full bg-white border border-slate-200/80 shadow-xs text-[10px] font-extrabold text-slate-600 whitespace-nowrap">
-                                {item.moreText}
+                                {pillText}
                               </span>
                             )}
 
