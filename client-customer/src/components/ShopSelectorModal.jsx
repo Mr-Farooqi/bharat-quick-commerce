@@ -37,21 +37,80 @@ const ShopSelectorModal = () => {
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
-                Shops Delivering to You
+                SpecialStore • Select Shop
               </h3>
               <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                 &le; 5 km
               </span>
             </div>
             <p className="text-xs text-slate-500 font-medium">
-              Browse all stores by default, or pick 1 store to filter its items
+              Use Default for all nearby shops, or pick a Special Store below
             </p>
           </div>
         </div>
 
+        {/* Dedicated Default Section (Always visible at top of SpecialStore) */}
+        {!loadingShops && shops.length > 0 && (
+          <div className="mb-3">
+            <div className="flex items-center justify-between px-1 mb-1.5">
+              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700">
+                Default Section
+              </span>
+              <span className="text-[10px] font-semibold text-slate-400">
+                All Nearby Products
+              </span>
+            </div>
+            <div
+              onClick={() => selectShop(null)}
+              className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 text-left ${
+                !activeShop
+                  ? 'bg-emerald-50/90 border-emerald-500 shadow-sm ring-1 ring-emerald-500'
+                  : 'bg-slate-50/70 hover:bg-emerald-50/40 border-slate-200 hover:border-emerald-300'
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-bold ${
+                    !activeShop
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-emerald-100 text-emerald-700'
+                  }`}
+                >
+                  <Store className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4 className="text-xs sm:text-sm font-black text-slate-900">
+                      Default (All Shops • {shops.length})
+                    </h4>
+                    <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
+                      Default
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                    Show products from every nearby partner store together
+                  </p>
+                </div>
+              </div>
+              <div className="shrink-0">
+                {!activeShop ? (
+                  <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-black flex items-center gap-1 shadow-2xs">
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Active</span>
+                  </span>
+                ) : (
+                  <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-800 text-[11px] font-extrabold hover:bg-emerald-600 hover:text-white hover:border-emerald-600 transition-colors">
+                    Switch Default
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Search Input if multiple shops */}
         {shops.length > 3 && (
-          <div className="relative mb-3">
+          <div className="relative mb-2.5">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -60,6 +119,17 @@ const ShopSelectorModal = () => {
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium placeholder-slate-400 focus:outline-none focus:border-emerald-500"
             />
+          </div>
+        )}
+
+        {!loadingShops && shops.length > 0 && (
+          <div className="flex items-center justify-between px-1 mb-1.5">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+              Special Stores ({filteredShops.length})
+            </span>
+            <span className="text-[10px] font-medium text-slate-400">
+              Tap 1 shop to filter
+            </span>
           </div>
         )}
 
@@ -74,59 +144,10 @@ const ShopSelectorModal = () => {
             <div className="py-10 text-center text-slate-500">
               <Store className="w-10 h-10 text-slate-300 mx-auto mb-2" />
               <p className="text-xs font-bold">No partner shops found</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Try searching with another keyword.</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Try searching with another keyword or use Default above.</p>
             </div>
           ) : (
-            <>
-              {!searchTerm.trim() && (
-                <div
-                  onClick={() => selectShop(null)}
-                  className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 text-left ${
-                    !activeShop
-                      ? 'bg-emerald-50/80 border-emerald-500 shadow-sm ring-1 ring-emerald-500'
-                      : 'bg-white hover:bg-slate-50 border-slate-200/90 hover:border-emerald-300'
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-bold ${
-                        !activeShop
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-emerald-50 text-emerald-700'
-                      }`}
-                    >
-                      <Store className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h4 className="text-xs sm:text-sm font-black text-slate-900">
-                          All Nearby Stores ({shops.length})
-                        </h4>
-                        <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded-md bg-emerald-100 text-emerald-800">
-                          Default
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                        Show products from all nearby partner shops together
-                      </p>
-                    </div>
-                  </div>
-                  <div className="shrink-0">
-                    {!activeShop ? (
-                      <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-black flex items-center gap-1 shadow-2xs">
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Selected</span>
-                      </span>
-                    ) : (
-                      <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold hover:bg-emerald-600 hover:text-white transition-colors">
-                        Show All
-                      </span>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {filteredShops.map((shop) => {
+            filteredShops.map((shop) => {
               const isSelected = activeShop?._id === shop._id;
               return (
                 <div
@@ -191,8 +212,7 @@ const ShopSelectorModal = () => {
                   </div>
                 </div>
               );
-              })}
-            </>
+            })
           )}
         </div>
 

@@ -342,7 +342,7 @@ const Header = ({
                               </div>
                               <div className="min-w-0">
                                 <p className="text-xs font-extrabold text-slate-900 truncate">
-                                  All Nearby Stores ({shops.length})
+                                  Default • All Stores ({shops.length})
                                 </p>
                                 <p className="text-[10px] text-slate-500 font-medium truncate">
                                   Show products from every nearby store
@@ -356,7 +356,7 @@ const Header = ({
                                   : 'bg-slate-100 text-slate-700'
                               }`}
                             >
-                              {!activeShop ? 'Selected' : 'Show All'}
+                              {!activeShop ? 'Active' : 'Default'}
                             </span>
                           </div>
 

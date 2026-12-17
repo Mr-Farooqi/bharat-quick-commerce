@@ -136,7 +136,8 @@ const BottomNavigation = ({
   const { setShowShopModal, activeShop } = useShop();
   const { config } = useConfig();
 
-  const isHomeActive = currentView === 'home' && activeCategory === 'all' && !showCategoriesSheet;
+  const isHomeActive = currentView === 'home' && activeCategory === 'all' && !showCategoriesSheet && !activeShop;
+  const isSpecialStoreActive = currentView === 'home' && Boolean(activeShop) && !showCategoriesSheet;
   const isOrdersActive = currentView === 'orders';
   const isCategoriesActive = showCategoriesSheet || (currentView === 'home' && activeCategory !== 'all');
 
@@ -184,8 +185,15 @@ const BottomNavigation = ({
                 setShowCategoriesSheet(false);
                 setShowShopModal(true);
               }}
-              className="flex flex-col items-center justify-center rounded-full px-2 sm:px-3.5 py-1.5 text-slate-700 hover:bg-slate-50 font-bold transition-all cursor-pointer active:scale-95 min-w-[68px] sm:min-w-[82px]"
+              className={`relative flex flex-col items-center justify-center rounded-full px-2 sm:px-3.5 py-1.5 transition-all cursor-pointer active:scale-95 min-w-[68px] sm:min-w-[82px] ${
+                isSpecialStoreActive
+                  ? 'bg-rose-50 text-rose-800 font-black'
+                  : 'text-slate-700 hover:bg-slate-50 font-bold'
+              }`}
             >
+              {activeShop && (
+                <span className="absolute top-1.5 right-3 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
+              )}
               <SpecialStoreNavIcon />
               <span className="text-[9.5px] sm:text-[11px] leading-tight mt-0.5 tracking-tight whitespace-nowrap">
                 SpecialStore
