@@ -44,7 +44,7 @@ const ShopSelectorModal = () => {
               </span>
             </div>
             <p className="text-xs text-slate-500 font-medium">
-              Choose your preferred partner store to shop fresh items
+              Browse all stores by default, or pick 1 store to filter its items
             </p>
           </div>
         </div>
@@ -77,7 +77,56 @@ const ShopSelectorModal = () => {
               <p className="text-[11px] text-slate-400 mt-0.5">Try searching with another keyword.</p>
             </div>
           ) : (
-            filteredShops.map((shop) => {
+            <>
+              {!searchTerm.trim() && (
+                <div
+                  onClick={() => selectShop(null)}
+                  className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 text-left ${
+                    !activeShop
+                      ? 'bg-emerald-50/80 border-emerald-500 shadow-sm ring-1 ring-emerald-500'
+                      : 'bg-white hover:bg-slate-50 border-slate-200/90 hover:border-emerald-300'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-bold ${
+                        !activeShop
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-emerald-50 text-emerald-700'
+                      }`}
+                    >
+                      <Store className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 className="text-xs sm:text-sm font-black text-slate-900">
+                          All Nearby Stores ({shops.length})
+                        </h4>
+                        <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded-md bg-emerald-100 text-emerald-800">
+                          Default
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                        Show products from all nearby partner shops together
+                      </p>
+                    </div>
+                  </div>
+                  <div className="shrink-0">
+                    {!activeShop ? (
+                      <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-black flex items-center gap-1 shadow-2xs">
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Selected</span>
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold hover:bg-emerald-600 hover:text-white transition-colors">
+                        Show All
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {filteredShops.map((shop) => {
               const isSelected = activeShop?._id === shop._id;
               return (
                 <div
@@ -142,7 +191,8 @@ const ShopSelectorModal = () => {
                   </div>
                 </div>
               );
-            })
+              })}
+            </>
           )}
         </div>
 

@@ -3,6 +3,7 @@ const router = express.Router();
 const {
   getNearbyShops,
   getShopProducts,
+  getAllNearbyProducts,
   getCategories,
   placeOrder,
   getCustomerOrders,
@@ -14,6 +15,7 @@ const { protect, authorize } = require('../middleware/authMiddleware');
 // Public endpoints
 router.get('/config', getPublicCustomerConfig);
 router.get('/shops', getNearbyShops);
+router.get('/products', getAllNearbyProducts);
 router.get('/shops/:shopId/products', getShopProducts);
 router.get('/categories', getCategories);
 

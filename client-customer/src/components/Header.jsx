@@ -273,7 +273,7 @@ const Header = ({
               >
                 <Store className={`w-3 h-3 shrink-0 ${theme.isDarkBg ? 'text-emerald-400' : 'text-emerald-700'}`} />
                 <span className="truncate max-w-[115px] sm:max-w-[180px]">
-                  {activeShop ? activeShop.name : `${shops.length} Stores`}
+                  {activeShop ? activeShop.name : `All Stores (${shops.length})`}
                 </span>
                 <span
                   className={`text-[9px] font-black px-1 rounded ${
@@ -301,7 +301,9 @@ const Header = ({
                           <span>Stores Delivering to You (&le; {radiusKm}km)</span>
                         </h4>
                         <p className="text-[10px] text-slate-500 font-medium">
-                          Select a store to order its exclusive fresh stock
+                          {activeShop
+                            ? 'Showing selected store • Switch or view all stores'
+                            : 'Showing all nearby stores • Pick 1 store to filter'}
                         </p>
                       </div>
                       <span className="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
@@ -316,7 +318,49 @@ const Header = ({
                           <p className="text-xs font-bold">No stores found within {radiusKm}km</p>
                         </div>
                       ) : (
-                        shops.map((shop) => {
+                        <>
+                          <div
+                            onClick={() => {
+                              selectShop(null);
+                              setShowShopDropdown(false);
+                            }}
+                            className={`p-2.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-2.5 text-left ${
+                              !activeShop
+                                ? 'bg-emerald-50/90 border-emerald-500 ring-1 ring-emerald-500'
+                                : 'bg-white hover:bg-slate-50 border-slate-200/80 hover:border-emerald-300'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div
+                                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 font-bold ${
+                                  !activeShop
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-emerald-50 text-emerald-700'
+                                }`}
+                              >
+                                <Store className="w-4 h-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs font-extrabold text-slate-900 truncate">
+                                  All Nearby Stores ({shops.length})
+                                </p>
+                                <p className="text-[10px] text-slate-500 font-medium truncate">
+                                  Show products from every nearby store
+                                </p>
+                              </div>
+                            </div>
+                            <span
+                              className={`text-[10px] font-black px-2 py-0.5 rounded-lg shrink-0 ${
+                                !activeShop
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-slate-100 text-slate-700'
+                              }`}
+                            >
+                              {!activeShop ? 'Selected' : 'Show All'}
+                            </span>
+                          </div>
+
+                          {shops.map((shop) => {
                           const isSelected = activeShop?._id === shop._id;
                           return (
                             <div
@@ -379,7 +423,8 @@ const Header = ({
                               </div>
                             </div>
                           );
-                        })
+                        })}
+                        </>
                       )}
                     </div>
                   </div>

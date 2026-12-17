@@ -1,13 +1,18 @@
 import React from 'react';
-import { Zap, Plus, Minus } from 'lucide-react';
+import { Zap, Plus, Minus, Store } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useConfig } from '../context/ConfigContext';
 
-const ProductCard = ({ item, shop }) => {
-  const { cartItems, addToCart, updateQuantity } = useCart();
+const ProductCard = ({ item, shop, showShopBadge = false }) => {
+  const { cartItems, activeShop: cartActiveShop, addToCart, updateQuantity } = useCart();
   const { config } = useConfig();
   const prod = item.product;
-  const inCart = cartItems[prod._id];
+  const effectiveShop = shop || item.shop;
+  const inCart =
+    cartItems[prod._id] &&
+    (!cartActiveShop?._id || !effectiveShop?._id || cartActiveShop._id === effectiveShop._id)
+      ? cartItems[prod._id]
+      : null;
   const activePrice = item.discountPrice || item.price;
   const hasDiscount = item.discountPrice && item.discountPrice < item.price;
   const discountPct = hasDiscount
@@ -66,6 +71,13 @@ const ProductCard = ({ item, shop }) => {
           <h4 className="font-extrabold text-[13px] text-slate-900 leading-snug line-clamp-2 min-h-[36px]">
             {prod.name}
           </h4>
+
+          {showShopBadge && effectiveShop?.name && (
+            <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50/90 border border-emerald-200/70 px-1.5 py-0.5 rounded-md max-w-full">
+              <Store className="w-2.5 h-2.5 shrink-0" />
+              <span className="truncate">{effectiveShop.name}</span>
+            </p>
+          )}
         </div>
 
         {/* Pricing & Quick Add Stepper */}
@@ -115,7 +127,7 @@ const ProductCard = ({ item, shop }) => {
           ) : (
             <button
               type="button"
-              onClick={() => addToCart(item, shop)}
+              onClick={() => addToCart(item, effectiveShop)}
               className="px-4 py-1.5 bg-white hover:bg-emerald-600 text-emerald-700 hover:text-white border-2 border-emerald-600 rounded-xl font-black text-xs tracking-wide transition-all active:scale-95 cursor-pointer shadow-2xs"
             >
               ADD

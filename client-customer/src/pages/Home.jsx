@@ -15,7 +15,9 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
-  ShoppingBag
+  ShoppingBag,
+  Store,
+  X
 } from 'lucide-react';
 
 const PRESET_BANNER_COLORS = {
@@ -85,7 +87,7 @@ function getBannerPresentation(banner) {
 
 const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = () => {} }) => {
   const { location, setShowLocationModal, presetLocations, updateLocation } = useLocation();
-  const { shops, activeShop, isServiceAvailable, loadingShops } = useShop();
+  const { shops, activeShop, selectShop, isServiceAvailable, loadingShops } = useShop();
   const { config } = useConfig();
   const radiusKm = Number(config?.deliveryRadiusKm) || 5;
   const freeThreshold = Number(config?.freeDeliveryThreshold ?? 199);
@@ -138,29 +140,48 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
     return () => clearInterval(timer);
   }, [activeBanners.length]);
 
-  // Fetch all available products for active shop once per shop switch (instant filtering + live category counts)
+  // Fetch products across all nearby shops by default, or only the selected shop when activeShop is picked
   useEffect(() => {
-    if (!activeShop?._id) {
-      setAllProducts([]);
-      setLoading(false);
+    if (!isServiceAvailable || (!activeShop?._id && shops.length === 0)) {
+      if (!loadingShops) {
+        setAllProducts([]);
+        setLoading(false);
+      }
       return;
     }
 
-    const fetchShopProducts = async () => {
+    const fetchProducts = async () => {
       setLoading(true);
       try {
-        const res = await api.get(`/customer/shops/${activeShop._id}/products`);
-        setAllProducts(res.data.products || []);
+        if (activeShop?._id) {
+          const res = await api.get(`/customer/shops/${activeShop._id}/products`);
+          setAllProducts(res.data.products || []);
+        } else if (location?.coordinates?.length === 2) {
+          const res = await api.get(
+            `/customer/products?lng=${location.coordinates[0]}&lat=${location.coordinates[1]}&distance=${radiusKm}`
+          );
+          setAllProducts(res.data.products || []);
+        } else {
+          setAllProducts([]);
+        }
       } catch (err) {
-        console.error('Failed to load shop products:', err);
+        console.error('Failed to load products:', err);
         setAllProducts([]);
       } finally {
         setLoading(false);
       }
     };
 
-    fetchShopProducts();
-  }, [activeShop?._id]);
+    fetchProducts();
+  }, [
+    activeShop?._id,
+    location?.coordinates?.[0],
+    location?.coordinates?.[1],
+    radiusKm,
+    shops.length,
+    isServiceAvailable,
+    loadingShops,
+  ]);
 
   // Compute exact live product count per category slug for the active shop
   const categoryCounts = allProducts.reduce((acc, item) => {
@@ -538,7 +559,20 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  {activeShop && (
+                    <button
+                      type="button"
+                      onClick={() => selectShop(null)}
+                      className="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition-all cursor-pointer inline-flex items-center gap-1.5"
+                      title="Clear store filter and show products from all nearby shops"
+                    >
+                      <Store className="w-3 h-3 text-emerald-600 shrink-0" />
+                      <span className="max-w-[140px] truncate">{activeShop.name}</span>
+                      <X className="w-3 h-3 text-emerald-700 shrink-0" />
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => setDealsOnly((prev) => !prev)}
@@ -577,7 +611,12 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
                   {filteredProducts.map((item) => (
-                    <ProductCard key={item._id} item={item} shop={activeShop} />
+                    <ProductCard
+                      key={item._id}
+                      item={item}
+                      shop={item.shop || activeShop}
+                      showShopBadge={!activeShop}
+                    />
                   ))}
                 </div>
               )}

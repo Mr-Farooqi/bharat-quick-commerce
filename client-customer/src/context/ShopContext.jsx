@@ -12,7 +12,7 @@ export const ShopProvider = ({ children }) => {
   const [shops, setShops] = useState([]);
   const [activeShop, setActiveShop] = useState(() => {
     try {
-      const saved = localStorage.getItem('bharat_active_shop');
+      const saved = localStorage.getItem('bharat_manual_shop');
       return saved ? JSON.parse(saved) : null;
     } catch {
       return null;
@@ -42,7 +42,8 @@ export const ShopProvider = ({ children }) => {
             const updated = loadedShops.find((s) => s._id === prev._id);
             return updated || prev;
           }
-          return loadedShops[0];
+          // By default (no shop manually picked), keep activeShop = null so ALL nearby shops' products load
+          return null;
         });
       } else {
         setActiveShop(null);
@@ -61,13 +62,15 @@ export const ShopProvider = ({ children }) => {
     fetchNearbyShops();
   }, [location?.coordinates, radiusKm]);
 
-  // Persist active shop
+  // Persist manually selected shop (or clear when switched back to All Nearby Stores)
   useEffect(() => {
-    if (activeShop) {
-      try {
-        localStorage.setItem('bharat_active_shop', JSON.stringify(activeShop));
-      } catch {}
-    }
+    try {
+      if (activeShop) {
+        localStorage.setItem('bharat_manual_shop', JSON.stringify(activeShop));
+      } else {
+        localStorage.removeItem('bharat_manual_shop');
+      }
+    } catch {}
   }, [activeShop]);
 
   const selectShop = (shop) => {

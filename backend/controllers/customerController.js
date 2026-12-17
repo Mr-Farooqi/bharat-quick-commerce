@@ -17,6 +17,54 @@ function getDistanceFromLatLonInKm(lat1, lon1, lat2, lon2) {
   return R * c;
 }
 
+// Helper: find approved & open shops within radius (sorted closest first)
+async function findNearbyApprovedShops(customerLat, customerLng, radiusLimit) {
+  const allApprovedShops = await Shop.find({ isApproved: true, isOpen: true })
+    .select('-owner')
+    .lean();
+
+  const nearbyShops = [];
+  for (const shop of allApprovedShops) {
+    if (shop.location && Array.isArray(shop.location.coordinates) && shop.location.coordinates.length === 2) {
+      const [shopLng, shopLat] = shop.location.coordinates;
+      const distKm = getDistanceFromLatLonInKm(customerLat, customerLng, shopLat, shopLng);
+
+      if (distKm <= radiusLimit) {
+        nearbyShops.push({
+          ...shop,
+          distanceKm: Number(distKm.toFixed(2)),
+          deliveryTime: distKm <= 1 ? '10-12 MINS' : '12-15 MINS',
+        });
+      }
+    }
+  }
+
+  nearbyShops.sort((a, b) => a.distanceKm - b.distanceKm);
+  return nearbyShops;
+}
+
+// Helper: filter populated ShopProduct items by category slug and search text
+function filterInventoryItems(inventoryItems, category, search) {
+  let filtered = inventoryItems.filter((item) => item.product !== null);
+
+  if (category) {
+    filtered = filtered.filter(
+      (item) => item.product.category && item.product.category.slug === category
+    );
+  }
+
+  if (search) {
+    const q = search.toLowerCase();
+    filtered = filtered.filter(
+      (item) =>
+        item.product.name.toLowerCase().includes(q) ||
+        (item.product.brand && item.product.brand.toLowerCase().includes(q))
+    );
+  }
+
+  return filtered;
+}
+
 // @desc    Get nearby shops for customer (Configurable 5km Radius)
 // @route   GET /api/customer/shops
 // @access  Public
@@ -38,34 +86,7 @@ exports.getNearbyShops = async (req, res, next) => {
       });
     }
 
-    const customerLng = parseFloat(lng);
-    const customerLat = parseFloat(lat);
-
-    // Fetch approved and open shops
-    const allApprovedShops = await Shop.find({ isApproved: true, isOpen: true })
-      .select('-owner')
-      .lean();
-
-    // Calculate exact distance for each shop and filter strictly within 2km
-    const nearbyShops = [];
-    for (const shop of allApprovedShops) {
-      if (shop.location && Array.isArray(shop.location.coordinates) && shop.location.coordinates.length === 2) {
-        const [shopLng, shopLat] = shop.location.coordinates;
-        const distKm = getDistanceFromLatLonInKm(customerLat, customerLng, shopLat, shopLng);
-
-        if (distKm <= radiusLimit) {
-          nearbyShops.push({
-            ...shop,
-            distanceKm: Number(distKm.toFixed(2)),
-            deliveryTime: distKm <= 1 ? '10-12 MINS' : '12-15 MINS',
-          });
-        }
-      }
-    }
-
-    // Sort closest first
-    nearbyShops.sort((a, b) => a.distanceKm - b.distanceKm);
-
+    const nearbyShops = await findNearbyApprovedShops(parseFloat(lat), parseFloat(lng), radiusLimit);
     const isAvailable = nearbyShops.length > 0;
 
     res.json({
@@ -96,30 +117,13 @@ exports.getShopProducts = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Shop not found' });
     }
 
-    let query = { shop: shopId, isAvailable: true };
-
-    const inventoryItems = await ShopProduct.find(query)
+    const inventoryItems = await ShopProduct.find({ shop: shopId, isAvailable: true })
       .populate({
         path: 'product',
         populate: { path: 'category', select: 'name slug icon image' },
       });
 
-    // Filter by category or search in memory
-    let filtered = inventoryItems.filter(item => item.product !== null);
-
-    if (category) {
-      filtered = filtered.filter(item => 
-        item.product.category && item.product.category.slug === category
-      );
-    }
-
-    if (search) {
-      const q = search.toLowerCase();
-      filtered = filtered.filter(item =>
-        item.product.name.toLowerCase().includes(q) ||
-        (item.product.brand && item.product.brand.toLowerCase().includes(q))
-      );
-    }
+    const filtered = filterInventoryItems(inventoryItems, category, search);
 
     res.json({
       success: true,
@@ -131,6 +135,85 @@ exports.getShopProducts = async (req, res, next) => {
         isOpen: shop.isOpen,
         bannerImage: shop.bannerImage,
       },
+      count: filtered.length,
+      products: filtered,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get products across ALL approved & open nearby shops
+// @route   GET /api/customer/products
+// @access  Public
+exports.getAllNearbyProducts = async (req, res, next) => {
+  try {
+    const liveConfig = await getOrCreateCustomerConfig();
+    const defaultRadius = Number(liveConfig?.deliveryRadiusKm) || 5;
+    const { lng, lat, distance, category, search } = req.query;
+    const radiusLimit = parseFloat(distance) || defaultRadius;
+
+    let nearbyShops = [];
+    if (lng && lat && !isNaN(parseFloat(lng)) && !isNaN(parseFloat(lat))) {
+      nearbyShops = await findNearbyApprovedShops(parseFloat(lat), parseFloat(lng), radiusLimit);
+    } else {
+      nearbyShops = await Shop.find({ isApproved: true, isOpen: true })
+        .select('-owner')
+        .lean();
+    }
+
+    if (nearbyShops.length === 0) {
+      return res.json({
+        success: true,
+        shopCount: 0,
+        count: 0,
+        products: [],
+      });
+    }
+
+    const shopMetaMap = new Map();
+    const nearbyShopIds = nearbyShops.map((shop, idx) => {
+      shopMetaMap.set(String(shop._id), { shop, order: idx });
+      return shop._id;
+    });
+
+    const inventoryItems = await ShopProduct.find({
+      shop: { $in: nearbyShopIds },
+      isAvailable: true,
+    })
+      .populate({
+        path: 'product',
+        populate: { path: 'category', select: 'name slug icon image' },
+      })
+      .populate({
+        path: 'shop',
+        select: 'name address rating isOpen bannerImage location',
+      })
+      .lean();
+
+    const filtered = filterInventoryItems(inventoryItems, category, search).map((item) => {
+      const shopIdStr = String(item.shop?._id || item.shop);
+      const meta = shopMetaMap.get(shopIdStr);
+      if (meta && item.shop && typeof item.shop === 'object') {
+        item.shop = {
+          ...item.shop,
+          distanceKm: meta.shop.distanceKm,
+          deliveryTime: meta.shop.deliveryTime || item.shop.deliveryTime,
+        };
+      }
+      return item;
+    });
+
+    // Sort closest shop's products first while keeping stable ordering within each shop
+    filtered.sort((a, b) => {
+      const orderA = shopMetaMap.get(String(a.shop?._id || a.shop))?.order ?? 9999;
+      const orderB = shopMetaMap.get(String(b.shop?._id || b.shop))?.order ?? 9999;
+      return orderA - orderB;
+    });
+
+    res.json({
+      success: true,
+      shopCount: nearbyShops.length,
       count: filtered.length,
       products: filtered,
     });
