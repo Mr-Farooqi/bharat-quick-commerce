@@ -180,7 +180,7 @@ const Header = ({
 
   return (
     <header
-      className="relative z-40 overflow-visible transition-all duration-500"
+      className="relative z-40 overflow-visible transition-colors duration-300"
       style={{ background: theme.gradient }}
     >
       {/* Dynamic Time-of-Day Sky SVG (Sun/Moon, Clouds/Stars, City Skyline) */}
@@ -499,9 +499,18 @@ const Header = ({
             <input
               ref={inputRef}
               type="text"
+              enterKeyHint="search"
+              autoComplete="off"
               placeholder={config.searchPlaceholder || 'Search "milk", "lays", "onions"...'}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.currentTarget.blur();
+                  const el = document.getElementById('customer-products-grid');
+                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+              }}
               className="flex-1 min-w-0 bg-transparent text-sm text-slate-900 font-medium placeholder-slate-500 focus:outline-none"
             />
             {search && (

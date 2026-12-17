@@ -167,7 +167,7 @@ const CustomerAppContent = () => {
 
   return (
     <div
-      className="min-h-screen flex flex-col justify-between"
+      className="min-h-[100dvh] flex flex-col justify-between"
       style={{ backgroundColor: config?.pageBackground || '#F4F6FB' }}
     >
       <div>
@@ -270,18 +270,56 @@ const CustomerAppContent = () => {
   );
 };
 
+class StoreErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(err) {
+    console.error('Storefront recovered from UI error:', err);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-[100dvh] bg-[#F4F6FB] flex items-center justify-center p-6 text-center">
+          <div className="max-w-sm w-full bg-white rounded-3xl p-6 border border-slate-200 shadow-lg space-y-3">
+            <h2 className="text-base font-black text-slate-900">Something went wrong</h2>
+            <p className="text-xs text-slate-500">Tap below to refresh the storefront.</p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer"
+            >
+              Reload Storefront
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   return (
-    <AuthProvider>
-      <ConfigProvider>
-        <LocationProvider>
-          <ShopProvider>
-            <CartProvider>
-              <CustomerAppContent />
-            </CartProvider>
-          </ShopProvider>
-        </LocationProvider>
-      </ConfigProvider>
-    </AuthProvider>
+    <StoreErrorBoundary>
+      <AuthProvider>
+        <ConfigProvider>
+          <LocationProvider>
+            <ShopProvider>
+              <CartProvider>
+                <CustomerAppContent />
+              </CartProvider>
+            </ShopProvider>
+          </LocationProvider>
+        </ConfigProvider>
+      </AuthProvider>
+    </StoreErrorBoundary>
   );
 }

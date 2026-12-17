@@ -182,8 +182,8 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
     }
     if (!search.trim()) return true;
     const q = search.toLowerCase();
-    const nameMatch = item.product?.name.toLowerCase().includes(q);
-    const brandMatch = item.product?.brand?.toLowerCase().includes(q);
+    const nameMatch = String(item.product?.name || '').toLowerCase().includes(q);
+    const brandMatch = String(item.product?.brand || '').toLowerCase().includes(q);
     return nameMatch || brandMatch;
   });
 

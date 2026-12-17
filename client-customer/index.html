@@ -44,9 +44,12 @@
         document.addEventListener('gesturechange', function(e) { e.preventDefault(); });
         document.addEventListener('gestureend', function(e) { e.preventDefault(); });
 
-        // 3. Prevent double tap zoom
+        // 3. Prevent double tap zoom (never block input/button interactions)
         var lastTouch = 0;
         document.addEventListener('touchend', function(e) {
+          if (e.target && e.target.closest && e.target.closest('input, textarea, select, button, a, label')) {
+            return;
+          }
           var now = Date.now();
           if (now - lastTouch <= 300) {
             e.preventDefault();

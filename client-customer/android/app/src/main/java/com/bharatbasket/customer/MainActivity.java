@@ -55,6 +55,7 @@ public class MainActivity extends BridgeActivity {
         // Expose native Android package version & install/re-install timestamps to WebView
         if (this.bridge != null && this.bridge.getWebView() != null) {
             WebView webView = this.bridge.getWebView();
+            webView.setBackgroundColor(Color.parseColor("#F4F6FB"));
             webView.addJavascriptInterface(new BharatNativeBridge(), "BharatAndroid");
         }
 
@@ -98,14 +99,15 @@ public class MainActivity extends BridgeActivity {
         getWindow().setStatusBarColor(Color.parseColor("#10141C"));
         getWindow().setNavigationBarColor(Color.parseColor("#F4F6FB"));
 
-        // Pad content safely away from status bar & bottom navigation/gesture bar
+        // Pad content safely away from status bar & bottom navigation/gesture bar (prevent keyboard white-screen pan/double-resize)
         View rootView = findViewById(android.R.id.content);
         if (rootView != null) {
+            rootView.setBackgroundColor(Color.parseColor("#F4F6FB"));
             ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
-                Insets insets = windowInsets.getInsets(
-                        WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime()
-                );
-                v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+                Insets sysBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+                Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+                int bottomInset = Math.max(sysBars.bottom, ime.bottom);
+                v.setPadding(sysBars.left, sysBars.top, sysBars.right, bottomInset);
                 return WindowInsetsCompat.CONSUMED;
             });
         }

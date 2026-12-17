@@ -8,15 +8,23 @@ html, body {
   font-family: 'Plus Jakarta Sans', sans-serif;
   background-color: #F4F6FB;
   color: #1E293B;
-  /* Prevent touch zoom & horizontal overflow */
+  /* Prevent touch zoom without creating broken nested scroll containers on Android WebView */
   touch-action: pan-x pan-y;
   -webkit-text-size-adjust: 100%;
   -moz-text-size-adjust: 100%;
   -ms-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  overflow-x: hidden;
-  max-width: 100vw;
+  min-height: 100%;
   width: 100%;
+}
+
+body {
+  overflow-x: clip;
+}
+
+#root {
+  min-height: 100%;
+  background-color: #F4F6FB;
 }
 
 /* Prevent auto-zooming on iOS Safari when tapping inputs */
