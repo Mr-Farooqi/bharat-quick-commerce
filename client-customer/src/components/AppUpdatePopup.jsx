@@ -40,6 +40,8 @@ const AppUpdatePopup = () => {
   const [dismissedForRelease, setDismissedForRelease] = useState(null);
   const [updating, setUpdating] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [statusText, setStatusText] = useState('Updating app...');
+  const [errorMsg, setErrorMsg] = useState('');
   const intervalRef = useRef(null);
 
   const markReleaseApplied = (releaseNum) => {
@@ -172,12 +174,52 @@ const AppUpdatePopup = () => {
       }
     });
 
+    const onApkProgress = (payload) => {
+      if (cancelled || !payload) return;
+      if (payload.status === 'downloading') {
+        setErrorMsg('');
+        setUpdating(true);
+        const pct = Math.max(1, Math.min(99, Number(payload.progress || 1)));
+        setProgress(pct);
+        const dlMb = payload.downloadedBytes ? (payload.downloadedBytes / (1024 * 1024)).toFixed(1) : null;
+        const totMb = payload.totalBytes > 0 ? (payload.totalBytes / (1024 * 1024)).toFixed(1) : null;
+        if (dlMb && totMb) {
+          setStatusText(`Downloading update (${dlMb} / ${totMb} MB)...`);
+        } else if (dlMb) {
+          setStatusText(`Downloading update (${dlMb} MB)...`);
+        } else {
+          setStatusText('Downloading update...');
+        }
+      } else if (payload.status === 'installing') {
+        setProgress(100);
+        setUpdating(true);
+        setStatusText('Download complete! Opening installer...');
+      } else if (payload.status === 'permission_needed') {
+        setProgress(100);
+        setUpdating(true);
+        setStatusText('Allow "Install unknown apps" permission to finish update...');
+      } else if (payload.status === 'installer_opened') {
+        setProgress(100);
+        setUpdating(false);
+        setStatusText('');
+      } else if (payload.status === 'error') {
+        setUpdating(false);
+        setProgress(0);
+        setErrorMsg(payload.message || 'Download failed. Please check internet & try again.');
+      }
+    };
+
+    window.__bharatApkUpdateProgress = onApkProgress;
+
     return () => {
       cancelled = true;
       document.removeEventListener('visibilitychange', onVisibilityOrFocus);
       window.removeEventListener('focus', onVisibilityOrFocus);
       socket.disconnect();
       if (intervalRef.current) clearInterval(intervalRef.current);
+      if (window.__bharatApkUpdateProgress === onApkProgress) {
+        delete window.__bharatApkUpdateProgress;
+      }
     };
   }, []);
 
@@ -185,8 +227,21 @@ const AppUpdatePopup = () => {
   if (!updateInfo.forceUpdate && dismissedForRelease === updateInfo.releaseNumber) return null;
 
   const handleUpdateNow = async () => {
+    setErrorMsg('');
+
     if (updateInfo.needsApkBinary) {
       const targetUrl = `${updateInfo.apkUrl}?v=${updateInfo.versionCode}&r=${updateInfo.releaseNumber}`;
+
+      // Native Android in-app downloader + FileProvider auto-installer (no browser redirect!)
+      if (typeof window !== 'undefined' && window.BharatAndroid?.downloadAndInstallApk) {
+        setUpdating(true);
+        setProgress(2);
+        setStatusText('Connecting to update server...');
+        window.BharatAndroid.downloadAndInstallApk(targetUrl);
+        return;
+      }
+
+      // Emergency fallback only for very old APKs without native downloader
       const opened = window.open(targetUrl, '_system');
       if (!opened) {
         window.open(targetUrl, '_blank', 'noopener,noreferrer');
@@ -196,6 +251,7 @@ const AppUpdatePopup = () => {
 
     setUpdating(true);
     setProgress(0);
+    setStatusText('Installing update...');
     if (intervalRef.current) clearInterval(intervalRef.current);
 
     try {
@@ -277,12 +333,18 @@ const AppUpdatePopup = () => {
           <span>Your login, cart & saved addresses stay safe.</span>
         </div>
 
-        <div className="mt-5 space-y-2">
+        <div className="mt-5 space-y-2.5">
+          {errorMsg && !updating && (
+            <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-bold">
+              {errorMsg}
+            </div>
+          )}
+
           {updating ? (
             <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2">
-              <div className="flex items-center justify-between text-xs font-extrabold text-emerald-900">
-                <span>Installing update...</span>
-                <span>{progress}%</span>
+              <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-emerald-900">
+                <span className="truncate">{statusText || 'Updating app...'}</span>
+                <span className="shrink-0 tabular-nums">{progress}%</span>
               </div>
               <div className="w-full h-2.5 bg-emerald-200/70 rounded-full overflow-hidden">
                 <div
@@ -290,6 +352,9 @@ const AppUpdatePopup = () => {
                   style={{ width: `${progress}%` }}
                 />
               </div>
+              <p className="text-[10px] font-semibold text-emerald-800/80">
+                Please keep app open. Installer will launch automatically once downloaded.
+              </p>
             </div>
           ) : (
             <button
@@ -298,7 +363,7 @@ const AppUpdatePopup = () => {
               className="w-full py-3.5 px-4 rounded-2xl bg-[#0c831f] hover:bg-[#0a701a] active:scale-[0.98] text-white font-black text-sm shadow-lg shadow-emerald-700/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               <Download className="w-4 h-4 stroke-[2.75]" />
-              <span>Update App Now</span>
+              <span>{errorMsg ? 'Retry Update' : 'Update App Now'}</span>
             </button>
           )}
 
