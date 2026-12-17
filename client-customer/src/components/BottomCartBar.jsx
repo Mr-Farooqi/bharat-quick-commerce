@@ -12,7 +12,7 @@ const BottomCartBar = () => {
   const previewImages = itemsList.slice(-3);
 
   return (
-    <div className="fixed bottom-5 sm:bottom-6 left-1/2 -translate-x-1/2 z-40 pointer-events-none select-none">
+    <div className="fixed bottom-[84px] sm:bottom-[98px] left-1/2 -translate-x-1/2 z-40 pointer-events-none select-none">
       <button
         type="button"
         onClick={() => setIsOpenCart(true)}

@@ -9,6 +9,7 @@ import { CartProvider, useCart } from './context/CartContext';
 import Header from './components/Header';
 import CartDrawer from './components/CartDrawer';
 import BottomCartBar from './components/BottomCartBar';
+import BottomNavigation from './components/BottomNavigation';
 import CheckoutModal from './components/CheckoutModal';
 import OrderTrackingModal from './components/OrderTrackingModal';
 import LocationModal from './components/LocationModal';
@@ -27,6 +28,8 @@ const CustomerAppContent = () => {
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [trackingOrder, setTrackingOrder] = useState(null);
+  const [showCategoriesSheet, setShowCategoriesSheet] = useState(false);
+  const [showSupportModal, setShowSupportModal] = useState(false);
 
   useEffect(() => {
     const fetchCategories = async () => {
@@ -59,6 +62,10 @@ const CustomerAppContent = () => {
     setShowLocationModal,
     showShopModal,
     setShowShopModal,
+    showCategoriesSheet,
+    setShowCategoriesSheet,
+    showSupportModal,
+    setShowSupportModal,
     currentView,
     setCurrentView,
     activeCategory,
@@ -85,6 +92,14 @@ const CustomerAppContent = () => {
   useEffect(() => {
     const handleInAppBack = () => {
       const s = backStateRef.current;
+      if (s.showSupportModal) {
+        s.setShowSupportModal(false);
+        return true;
+      }
+      if (s.showCategoriesSheet) {
+        s.setShowCategoriesSheet(false);
+        return true;
+      }
       if (s.trackingOrder) {
         s.setTrackingOrder(null);
         return true;
@@ -191,7 +206,7 @@ const CustomerAppContent = () => {
           setActiveCategory={setActiveCategory}
         />
 
-        <main className={itemCount > 0 && config?.showBottomCartBar !== false ? 'pb-24 sm:pb-28' : ''}>
+        <main className={itemCount > 0 && config?.showBottomCartBar !== false ? 'pb-44 sm:pb-48' : 'pb-24 sm:pb-28'}>
           {currentView === 'home' ? (
             <Home
               search={search}
@@ -223,8 +238,30 @@ const CustomerAppContent = () => {
         </p>
       </footer>
 
-      {/* Bottom Floating Cart Bar */}
+      {/* Bottom Floating Cart Bar (Directly above floating bottom navigation) */}
       {config?.showBottomCartBar !== false && <BottomCartBar />}
+
+      {/* Bottom Floating Navigation Pill + Customer Support Circle */}
+      <BottomNavigation
+        currentView={currentView}
+        activeCategory={activeCategory}
+        categories={categories}
+        onGoHome={() => {
+          setCurrentView('home');
+          setActiveCategory('all');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onSelectCategory={(slug) => {
+          setCurrentView('home');
+          setActiveCategory(slug);
+        }}
+        onOpenOrders={() => setCurrentView('orders')}
+        onOpenLogin={() => setShowLoginModal(true)}
+        showCategoriesSheet={showCategoriesSheet}
+        setShowCategoriesSheet={setShowCategoriesSheet}
+        showSupportModal={showSupportModal}
+        setShowSupportModal={setShowSupportModal}
+      />
 
       {/* Cart Drawer */}
       <CartDrawer
