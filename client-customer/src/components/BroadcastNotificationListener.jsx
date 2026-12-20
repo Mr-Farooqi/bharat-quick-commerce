@@ -21,19 +21,21 @@ function markSeenIds(ids = []) {
 }
 
 async function triggerSystemOrWebNotification(notif) {
-  if (!notif?._id || !notif?.title) return;
+  if (!notif?._id || !notif?.title) return false;
 
   // 1. Native Android APK -> strictly show in phone's swipe-down Notification Bar (no in-app popup)
   if (typeof window !== 'undefined' && window.BharatAndroid?.showBroadcastNotification) {
     try {
-      window.BharatAndroid.showBroadcastNotification(
+      const posted = window.BharatAndroid.showBroadcastNotification(
         String(notif._id),
         String(notif.title),
         String(notif.body || ''),
         String(notif.tag || 'BharatBasket')
       );
-      return;
-    } catch {}
+      return posted !== false;
+    } catch {
+      return false;
+    }
   }
 
   // 2. Web Browser / PWA -> strictly system browser Notification API
@@ -49,24 +51,32 @@ async function triggerSystemOrWebNotification(notif) {
         const reg = await navigator.serviceWorker.ready;
         if (reg?.showNotification) {
           await reg.showNotification(notif.title, options);
-          return;
+          return true;
         }
       }
       new Notification(notif.title, options);
-    } catch {}
+      return true;
+    } catch {
+      return false;
+    }
   }
+
+  return false;
 }
 
 const BroadcastNotificationListener = ({ onNotificationsLoaded = () => {} }) => {
   useEffect(() => {
     let cancelled = false;
 
-    const deliverIfUnseen = (notif) => {
+    const deliverIfUnseen = async (notif) => {
       if (!notif?._id) return;
       const seen = getSeenIds();
       if (seen.includes(notif._id)) return;
-      markSeenIds([notif._id]);
-      triggerSystemOrWebNotification(notif);
+      const delivered = await triggerSystemOrWebNotification(notif);
+      // Only mark seen if the OS/browser actually posted it (don't drop unseen notifications before permission is granted)
+      if (delivered) {
+        markSeenIds([notif._id]);
+      }
     };
 
     const syncNotifications = async () => {
@@ -80,9 +90,14 @@ const BroadcastNotificationListener = ({ onNotificationsLoaded = () => {} }) => 
           const seen = getSeenIds();
           const newest = list[0];
           if (!seen.includes(newest._id)) {
-            deliverIfUnseen(newest);
+            await deliverIfUnseen(newest);
           }
-          markSeenIds(list.map((n) => n._id));
+          // Mark older items seen only once notifications are enabled
+          const nativeReady =
+            !window.BharatAndroid || window.BharatAndroid.areNotificationsEnabled?.() !== false;
+          if (nativeReady) {
+            markSeenIds(list.slice(1).map((n) => n._id));
+          }
         }
       } catch {
         // Offline safe

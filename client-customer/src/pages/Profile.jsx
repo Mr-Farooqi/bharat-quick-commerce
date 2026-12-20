@@ -562,17 +562,36 @@ const Profile = ({
             </div>
 
             {typeof window !== 'undefined' && window.BharatAndroid?.openNotificationSettings ? (
-              <button
-                type="button"
-                onClick={() => window.BharatAndroid.openNotificationSettings()}
-                className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold cursor-pointer shrink-0 ${
-                  window.BharatAndroid.areNotificationsEnabled?.()
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    : 'bg-amber-400 text-slate-950'
-                }`}
-              >
-                {window.BharatAndroid.areNotificationsEnabled?.() ? 'Allowed' : 'Allow Alerts'}
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ok = window.BharatAndroid.sendTestNotification?.();
+                    if (ok) {
+                      setProfileNotice({
+                        type: 'success',
+                        text: 'Test notification sent! Swipe down from top of your screen to view it.',
+                      });
+                    } else {
+                      window.BharatAndroid.openNotificationSettings();
+                    }
+                  }}
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-extrabold cursor-pointer"
+                >
+                  Test Alert
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.BharatAndroid.openNotificationSettings()}
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold cursor-pointer ${
+                    window.BharatAndroid.areNotificationsEnabled?.()
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      : 'bg-amber-400 text-slate-950'
+                  }`}
+                >
+                  {window.BharatAndroid.areNotificationsEnabled?.() ? 'Allowed' : 'Allow Alerts'}
+                </button>
+              </div>
             ) : (
               typeof window !== 'undefined' &&
               'Notification' in window && (

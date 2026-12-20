@@ -32,6 +32,9 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -40,6 +43,7 @@ import org.json.JSONObject;
 public class MainActivity extends BridgeActivity {
 
     private final AtomicBoolean isOtaSyncing = new AtomicBoolean(false);
+    private ScheduledExecutorService notifPoller = null;
     private Insets latestSysBars = Insets.NONE;
     private Insets latestIme = Insets.NONE;
     private Boolean lastKeyboardVisible = null;
@@ -139,8 +143,20 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
-        public void showBroadcastNotification(final String id, final String title, final String body, final String tag) {
-            NotificationHelper.showBroadcastNotification(getApplicationContext(), id, title, body, tag);
+        public boolean showBroadcastNotification(final String id, final String title, final String body, final String tag) {
+            return NotificationHelper.showBroadcastNotification(getApplicationContext(), id, title, body, tag);
+        }
+
+        @JavascriptInterface
+        public boolean sendTestNotification() {
+            return NotificationHelper.showBroadcastNotification(
+                    getApplicationContext(),
+                    "test_" + System.currentTimeMillis(),
+                    "BharatBasket Notifications Working!",
+                    "Admin offers & updates will appear right here in your phone notification bar.",
+                    "Test Alert",
+                    true
+            );
         }
 
         @JavascriptInterface
@@ -377,6 +393,42 @@ public class MainActivity extends BridgeActivity {
             }
         } catch (Exception ignored) {}
         new Thread(() -> NotificationHelper.fetchAndPostUnseenSync(getApplicationContext())).start();
+        startAliveNotificationPoller();
+    }
+
+    private void startAliveNotificationPoller() {
+        if (notifPoller != null && !notifPoller.isShutdown()) return;
+        notifPoller = Executors.newSingleThreadScheduledExecutor();
+        notifPoller.scheduleWithFixedDelay(() -> {
+            try {
+                if (NotificationHelper.areNotificationsEnabled(getApplicationContext())) {
+                    NotificationHelper.fetchAndPostUnseenSync(getApplicationContext());
+                }
+            } catch (Exception ignored) {}
+        }, 12, 15, TimeUnit.SECONDS);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        new Thread(() -> NotificationHelper.fetchAndPostUnseenSync(getApplicationContext())).start();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 1001) {
+            new Thread(() -> NotificationHelper.fetchAndPostUnseenSync(getApplicationContext())).start();
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        if (notifPoller != null) {
+            notifPoller.shutdownNow();
+            notifPoller = null;
+        }
+        super.onDestroy();
     }
 
     @Override

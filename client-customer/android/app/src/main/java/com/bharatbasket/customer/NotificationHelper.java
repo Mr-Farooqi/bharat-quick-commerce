@@ -120,20 +120,26 @@ public final class NotificationHelper {
         }
     }
 
-    public static void showBroadcastNotification(Context context, String id, String title, String body, String tag) {
-        if (context == null || title == null || title.trim().isEmpty()) return;
+    public static boolean showBroadcastNotification(Context context, String id, String title, String body, String tag) {
+        return showBroadcastNotification(context, id, title, body, tag, false);
+    }
+
+    public static boolean showBroadcastNotification(Context context, String id, String title, String body, String tag, boolean forceShow) {
+        if (context == null || title == null || title.trim().isEmpty()) return false;
         String safeId = (id != null && !id.trim().isEmpty()) ? id.trim() : String.valueOf((title + body).hashCode());
 
-        if (hasSeen(context, safeId)) {
-            return;
+        if (!forceShow && hasSeen(context, safeId)) {
+            return true;
         }
 
         ensureChannel(context);
         if (!areNotificationsEnabled(context)) {
-            return;
+            return false;
         }
 
-        markSeen(context, safeId);
+        if (!forceShow) {
+            markSeen(context, safeId);
+        }
 
         Intent launchIntent = new Intent(context, MainActivity.class);
         launchIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -163,9 +169,15 @@ public final class NotificationHelper {
             builder.setLargeIcon(largeIcon);
         }
 
+        int notifId = (safeId.hashCode() & 0x7FFFFFFF);
+        if (notifId == 0) notifId = 1001;
+
         try {
-            NotificationManagerCompat.from(context).notify(Math.abs(safeId.hashCode()), builder.build());
-        } catch (SecurityException ignored) {}
+            NotificationManagerCompat.from(context).notify(notifId, builder.build());
+            return true;
+        } catch (SecurityException ignored) {
+            return false;
+        }
     }
 
     public static void fetchAndPostUnseenSync(Context context) {
@@ -174,8 +186,8 @@ public final class NotificationHelper {
             URL url = new URL(NOTIF_ENDPOINT);
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
-            conn.setConnectTimeout(10000);
-            conn.setReadTimeout(12000);
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(25000);
             conn.setRequestProperty("User-Agent", "BharatBasket-Customer-Android-Worker");
 
             int code = conn.getResponseCode();
