@@ -89,8 +89,10 @@ const AppUpdatePopup = () => {
       (typeof window !== 'undefined' && window.BharatAndroid?.applyWebBundleUpdate)
     );
 
-    // Require APK re-install ONLY when updateMode is 'apk' AND target versionCode is actually newer than installed APK
+    // Never redirect to Chrome when the APK has the in-app OTA loader (`hasOtaLoader`);
+    // only legacy pre-OTA APKs without `applyWebBundleUpdate` fall back to APK download.
     const needsApkBinary =
+      !hasOtaLoader &&
       isApkUpdate &&
       remoteVersionCode > currentVersionCode &&
       remoteReleaseNum > appliedRel;
@@ -241,22 +243,22 @@ const AppUpdatePopup = () => {
   const handleUpdateNow = async () => {
     setErrorMsg('');
 
-    if (updateInfo.needsApkBinary) {
-      const targetUrl = `${updateInfo.apkUrl}?v=${updateInfo.versionCode}&r=${updateInfo.releaseNumber}`;
-      const opened = window.open(targetUrl, '_system');
-      if (!opened) {
-        window.open(targetUrl, '_blank', 'noopener,noreferrer');
-      }
-      return;
-    }
-
-    // In-App OTA Web Bundle update (downloads & applies full UI/JS/CSS in background with real progress bar, zero Chrome redirect!)
+    // Always prefer In-App OTA Web Bundle update when native loader is available (never open Chrome)
     if (typeof window !== 'undefined' && window.BharatAndroid?.applyWebBundleUpdate) {
       setUpdating(true);
       setProgress(2);
       setStatusText('Connecting to update server...');
       const bundleUrl = `${updateInfo.bundleUrl || FALLBACK_BUNDLE_URL}?v=${updateInfo.versionCode}&r=${updateInfo.releaseNumber}`;
       window.BharatAndroid.applyWebBundleUpdate(bundleUrl, `r${updateInfo.releaseNumber}`);
+      return;
+    }
+
+    if (updateInfo.needsApkBinary) {
+      const targetUrl = `${updateInfo.apkUrl}?v=${updateInfo.versionCode}&r=${updateInfo.releaseNumber}`;
+      const opened = window.open(targetUrl, '_system');
+      if (!opened) {
+        window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      }
       return;
     }
 
