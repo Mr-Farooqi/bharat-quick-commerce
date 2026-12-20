@@ -22,7 +22,8 @@ public class AppBootReceiver extends BroadcastReceiver {
             try {
                 NotificationHelper.ensureChannel(appContext);
                 NotificationHelper.scheduleBackgroundJob(appContext);
-                NotificationHelper.fetchAndPostUnseenSync(appContext);
+                NotificationHelper.scheduleQuickAlarm(appContext, 30000L);
+                NotificationHelper.fetchAndPostUnseenSync(appContext, 7000, 8000);
             } catch (Exception ignored) {
             } finally {
                 pendingResult.finish();

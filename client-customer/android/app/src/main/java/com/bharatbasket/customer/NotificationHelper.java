@@ -1,6 +1,7 @@
 package com.bharatbasket.customer;
 
 import android.Manifest;
+import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -19,6 +20,7 @@ import android.graphics.Color;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
+import android.os.SystemClock;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
@@ -201,8 +203,45 @@ public final class NotificationHelper {
         } catch (Exception ignored) {}
     }
 
-    public static void fetchAndPostUnseenSync(Context context) {
+    public static void scheduleImmediateJob(Context context) {
         if (context == null) return;
+        try {
+            JobScheduler scheduler = (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+            if (scheduler == null) return;
+            JobInfo.Builder builder = new JobInfo.Builder(20262, new ComponentName(context, NotificationPollJobService.class))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setMinimumLatency(3000L)
+                    .setOverrideDeadline(15000L);
+            scheduler.schedule(builder.build());
+        } catch (Exception ignored) {}
+    }
+
+    public static void scheduleQuickAlarm(Context context, long delayMs) {
+        if (context == null) return;
+        try {
+            AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            if (alarmManager == null) return;
+            Intent intent = new Intent(context, NotificationAlarmReceiver.class);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                flags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            PendingIntent pendingIntent = PendingIntent.getBroadcast(context, 20263, intent, flags);
+            long triggerAt = SystemClock.elapsedRealtime() + Math.max(5000L, delayMs);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pendingIntent);
+            } else {
+                alarmManager.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pendingIntent);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    public static void fetchAndPostUnseenSync(Context context) {
+        fetchAndPostUnseenSync(context, 15000, 25000);
+    }
+
+    public static boolean fetchAndPostUnseenSync(Context context, int connectTimeoutMs, int readTimeoutMs) {
+        if (context == null) return false;
         ensureChannel(context);
         long installedUpdateTime = 0L;
         try {
@@ -217,8 +256,8 @@ public final class NotificationHelper {
             URL url = new URL(NOTIF_ENDPOINT);
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
-            conn.setConnectTimeout(15000);
-            conn.setReadTimeout(25000);
+            conn.setConnectTimeout(connectTimeoutMs);
+            conn.setReadTimeout(readTimeoutMs);
             conn.setRequestProperty("User-Agent", "BharatBasket-Customer-Android-Worker");
 
             int code = conn.getResponseCode();
@@ -255,8 +294,11 @@ public final class NotificationHelper {
                         }
                     }
                 }
+                return true;
             }
+            return false;
         } catch (Exception ignored) {
+            return false;
         } finally {
             if (conn != null) conn.disconnect();
         }

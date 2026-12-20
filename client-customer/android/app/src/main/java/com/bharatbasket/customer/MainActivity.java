@@ -381,7 +381,11 @@ public class MainActivity extends BridgeActivity {
                 ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1001);
             }
         }
+        try {
+            startService(new Intent(this, TaskWatchService.class));
+        } catch (Exception ignored) {}
         NotificationHelper.scheduleBackgroundJob(this);
+        NotificationHelper.scheduleQuickAlarm(this, 45000L);
         new Thread(() -> NotificationHelper.fetchAndPostUnseenSync(getApplicationContext())).start();
         startAliveNotificationPoller();
     }
@@ -401,6 +405,10 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        try {
+            startService(new Intent(this, TaskWatchService.class));
+        } catch (Exception ignored) {}
+        NotificationHelper.scheduleQuickAlarm(getApplicationContext(), 45000L);
         new Thread(() -> NotificationHelper.fetchAndPostUnseenSync(getApplicationContext())).start();
     }
 
@@ -418,6 +426,8 @@ public class MainActivity extends BridgeActivity {
             notifPoller.shutdownNow();
             notifPoller = null;
         }
+        NotificationHelper.scheduleImmediateJob(getApplicationContext());
+        NotificationHelper.scheduleQuickAlarm(getApplicationContext(), 10000L);
         super.onDestroy();
     }
 
