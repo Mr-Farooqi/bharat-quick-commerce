@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SocketProvider } from './context/SocketContext';
 import Login from './pages/Login';
@@ -8,12 +8,33 @@ import StoreSettings from './pages/StoreSettings';
 import Sidebar from './components/Sidebar';
 import Navbar from './components/Navbar';
 import AppUpdatePopup from './components/AppUpdatePopup';
+import SellerAndroidAppPopup from './components/SellerAndroidAppPopup';
 import { LayoutDashboard, Boxes, Store } from 'lucide-react';
 
 const SellerApp = () => {
   const { user, loading } = useAuth();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const handleBack = () => {
+      if (mobileMenuOpen) {
+        setMobileMenuOpen(false);
+        return true;
+      }
+      if (activeTab !== 'dashboard') {
+        setActiveTab('dashboard');
+        return true;
+      }
+      return false;
+    };
+    window.__bharatHandleBack = handleBack;
+    return () => {
+      if (window.__bharatHandleBack === handleBack) {
+        delete window.__bharatHandleBack;
+      }
+    };
+  }, [activeTab, mobileMenuOpen]);
 
   if (loading) {
     return (
@@ -92,6 +113,7 @@ export default function App() {
     <AuthProvider>
       <SellerApp />
       <AppUpdatePopup />
+      <SellerAndroidAppPopup />
     </AuthProvider>
   );
 }

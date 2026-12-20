@@ -1,34 +1,128 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { io } from 'socket.io-client';
-import { Sparkles, Download, X, RefreshCw } from 'lucide-react';
+import { Sparkles, Download, X, RefreshCw, ShieldCheck, Zap } from 'lucide-react';
 import api from '../api';
+import {
+  APP_VERSION_CODE,
+  APP_VERSION_NAME,
+  BASELINE_RELEASE_NUMBER,
+  REMOTE_VERSION_URL,
+  FALLBACK_APK_URL,
+  FALLBACK_BUNDLE_URL,
+} from '../config/appVersion';
 
 const APPLIED_RELEASE_KEY = 'bb_applied_release_seller';
-const CURRENT_VERSION_CODE = 1;
+const WAITING_REINSTALL_TIME_KEY = 'bb_seller_apk_waiting_reinstall_time';
+const WAITING_REINSTALL_REL_KEY = 'bb_seller_apk_waiting_release';
+
+function getNativeInstallInfo() {
+  try {
+    if (typeof window !== 'undefined' && window.BharatAndroid?.getInstallInfo) {
+      const parsed = JSON.parse(window.BharatAndroid.getInstallInfo());
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
 
 const AppUpdatePopup = () => {
   const [updateInfo, setUpdateInfo] = useState(null);
-  const [dismissedRel, setDismissedRel] = useState(null);
+  const [dismissedForRelease, setDismissedForRelease] = useState(null);
   const [updating, setUpdating] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [statusText, setStatusText] = useState('Updating Seller App...');
+  const [errorMsg, setErrorMsg] = useState('');
   const intervalRef = useRef(null);
+  const latestUpdateRef = useRef(null);
+  latestUpdateRef.current = updateInfo;
 
-  const evaluateRelease = (rel) => {
+  const markReleaseApplied = (releaseNum) => {
+    localStorage.setItem(APPLIED_RELEASE_KEY, String(releaseNum));
+    localStorage.removeItem(WAITING_REINSTALL_TIME_KEY);
+    localStorage.removeItem(WAITING_REINSTALL_REL_KEY);
+    setUpdateInfo(null);
+  };
+
+  const evaluateRelease = (rel, serverTimeMs = null) => {
     if (!rel) return;
-    const remoteCode = Number(rel.versionCode || 1);
-    const remoteRel = Number(rel.releaseNumber || 1);
-    const appliedRel = Number(localStorage.getItem(APPLIED_RELEASE_KEY) || 1);
 
-    const needsApk = rel.updateMode === 'apk' && Boolean(rel.apkUrl) && remoteCode > CURRENT_VERSION_CODE;
-    const needsSync = !needsApk && remoteRel > appliedRel;
+    const nativeInfo = getNativeInstallInfo();
+    const currentVersionCode = Number(nativeInfo?.versionCode || APP_VERSION_CODE);
+    const currentInstallTime = Number(nativeInfo?.lastUpdateTime || 0);
 
-    if (needsApk || needsSync) {
+    const remoteVersionCode = Number(rel.versionCode || 0);
+    const remoteReleaseNum = Number(rel.releaseNumber || 1);
+    const appliedRel = Number(localStorage.getItem(APPLIED_RELEASE_KEY) || BASELINE_RELEASE_NUMBER);
+
+    const effectiveServerMs = Number(serverTimeMs || rel.serverTime || 0);
+    const clockOffset = effectiveServerMs > 0 ? effectiveServerMs - Date.now() : 0;
+    const triggeredAtMs = rel.triggeredAt ? new Date(rel.triggeredAt).getTime() : 0;
+
+    const waitingTime = Number(localStorage.getItem(WAITING_REINSTALL_TIME_KEY) || 0);
+    const waitingRel = Number(localStorage.getItem(WAITING_REINSTALL_REL_KEY) || 0);
+    if (
+      currentInstallTime > 0 &&
+      waitingTime > 0 &&
+      currentInstallTime > waitingTime &&
+      remoteReleaseNum >= waitingRel
+    ) {
+      markReleaseApplied(remoteReleaseNum);
+      return;
+    }
+
+    if (
+      currentInstallTime > 0 &&
+      triggeredAtMs > 0 &&
+      currentInstallTime + clockOffset >= triggeredAtMs - 10000
+    ) {
+      markReleaseApplied(remoteReleaseNum);
+      return;
+    }
+
+    const isApkUpdate = rel.updateMode === 'apk';
+    const hasOtaLoader = Boolean(
+      nativeInfo?.hasOtaLoader ||
+        (typeof window !== 'undefined' && window.BharatAndroid?.applyWebBundleUpdate)
+    );
+
+    const needsApkBinary =
+      !hasOtaLoader &&
+      isApkUpdate &&
+      remoteVersionCode > currentVersionCode &&
+      remoteReleaseNum > appliedRel;
+
+    const needsInstantSync = !needsApkBinary && remoteReleaseNum > appliedRel;
+
+    if (needsApkBinary) {
+      if (currentInstallTime > 0 && waitingRel !== remoteReleaseNum) {
+        localStorage.setItem(WAITING_REINSTALL_TIME_KEY, String(currentInstallTime));
+        localStorage.setItem(WAITING_REINSTALL_REL_KEY, String(remoteReleaseNum));
+      }
       setUpdateInfo({
-        versionCode: remoteCode,
+        versionCode: remoteVersionCode,
         versionName: rel.versionName || 'Latest',
-        releaseNumber: remoteRel,
-        needsApk,
-        apkUrl: rel.apkUrl || '',
+        releaseNumber: remoteReleaseNum,
+        updateMode: 'apk',
+        needsApkBinary: true,
+        hasOtaLoader,
+        apkUrl: rel.apkUrl || FALLBACK_APK_URL,
+        bundleUrl: rel.bundleUrl || FALLBACK_BUNDLE_URL,
+        releaseNotes: rel.releaseNotes || 'New Seller APK update is available.',
+        forceUpdate: rel.forceUpdate !== false,
+      });
+    } else if (needsInstantSync) {
+      setUpdateInfo({
+        versionCode: remoteVersionCode,
+        versionName: rel.versionName || 'Latest',
+        releaseNumber: remoteReleaseNum,
+        updateMode: 'instant_sync',
+        needsApkBinary: false,
+        hasOtaLoader,
+        apkUrl: rel.apkUrl || FALLBACK_APK_URL,
+        bundleUrl: rel.bundleUrl || FALLBACK_BUNDLE_URL,
         releaseNotes: rel.releaseNotes || 'Shop App update is ready.',
         forceUpdate: rel.forceUpdate !== false,
       });
@@ -38,47 +132,134 @@ const AppUpdatePopup = () => {
   };
 
   useEffect(() => {
+    let isNative = false;
+    try {
+      isNative = Capacitor.isNativePlatform();
+    } catch {
+      isNative = false;
+    }
+
     let cancelled = false;
 
-    const checkUpdate = async () => {
+    const checkForUpdate = async () => {
       try {
         const res = await api.get(`/app-updates/seller?t=${Date.now()}`);
         if (!cancelled && res.data?.success && res.data?.release) {
-          evaluateRelease(res.data.release);
+          evaluateRelease(res.data.release, res.data.serverTime);
+          return;
         }
       } catch {
-        // ignore if offline
+        // Fallback below
+      }
+
+      if (isNative) {
+        try {
+          const res = await fetch(`${REMOTE_VERSION_URL}?t=${Date.now()}`, {
+            cache: 'no-store',
+          });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!cancelled) {
+            evaluateRelease(data, null);
+          }
+        } catch {
+          // ignore
+        }
       }
     };
 
-    checkUpdate();
+    checkForUpdate();
+
+    const onVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        checkForUpdate();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityOrFocus);
+    window.addEventListener('focus', onVisibilityOrFocus);
 
     const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
     const socket = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
     socket.on('appUpdateTriggered', (rel) => {
       if (!cancelled && rel?.appKey === 'seller') {
-        evaluateRelease(rel);
+        evaluateRelease(rel, rel.serverTime);
       }
     });
 
+    const onOtaProgress = (payload) => {
+      if (cancelled || !payload) return;
+      if (payload.status === 'downloading') {
+        setErrorMsg('');
+        setUpdating(true);
+        const pct = Math.max(2, Math.min(85, Number(payload.progress || 2)));
+        setProgress(pct);
+        const dlKb = payload.downloadedBytes ? Math.round(payload.downloadedBytes / 1024) : null;
+        const totKb = payload.totalBytes > 0 ? Math.round(payload.totalBytes / 1024) : null;
+        if (dlKb && totKb) {
+          setStatusText(`Downloading update (${dlKb} / ${totKb} KB)...`);
+        } else {
+          setStatusText('Downloading update inside app...');
+        }
+      } else if (payload.status === 'applying') {
+        setUpdating(true);
+        setProgress(92);
+        setStatusText('Applying store terminal update...');
+      } else if (payload.status === 'applied') {
+        setUpdating(true);
+        setProgress(100);
+        setStatusText('Update complete! Reloading...');
+        const currentRel = latestUpdateRef.current?.releaseNumber;
+        if (currentRel) {
+          markReleaseApplied(currentRel);
+        }
+      } else if (payload.status === 'error') {
+        setUpdating(false);
+        setProgress(0);
+        setErrorMsg(payload.message || 'Update download failed. Please check internet & try again.');
+      }
+    };
+
+    window.__bharatOtaProgress = onOtaProgress;
+
     return () => {
       cancelled = true;
+      document.removeEventListener('visibilitychange', onVisibilityOrFocus);
+      window.removeEventListener('focus', onVisibilityOrFocus);
       socket.disconnect();
       if (intervalRef.current) clearInterval(intervalRef.current);
+      if (window.__bharatOtaProgress === onOtaProgress) {
+        delete window.__bharatOtaProgress;
+      }
     };
   }, []);
 
   if (!updateInfo) return null;
-  if (!updateInfo.forceUpdate && dismissedRel === updateInfo.releaseNumber) return null;
+  if (!updateInfo.forceUpdate && dismissedForRelease === updateInfo.releaseNumber) return null;
 
-  const handleUpdate = async () => {
-    if (updateInfo.needsApk && updateInfo.apkUrl) {
-      window.open(`${updateInfo.apkUrl}?v=${updateInfo.versionCode}`, '_blank', 'noopener,noreferrer');
+  const handleUpdateNow = async () => {
+    setErrorMsg('');
+
+    if (typeof window !== 'undefined' && window.BharatAndroid?.applyWebBundleUpdate) {
+      setUpdating(true);
+      setProgress(2);
+      setStatusText('Connecting to update server...');
+      const bundleUrl = `${updateInfo.bundleUrl || FALLBACK_BUNDLE_URL}?v=${updateInfo.versionCode}&r=${updateInfo.releaseNumber}`;
+      window.BharatAndroid.applyWebBundleUpdate(bundleUrl, `r${updateInfo.releaseNumber}`);
+      return;
+    }
+
+    if (updateInfo.needsApkBinary) {
+      const targetUrl = `${updateInfo.apkUrl}?v=${updateInfo.versionCode}&r=${updateInfo.releaseNumber}`;
+      const opened = window.open(targetUrl, '_system');
+      if (!opened) {
+        window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      }
       return;
     }
 
     setUpdating(true);
     setProgress(0);
+    setStatusText('Updating Shop App...');
     if (intervalRef.current) clearInterval(intervalRef.current);
 
     try {
@@ -90,11 +271,11 @@ const AppUpdatePopup = () => {
 
     let current = 0;
     intervalRef.current = setInterval(() => {
-      current += 25;
+      current += 20;
       if (current >= 100) {
         setProgress(100);
         clearInterval(intervalRef.current);
-        localStorage.setItem(APPLIED_RELEASE_KEY, String(updateInfo.releaseNumber));
+        markReleaseApplied(updateInfo.releaseNumber);
         setTimeout(() => window.location.reload(), 250);
       } else {
         setProgress(current);
@@ -103,56 +284,81 @@ const AppUpdatePopup = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl border border-slate-200 relative">
+    <div
+      className="fixed inset-0 z-[110] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 select-none"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl border border-slate-200 relative overflow-hidden">
         {!updateInfo.forceUpdate && !updating && (
           <button
             type="button"
-            onClick={() => setDismissedRel(updateInfo.releaseNumber)}
+            onClick={() => setDismissedForRelease(updateInfo.releaseNumber)}
+            aria-label="Close"
             className="absolute right-4 top-4 p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         )}
 
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-            <RefreshCw className={`w-5 h-5 ${updating ? 'animate-spin' : ''}`} />
+        <div className="flex items-center gap-3.5 pr-6">
+          <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 border border-emerald-200">
+            {updateInfo.needsApkBinary ? (
+              <RefreshCw className={`w-6 h-6 ${updating ? 'animate-spin' : ''}`} />
+            ) : (
+              <Zap className="w-6 h-6" />
+            )}
           </div>
           <div>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black uppercase">
               <Sparkles className="w-2.5 h-2.5" /> Update Available
             </span>
-            <h3 className="text-base font-black text-slate-900 mt-0.5">BharatBasket Shop App</h3>
+            <h3 className="text-lg font-black text-slate-900 mt-0.5">BharatBasket Seller</h3>
             <p className="text-[11px] font-semibold text-slate-500">
-              v{updateInfo.versionName} (Release #{updateInfo.releaseNumber})
+              v{APP_VERSION_NAME} &rarr;{' '}
+              <span className="text-emerald-700 font-extrabold">v{updateInfo.versionName}</span>{' '}
+              (Release #{updateInfo.releaseNumber})
             </p>
           </div>
         </div>
 
-        <p className="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs text-slate-700 font-medium">
+        <p className="mt-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 font-medium leading-relaxed">
           {updateInfo.releaseNotes}
         </p>
 
-        <div className="mt-4">
+        <div className="mt-3 flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
+          <ShieldCheck className="w-4 h-4 shrink-0" />
+          <span>Your store session &amp; inventory stay untouched.</span>
+        </div>
+
+        <div className="mt-5 space-y-2.5">
+          {errorMsg && !updating && (
+            <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-bold">
+              {errorMsg}
+            </div>
+          )}
+
           {updating ? (
-            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1.5">
-              <div className="flex justify-between text-xs font-extrabold text-emerald-900">
-                <span>Updating Shop App...</span>
-                <span>{progress}%</span>
+            <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-emerald-900">
+                <span className="truncate">{statusText}</span>
+                <span className="shrink-0 tabular-nums">{progress}%</span>
               </div>
-              <div className="w-full h-2 bg-emerald-200 rounded-full overflow-hidden">
-                <div className="h-full bg-emerald-600 transition-all" style={{ width: `${progress}%` }} />
+              <div className="w-full h-2.5 bg-emerald-200/70 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#0c831f] rounded-full transition-all duration-150"
+                  style={{ width: `${progress}%` }}
+                />
               </div>
             </div>
           ) : (
             <button
               type="button"
-              onClick={handleUpdate}
-              className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-lg flex items-center justify-center gap-2 cursor-pointer"
+              onClick={handleUpdateNow}
+              className="w-full py-3.5 px-4 rounded-2xl bg-[#0c831f] hover:bg-[#0a701a] text-white font-black text-sm shadow-lg shadow-emerald-700/25 flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Download className="w-4 h-4" />
-              <span>Update Shop App Now</span>
+              <Download className="w-4 h-4 stroke-[2.75]" />
+              <span>{errorMsg ? 'Retry Update' : 'Update Seller App Now'}</span>
             </button>
           )}
         </div>

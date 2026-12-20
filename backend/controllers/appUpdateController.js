@@ -20,7 +20,7 @@ const DEFAULT_RELEASES = [
     versionName: '1.0.0',
     releaseNumber: 1,
     updateMode: 'instant_sync',
-    apkUrl: '',
+    apkUrl: 'https://bharat-seller.vercel.app/BharatBasket-Seller.apk',
     releaseNotes: 'Real-time store terminal & inventory sync.',
     forceUpdate: true,
   },
