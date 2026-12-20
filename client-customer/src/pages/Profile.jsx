@@ -22,13 +22,14 @@ import {
   Home as HomeIcon,
   Bell
 } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useLocation } from '../context/LocationContext';
 import { useShop } from '../context/ShopContext';
 import { useCart } from '../context/CartContext';
 import { useConfig } from '../context/ConfigContext';
-import { APP_VERSION_NAME } from '../config/appVersion';
+import { APP_VERSION_NAME, FALLBACK_APK_URL } from '../config/appVersion';
 
 const Profile = ({
   onBack,
@@ -556,7 +557,11 @@ const Profile = ({
               <div>
                 <p className="text-xs sm:text-sm font-extrabold text-slate-900">Phone Notifications</p>
                 <p className="text-[11px] text-slate-500">
-                  Receive Admin offers &amp; alerts directly in phone notification bar
+                  {typeof window !== 'undefined' &&
+                  (Capacitor.isNativePlatform() || window.BharatAndroid) &&
+                  !window.BharatAndroid?.openNotificationSettings
+                    ? `Install v${APP_VERSION_NAME} APK once to activate phone notification bar alerts`
+                    : 'Receive Admin offers & alerts directly in phone notification bar'}
                 </p>
               </div>
             </div>
@@ -592,17 +597,28 @@ const Profile = ({
                   {window.BharatAndroid.areNotificationsEnabled?.() ? 'Allowed' : 'Allow Alerts'}
                 </button>
               </div>
+            ) : typeof window !== 'undefined' &&
+              (Capacitor.isNativePlatform() || window.BharatAndroid) ? (
+              <a
+                href={`${FALLBACK_APK_URL}?v=${APP_VERSION_NAME}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold cursor-pointer shrink-0"
+              >
+                Update APK
+              </a>
+            ) : typeof window !== 'undefined' && 'Notification' in window ? (
+              <button
+                type="button"
+                onClick={() => Notification.requestPermission().catch(() => {})}
+                className="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-[11px] font-extrabold cursor-pointer shrink-0"
+              >
+                {Notification.permission === 'granted' ? 'Enabled' : 'Allow Alerts'}
+              </button>
             ) : (
-              typeof window !== 'undefined' &&
-              'Notification' in window && (
-                <button
-                  type="button"
-                  onClick={() => Notification.requestPermission().catch(() => {})}
-                  className="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-[11px] font-extrabold cursor-pointer shrink-0"
-                >
-                  {Notification.permission === 'granted' ? 'Enabled' : 'Allow Alerts'}
-                </button>
-              )
+              <span className="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-600 text-[10px] font-bold shrink-0">
+                App Only
+              </span>
             )}
           </div>
 
