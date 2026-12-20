@@ -31,6 +31,7 @@ const CustomerAppContent = () => {
   const [showCategoriesSheet, setShowCategoriesSheet] = useState(false);
   const [showSupportModal, setShowSupportModal] = useState(false);
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+  const [ordersRefreshKey, setOrdersRefreshKey] = useState(0);
 
   // Track software keyboard visibility natively (Android APK) + via visualViewport fallback (mobile web)
   useEffect(() => {
@@ -276,6 +277,7 @@ const CustomerAppContent = () => {
             />
           ) : (
             <MyOrders
+              refreshKey={ordersRefreshKey}
               onBack={() => setCurrentView('home')}
               onTrackOrder={(ord) => setTrackingOrder(ord)}
             />
@@ -335,7 +337,10 @@ const CustomerAppContent = () => {
       <CheckoutModal
         isOpen={showCheckoutModal}
         onClose={() => setShowCheckoutModal(false)}
-        onOrderPlaced={(newOrder) => setTrackingOrder(newOrder)}
+        onOrderPlaced={(newOrder) => {
+          setTrackingOrder(newOrder);
+          setOrdersRefreshKey((k) => k + 1);
+        }}
       />
 
       {/* Order Tracking Modal */}

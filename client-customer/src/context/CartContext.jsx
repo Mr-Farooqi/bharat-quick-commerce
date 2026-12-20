@@ -84,6 +84,28 @@ export const CartProvider = ({ children }) => {
     setActiveShop(null);
   };
 
+  const replaceCartWithOrder = (orderCartItems, shop) => {
+    if (!shop?._id || !Array.isArray(orderCartItems) || orderCartItems.length === 0) return;
+    const nextCart = {};
+    for (const item of orderCartItems) {
+      if (!item?.productId || Number(item.quantity) <= 0) continue;
+      nextCart[item.productId] = {
+        productId: item.productId,
+        name: item.name,
+        unit: item.unit,
+        image: item.image,
+        price: item.price,
+        mrp: item.mrp || item.price,
+        quantity: Math.min(Number(item.quantity), item.maxStock || 99),
+        maxStock: item.maxStock || 99,
+        shopId: shop._id,
+      };
+    }
+    setActiveShop(shop);
+    setCartItems(nextCart);
+    setIsOpenCart(true);
+  };
+
   const itemsList = Object.values(cartItems);
   const itemCount = itemsList.reduce((acc, item) => acc + item.quantity, 0);
   const subtotal = itemsList.reduce((acc, item) => acc + item.price * item.quantity, 0);
@@ -103,6 +125,7 @@ export const CartProvider = ({ children }) => {
         addToCart,
         updateQuantity,
         clearCart,
+        replaceCartWithOrder,
         itemCount,
         subtotal,
         deliveryFee,
