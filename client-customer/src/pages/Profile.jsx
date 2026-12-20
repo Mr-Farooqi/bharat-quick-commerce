@@ -30,12 +30,14 @@ import { useShop } from '../context/ShopContext';
 import { useCart } from '../context/CartContext';
 import { useConfig } from '../context/ConfigContext';
 import { APP_VERSION_NAME, FALLBACK_APK_URL } from '../config/appVersion';
+import { resolveBottomNavMap, buildNavNoticePayload } from '../utils/navConfig';
 
 const Profile = ({
   onBack,
   onOpenLogin,
   onOpenOrders,
   onOpenSupport,
+  onShowNavNotice,
   unreadSupportCount = 0,
   notifications = [],
 }) => {
@@ -44,6 +46,7 @@ const Profile = ({
   const { shops, activeShop, setShowShopModal } = useShop();
   const { itemCount } = useCart();
   const { config } = useConfig();
+  const navMap = resolveBottomNavMap(config);
 
   const [orderCount, setOrderCount] = useState(0);
   const [editingProfile, setEditingProfile] = useState(false);
@@ -489,6 +492,10 @@ const Profile = ({
           <button
             type="button"
             onClick={() => {
+              if (navMap.orders.status !== 'active') {
+                onShowNavNotice?.(buildNavNoticePayload(navMap.orders));
+                return;
+              }
               if (user) onOpenOrders();
               else onOpenLogin();
             }}
@@ -499,7 +506,22 @@ const Profile = ({
                 <ShoppingBag className="w-4 h-4" />
               </div>
               <div>
-                <p className="text-xs sm:text-sm font-extrabold text-slate-900">Order Again &amp; My Orders</p>
+                <div className="flex items-center gap-2">
+                  <p className="text-xs sm:text-sm font-extrabold text-slate-900">
+                    {navMap.orders.label} &amp; My Orders
+                  </p>
+                  {navMap.orders.status !== 'active' && (
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
+                        navMap.orders.status === 'maintenance'
+                          ? 'bg-rose-100 text-rose-700'
+                          : 'bg-violet-100 text-violet-700'
+                      }`}
+                    >
+                      {navMap.orders.status === 'maintenance' ? 'Maintenance' : 'Coming Soon'}
+                    </span>
+                  )}
+                </div>
                 <p className="text-[11px] text-slate-500">Track live orders or repeat past orders in 1 tap</p>
               </div>
             </div>
@@ -508,7 +530,13 @@ const Profile = ({
 
           <button
             type="button"
-            onClick={onOpenSupport}
+            onClick={() => {
+              if (navMap.support.status !== 'active') {
+                onShowNavNotice?.(buildNavNoticePayload(navMap.support));
+                return;
+              }
+              onOpenSupport();
+            }}
             className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors text-left cursor-pointer"
           >
             <div className="flex items-center gap-3">
@@ -517,11 +545,25 @@ const Profile = ({
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <p className="text-xs sm:text-sm font-extrabold text-slate-900">Customer Support Chat</p>
-                  {unreadSupportCount > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black">
-                      {unreadSupportCount} New Reply
+                  <p className="text-xs sm:text-sm font-extrabold text-slate-900">
+                    {navMap.support.label} Chat
+                  </p>
+                  {navMap.support.status !== 'active' ? (
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
+                        navMap.support.status === 'maintenance'
+                          ? 'bg-rose-100 text-rose-700'
+                          : 'bg-violet-100 text-violet-700'
+                      }`}
+                    >
+                      {navMap.support.status === 'maintenance' ? 'Maintenance' : 'Coming Soon'}
                     </span>
+                  ) : (
+                    unreadSupportCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black">
+                        {unreadSupportCount} New Reply
+                      </span>
+                    )
                   )}
                 </div>
                 <p className="text-[11px] text-slate-500">Chat live with Admin Support &amp; get quick solutions</p>
@@ -532,7 +574,13 @@ const Profile = ({
 
           <button
             type="button"
-            onClick={() => setShowShopModal(true)}
+            onClick={() => {
+              if (navMap.specialStore.status !== 'active') {
+                onShowNavNotice?.(buildNavNoticePayload(navMap.specialStore));
+                return;
+              }
+              setShowShopModal(true);
+            }}
             className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors text-left cursor-pointer"
           >
             <div className="flex items-center gap-3">
@@ -540,7 +588,22 @@ const Profile = ({
                 <Store className="w-4 h-4" />
               </div>
               <div>
-                <p className="text-xs sm:text-sm font-extrabold text-slate-900">SpecialStore Selection</p>
+                <div className="flex items-center gap-2">
+                  <p className="text-xs sm:text-sm font-extrabold text-slate-900">
+                    {navMap.specialStore.label} Selection
+                  </p>
+                  {navMap.specialStore.status !== 'active' && (
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
+                        navMap.specialStore.status === 'maintenance'
+                          ? 'bg-rose-100 text-rose-700'
+                          : 'bg-violet-100 text-violet-700'
+                      }`}
+                    >
+                      {navMap.specialStore.status === 'maintenance' ? 'Maintenance' : 'Coming Soon'}
+                    </span>
+                  )}
+                </div>
                 <p className="text-[11px] text-slate-500">
                   {activeShop ? `Filtered: ${activeShop.name}` : `Default: All ${shops.length} nearby stores`}
                 </p>

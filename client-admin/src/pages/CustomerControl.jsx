@@ -22,7 +22,8 @@ import {
   ArrowRight,
   Megaphone,
   Grid,
-  ShoppingBag
+  ShoppingBag,
+  Compass
 } from 'lucide-react';
 import {
   DEFAULT_SKY_SCHEDULE,
@@ -34,12 +35,14 @@ import {
 } from '../components/customer-control/bannerUtils';
 import BannerCardEditor from '../components/customer-control/BannerCardEditor';
 import BestsellerCardEditor from '../components/customer-control/BestsellerCardEditor';
+import BottomNavControlSection from '../components/customer-control/BottomNavControlSection';
 
 const STUDIO_TABS = [
   { id: 'identity', label: 'Identity & Copy', icon: Palette },
   { id: 'sky', label: 'Sky Header Theme', icon: Sun },
   { id: 'banners', label: 'Banners & Posters', icon: Layers },
   { id: 'bestsellers', label: 'Bestsellers', icon: Grid },
+  { id: 'navigation', label: 'Bottom Navigation', icon: Compass },
   { id: 'toggles', label: 'Offers & Toggles', icon: Eye },
   { id: 'pricing', label: 'Pricing & Delivery', icon: IndianRupee },
   { id: 'maintenance', label: 'Maintenance', icon: Wrench },
@@ -1476,6 +1479,11 @@ const CustomerControl = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* TAB: BOTTOM NAVIGATION CONTROLLER */}
+      {activeSection === 'navigation' && (
+        <BottomNavControlSection config={config} updateField={updateField} />
       )}
 
       {/* TAB 6: MAINTENANCE MODE */}

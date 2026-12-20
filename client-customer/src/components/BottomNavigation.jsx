@@ -5,6 +5,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useShop } from '../context/ShopContext';
+import { useConfig } from '../context/ConfigContext';
+import { resolveBottomNavMap, buildNavNoticePayload } from '../utils/navConfig';
 
 /* Custom Illustrated SVG Icons matching the signature floating pill style */
 const HomeNavIcon = () => (
@@ -125,14 +127,69 @@ const BottomNavigation = ({
   setShowCategoriesSheet,
   setShowSupportModal,
   unreadSupportCount = 0,
+  onShowNavNotice,
 }) => {
   const { user } = useAuth();
   const { setShowShopModal, activeShop } = useShop();
+  const { config } = useConfig();
+
+  if (config?.showBottomNav === false) {
+    return null;
+  }
+
+  const navMap = resolveBottomNavMap(config);
+  const homeCfg = navMap.home;
+  const categoriesCfg = navMap.categories;
+  const ordersCfg = navMap.orders;
+  const specialStoreCfg = navMap.specialStore;
+  const supportCfg = navMap.support;
+
+  const hasAnyMainVisible =
+    homeCfg.visible || categoriesCfg.visible || ordersCfg.visible || specialStoreCfg.visible;
+
+  if (!hasAnyMainVisible && !supportCfg.visible) {
+    return null;
+  }
 
   const isHomeActive = currentView === 'home' && activeCategory === 'all' && !showCategoriesSheet && !activeShop;
   const isSpecialStoreActive = currentView === 'home' && Boolean(activeShop) && !showCategoriesSheet;
   const isOrdersActive = currentView === 'orders';
   const isCategoriesActive = showCategoriesSheet || (currentView === 'home' && activeCategory !== 'all');
+
+  const triggerLockedOrRun = (itemCfg, actionFn) => {
+    if (itemCfg && itemCfg.status !== 'active') {
+      setShowCategoriesSheet(false);
+      if (onShowNavNotice) {
+        onShowNavNotice(buildNavNoticePayload(itemCfg));
+      }
+      return;
+    }
+    actionFn();
+  };
+
+  const renderItemBadge = (itemCfg) => {
+    const label =
+      itemCfg.badgeText ||
+      (itemCfg.status === 'coming_soon'
+        ? 'SOON'
+        : itemCfg.status === 'maintenance'
+        ? 'MAINT'
+        : '');
+    if (!label) return null;
+    const toneClass =
+      itemCfg.status === 'maintenance'
+        ? 'bg-rose-600 text-white'
+        : itemCfg.status === 'coming_soon'
+        ? 'bg-violet-600 text-white'
+        : 'bg-emerald-600 text-white';
+    return (
+      <span
+        className={`absolute -top-1 right-1 px-1.5 py-[1px] rounded-full text-[7.5px] font-black uppercase tracking-tight shadow-xs border border-white ${toneClass}`}
+      >
+        {label}
+      </span>
+    );
+  };
 
   const handleOrderAgainClick = () => {
     if (user) {
@@ -141,6 +198,10 @@ const BottomNavigation = ({
       onOpenLogin();
     }
   };
+
+  const supportWords = (supportCfg.label || 'Customer Support').trim().split(/\s+/);
+  const supportLine1 = supportWords.slice(0, Math.ceil(supportWords.length / 2)).join(' ');
+  const supportLine2 = supportWords.slice(Math.ceil(supportWords.length / 2)).join(' ');
 
   return (
     <>
@@ -151,103 +212,147 @@ const BottomNavigation = ({
       >
         <div className="flex items-center gap-2 max-w-full">
           {/* Main Rounded White Pill */}
-          <div className="pointer-events-auto bg-white/95 backdrop-blur-xl rounded-full p-1 sm:p-1.5 shadow-[0_10px_30px_rgba(15,23,42,0.16)] border border-slate-200/90 flex items-center gap-0.5 sm:gap-1">
-            {/* 1. Home */}
-            <button
-              type="button"
-              onClick={() => {
-                setShowCategoriesSheet(false);
-                onGoHome();
-              }}
-              className={`flex flex-col items-center justify-center rounded-full px-3 sm:px-4 py-1.5 transition-all cursor-pointer active:scale-95 min-w-[60px] sm:min-w-[74px] ${
-                isHomeActive
-                  ? 'bg-slate-100 text-slate-950 font-black'
-                  : 'text-slate-700 hover:bg-slate-50 font-bold'
-              }`}
-            >
-              <HomeNavIcon />
-              <span className="text-[9.5px] sm:text-[11px] leading-tight mt-0.5 tracking-tight whitespace-nowrap">
-                Home
-              </span>
-            </button>
-
-            {/* 2. Categories */}
-            <button
-              type="button"
-              onClick={() => setShowCategoriesSheet(true)}
-              className={`flex flex-col items-center justify-center rounded-full px-2.5 sm:px-3.5 py-1.5 transition-all cursor-pointer active:scale-95 min-w-[62px] sm:min-w-[78px] ${
-                isCategoriesActive
-                  ? 'bg-slate-100 text-slate-950 font-black'
-                  : 'text-slate-700 hover:bg-slate-50 font-bold'
-              }`}
-            >
-              <CategoriesNavIcon />
-              <span className="text-[9.5px] sm:text-[11px] leading-tight mt-0.5 tracking-tight whitespace-nowrap">
-                Categories
-              </span>
-            </button>
-
-            {/* 3. Order Again */}
-            <button
-              type="button"
-              onClick={() => {
-                setShowCategoriesSheet(false);
-                handleOrderAgainClick();
-              }}
-              className={`flex flex-col items-center justify-center rounded-full px-2 sm:px-3.5 py-1.5 transition-all cursor-pointer active:scale-95 min-w-[66px] sm:min-w-[80px] ${
-                isOrdersActive
-                  ? 'bg-slate-100 text-slate-950 font-black'
-                  : 'text-slate-700 hover:bg-slate-50 font-bold'
-              }`}
-            >
-              <OrderAgainNavIcon />
-              <span className="text-[9.5px] sm:text-[11px] leading-tight mt-0.5 tracking-tight whitespace-nowrap">
-                Order Again
-              </span>
-            </button>
-
-            {/* 4. SpecialStore */}
-            <button
-              type="button"
-              onClick={() => {
-                setShowCategoriesSheet(false);
-                setShowShopModal(true);
-              }}
-              className={`relative flex flex-col items-center justify-center rounded-full px-2 sm:px-3.5 py-1.5 transition-all cursor-pointer active:scale-95 min-w-[68px] sm:min-w-[82px] ${
-                isSpecialStoreActive
-                  ? 'bg-rose-50 text-rose-800 font-black'
-                  : 'text-slate-700 hover:bg-slate-50 font-bold'
-              }`}
-            >
-              {activeShop && (
-                <span className="absolute top-1.5 right-3 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
+          {hasAnyMainVisible && (
+            <div className="pointer-events-auto bg-white/95 backdrop-blur-xl rounded-full p-1 sm:p-1.5 shadow-[0_10px_30px_rgba(15,23,42,0.16)] border border-slate-200/90 flex items-center gap-0.5 sm:gap-1">
+              {/* 1. Home */}
+              {homeCfg.visible && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    triggerLockedOrRun(homeCfg, () => {
+                      setShowCategoriesSheet(false);
+                      onGoHome();
+                    })
+                  }
+                  className={`relative flex flex-col items-center justify-center rounded-full px-3 sm:px-4 py-1.5 transition-all cursor-pointer active:scale-95 min-w-[60px] sm:min-w-[74px] ${
+                    isHomeActive && homeCfg.status === 'active'
+                      ? 'bg-slate-100 text-slate-950 font-black'
+                      : 'text-slate-700 hover:bg-slate-50 font-bold'
+                  }`}
+                >
+                  {renderItemBadge(homeCfg)}
+                  <HomeNavIcon />
+                  <span className="text-[9.5px] sm:text-[11px] leading-tight mt-0.5 tracking-tight whitespace-nowrap">
+                    {homeCfg.label}
+                  </span>
+                </button>
               )}
-              <SpecialStoreNavIcon />
-              <span className="text-[9.5px] sm:text-[11px] leading-tight mt-0.5 tracking-tight whitespace-nowrap">
-                SpecialStore
-              </span>
-            </button>
-          </div>
+
+              {/* 2. Categories */}
+              {categoriesCfg.visible && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    triggerLockedOrRun(categoriesCfg, () => setShowCategoriesSheet(true))
+                  }
+                  className={`relative flex flex-col items-center justify-center rounded-full px-2.5 sm:px-3.5 py-1.5 transition-all cursor-pointer active:scale-95 min-w-[62px] sm:min-w-[78px] ${
+                    isCategoriesActive && categoriesCfg.status === 'active'
+                      ? 'bg-slate-100 text-slate-950 font-black'
+                      : 'text-slate-700 hover:bg-slate-50 font-bold'
+                  }`}
+                >
+                  {renderItemBadge(categoriesCfg)}
+                  <CategoriesNavIcon />
+                  <span className="text-[9.5px] sm:text-[11px] leading-tight mt-0.5 tracking-tight whitespace-nowrap">
+                    {categoriesCfg.label}
+                  </span>
+                </button>
+              )}
+
+              {/* 3. Order Again */}
+              {ordersCfg.visible && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    triggerLockedOrRun(ordersCfg, () => {
+                      setShowCategoriesSheet(false);
+                      handleOrderAgainClick();
+                    })
+                  }
+                  className={`relative flex flex-col items-center justify-center rounded-full px-2 sm:px-3.5 py-1.5 transition-all cursor-pointer active:scale-95 min-w-[66px] sm:min-w-[80px] ${
+                    isOrdersActive && ordersCfg.status === 'active'
+                      ? 'bg-slate-100 text-slate-950 font-black'
+                      : 'text-slate-700 hover:bg-slate-50 font-bold'
+                  }`}
+                >
+                  {renderItemBadge(ordersCfg)}
+                  <OrderAgainNavIcon />
+                  <span className="text-[9.5px] sm:text-[11px] leading-tight mt-0.5 tracking-tight whitespace-nowrap">
+                    {ordersCfg.label}
+                  </span>
+                </button>
+              )}
+
+              {/* 4. SpecialStore */}
+              {specialStoreCfg.visible && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    triggerLockedOrRun(specialStoreCfg, () => {
+                      setShowCategoriesSheet(false);
+                      setShowShopModal(true);
+                    })
+                  }
+                  className={`relative flex flex-col items-center justify-center rounded-full px-2 sm:px-3.5 py-1.5 transition-all cursor-pointer active:scale-95 min-w-[68px] sm:min-w-[82px] ${
+                    isSpecialStoreActive && specialStoreCfg.status === 'active'
+                      ? 'bg-rose-50 text-rose-800 font-black'
+                      : 'text-slate-700 hover:bg-slate-50 font-bold'
+                  }`}
+                >
+                  {renderItemBadge(specialStoreCfg)}
+                  {activeShop && specialStoreCfg.status === 'active' && !specialStoreCfg.badgeText && (
+                    <span className="absolute top-1.5 right-3 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
+                  )}
+                  <SpecialStoreNavIcon />
+                  <span className="text-[9.5px] sm:text-[11px] leading-tight mt-0.5 tracking-tight whitespace-nowrap">
+                    {specialStoreCfg.label}
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Floating Right Purple Customer Support Circle */}
-          <button
-            type="button"
-            onClick={() => setShowSupportModal(true)}
-            aria-label="Customer Support"
-            className="relative pointer-events-auto w-[62px] h-[62px] sm:w-[70px] sm:h-[70px] rounded-full bg-gradient-to-br from-[#8B5CF6] via-[#7C3AED] to-[#9333EA] text-white border-[3px] border-white shadow-[0_8px_24px_rgba(124,58,237,0.45)] flex flex-col items-center justify-center shrink-0 cursor-pointer hover:scale-105 active:scale-95 transition-transform px-1"
-          >
-            {unreadSupportCount > 0 && (
-              <span className="absolute -top-1 -right-0.5 min-w-[20px] h-5 px-1 rounded-full bg-rose-500 border-2 border-white text-white text-[10px] font-black flex items-center justify-center shadow-md animate-bounce">
-                {unreadSupportCount > 9 ? '9+' : unreadSupportCount}
+          {supportCfg.visible && (
+            <button
+              type="button"
+              onClick={() => triggerLockedOrRun(supportCfg, () => setShowSupportModal(true))}
+              aria-label={supportCfg.label}
+              className="relative pointer-events-auto w-[62px] h-[62px] sm:w-[70px] sm:h-[70px] rounded-full bg-gradient-to-br from-[#8B5CF6] via-[#7C3AED] to-[#9333EA] text-white border-[3px] border-white shadow-[0_8px_24px_rgba(124,58,237,0.45)] flex flex-col items-center justify-center shrink-0 cursor-pointer hover:scale-105 active:scale-95 transition-transform px-1"
+            >
+              {(supportCfg.badgeText || supportCfg.status !== 'active') ? (
+                <span
+                  className={`absolute -top-1 -right-0.5 px-1.5 py-0.5 rounded-full border-2 border-white text-[8px] font-black uppercase shadow-md ${
+                    supportCfg.status === 'maintenance'
+                      ? 'bg-rose-600 text-white'
+                      : supportCfg.status === 'coming_soon'
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'bg-emerald-500 text-white'
+                  }`}
+                >
+                  {supportCfg.badgeText || (supportCfg.status === 'maintenance' ? 'MAINT' : 'SOON')}
+                </span>
+              ) : (
+                unreadSupportCount > 0 && (
+                  <span className="absolute -top-1 -right-0.5 min-w-[20px] h-5 px-1 rounded-full bg-rose-500 border-2 border-white text-white text-[10px] font-black flex items-center justify-center shadow-md animate-bounce">
+                    {unreadSupportCount > 9 ? '9+' : unreadSupportCount}
+                  </span>
+                )
+              )}
+              <SupportHeadsetIcon />
+              <span className="text-[8.5px] sm:text-[9.5px] font-extrabold leading-[1.05] text-center mt-0.5">
+                {supportLine1}
+                {supportLine2 ? (
+                  <>
+                    <br />
+                    {supportLine2} ↗
+                  </>
+                ) : (
+                  ' ↗'
+                )}
               </span>
-            )}
-            <SupportHeadsetIcon />
-            <span className="text-[8.5px] sm:text-[9.5px] font-extrabold leading-[1.05] text-center mt-0.5">
-              Customer
-              <br />
-              Support ↗
-            </span>
-          </button>
+            </button>
+          )}
         </div>
       </nav>
 

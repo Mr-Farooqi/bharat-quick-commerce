@@ -142,6 +142,29 @@ const CustomerAppConfigSchema = new mongoose.Schema(
     showStoreSelector: { type: Boolean, default: true },
     showLoginButton: { type: Boolean, default: true },
     showBottomCartBar: { type: Boolean, default: true },
+    showBottomNav: { type: Boolean, default: true },
+    bottomNavItems: {
+      type: [
+        {
+          id: {
+            type: String,
+            enum: ['home', 'categories', 'orders', 'specialStore', 'support'],
+            required: true,
+          },
+          label: { type: String, default: '' },
+          visible: { type: Boolean, default: true },
+          status: {
+            type: String,
+            enum: ['active', 'coming_soon', 'maintenance'],
+            default: 'active',
+          },
+          badgeText: { type: String, default: '' },
+          statusTitle: { type: String, default: '' },
+          statusMessage: { type: String, default: '' },
+        },
+      ],
+      default: undefined,
+    },
 
     // Pricing, Radius & Payment Rules
     deliveryRadiusKm: { type: Number, default: 5, min: 1, max: 50 },

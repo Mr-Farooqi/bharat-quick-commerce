@@ -10,6 +10,7 @@ import Header from './components/Header';
 import CartDrawer from './components/CartDrawer';
 import BottomCartBar from './components/BottomCartBar';
 import BottomNavigation from './components/BottomNavigation';
+import NavStatusModal from './components/NavStatusModal';
 import CheckoutModal from './components/CheckoutModal';
 import OrderTrackingModal from './components/OrderTrackingModal';
 import LocationModal from './components/LocationModal';
@@ -33,6 +34,7 @@ const CustomerAppContent = () => {
   const [trackingOrder, setTrackingOrder] = useState(null);
   const [showCategoriesSheet, setShowCategoriesSheet] = useState(false);
   const [showSupportModal, setShowSupportModal] = useState(false);
+  const [navStatusNotice, setNavStatusNotice] = useState(null);
   const [unreadSupportCount, setUnreadSupportCount] = useState(0);
   const [broadcastNotifications, setBroadcastNotifications] = useState([]);
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
@@ -124,6 +126,8 @@ const CustomerAppContent = () => {
     setShowCategoriesSheet,
     showSupportModal,
     setShowSupportModal,
+    navStatusNotice,
+    setNavStatusNotice,
     currentView,
     setCurrentView,
     activeCategory,
@@ -150,6 +154,10 @@ const CustomerAppContent = () => {
   useEffect(() => {
     const handleInAppBack = () => {
       const s = backStateRef.current;
+      if (s.navStatusNotice) {
+        s.setNavStatusNotice(null);
+        return true;
+      }
       if (s.showSupportModal) {
         s.setShowSupportModal(false);
         return true;
@@ -287,6 +295,7 @@ const CustomerAppContent = () => {
               onOpenLogin={() => setShowLoginModal(true)}
               onOpenOrders={() => setCurrentView('orders')}
               onOpenSupport={() => setShowSupportModal(true)}
+              onShowNavNotice={setNavStatusNotice}
               unreadSupportCount={unreadSupportCount}
               notifications={broadcastNotifications}
             />
@@ -339,8 +348,15 @@ const CustomerAppContent = () => {
           setShowCategoriesSheet={setShowCategoriesSheet}
           setShowSupportModal={setShowSupportModal}
           unreadSupportCount={unreadSupportCount}
+          onShowNavNotice={setNavStatusNotice}
         />
       )}
+
+      {/* Coming Soon / Maintenance Modal for Controlled Navigation Buttons */}
+      <NavStatusModal
+        notice={navStatusNotice}
+        onClose={() => setNavStatusNotice(null)}
+      />
 
       {/* Live Customer Support Chat Modal (kept outside !isKeyboardOpen so typing never unmounts it) */}
       <SupportChatModal

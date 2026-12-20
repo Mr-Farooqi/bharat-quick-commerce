@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { io } from 'socket.io-client';
 import api from '../api';
+import { DEFAULT_BOTTOM_NAV_ITEMS } from '../utils/navConfig';
 
 export const DEFAULT_CUSTOMER_CONFIG = {
   brandPrefix: 'Bharat',
@@ -137,6 +138,8 @@ export const DEFAULT_CUSTOMER_CONFIG = {
   showStoreSelector: true,
   showLoginButton: true,
   showBottomCartBar: true,
+  showBottomNav: true,
+  bottomNavItems: DEFAULT_BOTTOM_NAV_ITEMS,
   deliveryRadiusKm: 5,
   deliveryFee: 15,
   freeDeliveryThreshold: 199,

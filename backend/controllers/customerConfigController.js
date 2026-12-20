@@ -105,6 +105,79 @@ const DEFAULT_BESTSELLERS = [
 
 const VALID_THEMES = ['amber', 'emerald', 'indigo', 'rose', 'dark', 'custom'];
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const VALID_NAV_IDS = ['home', 'categories', 'orders', 'specialStore', 'support'];
+const VALID_NAV_STATUSES = ['active', 'coming_soon', 'maintenance'];
+
+const DEFAULT_BOTTOM_NAV_ITEMS = [
+  {
+    id: 'home',
+    label: 'Home',
+    visible: true,
+    status: 'active',
+    badgeText: '',
+    statusTitle: '',
+    statusMessage: '',
+  },
+  {
+    id: 'categories',
+    label: 'Categories',
+    visible: true,
+    status: 'active',
+    badgeText: '',
+    statusTitle: '',
+    statusMessage: '',
+  },
+  {
+    id: 'orders',
+    label: 'Order Again',
+    visible: true,
+    status: 'active',
+    badgeText: '',
+    statusTitle: '',
+    statusMessage: '',
+  },
+  {
+    id: 'specialStore',
+    label: 'SpecialStore',
+    visible: true,
+    status: 'active',
+    badgeText: '',
+    statusTitle: '',
+    statusMessage: '',
+  },
+  {
+    id: 'support',
+    label: 'Customer Support',
+    visible: true,
+    status: 'active',
+    badgeText: '',
+    statusTitle: '',
+    statusMessage: '',
+  },
+];
+
+function normalizeBottomNavItems(rawItems) {
+  const byId = new Map();
+  if (Array.isArray(rawItems)) {
+    for (const item of rawItems) {
+      if (item && VALID_NAV_IDS.includes(item.id) && !byId.has(item.id)) {
+        byId.set(item.id, item);
+      }
+    }
+  }
+  return DEFAULT_BOTTOM_NAV_ITEMS.map((def) => {
+    const incoming = byId.get(def.id) || {};
+    return {
+      id: def.id,
+      label: String(incoming.label ?? def.label).trim() || def.label,
+      visible: incoming.visible !== false,
+      status: VALID_NAV_STATUSES.includes(incoming.status) ? incoming.status : 'active',
+      badgeText: String(incoming.badgeText ?? '').trim().slice(0, 14),
+      statusTitle: String(incoming.statusTitle ?? '').trim().slice(0, 80),
+      statusMessage: String(incoming.statusMessage ?? '').trim().slice(0, 260),
+    };
+  });
+}
 
 const DEFAULT_CONFIG = {
   configKey: 'main',
@@ -141,6 +214,8 @@ const DEFAULT_CONFIG = {
   showStoreSelector: true,
   showLoginButton: true,
   showBottomCartBar: true,
+  showBottomNav: true,
+  bottomNavItems: DEFAULT_BOTTOM_NAV_ITEMS,
   deliveryRadiusKm: 5,
   deliveryFee: 15,
   freeDeliveryThreshold: 199,
@@ -187,6 +262,14 @@ async function getOrCreateCustomerConfig() {
           dirty = true;
         }
       }
+    }
+    if (typeof config.showBottomNav !== 'boolean') {
+      config.showBottomNav = true;
+      dirty = true;
+    }
+    if (!Array.isArray(config.bottomNavItems) || config.bottomNavItems.length < VALID_NAV_IDS.length) {
+      config.bottomNavItems = normalizeBottomNavItems(config.bottomNavItems);
+      dirty = true;
     }
     if (dirty) {
       await config.save();
@@ -306,6 +389,8 @@ exports.updateCustomerConfig = async (req, res, next) => {
               };
             });
           config.bestsellersItems = sanitizedBs;
+        } else if (field === 'bottomNavItems' && Array.isArray(req.body[field])) {
+          config.bottomNavItems = normalizeBottomNavItems(req.body[field]);
         } else {
           config[field] = req.body[field];
         }
