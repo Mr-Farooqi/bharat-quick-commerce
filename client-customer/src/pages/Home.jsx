@@ -213,7 +213,7 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
       <div className="max-w-7xl mx-auto px-3 sm:px-6 space-y-4 sm:space-y-6">
         
         {/* Promotional Banner (Single or Auto-Sliding Carousel for 2+ Active Banners) */}
-        {config.showBanner !== false && activeBanners.length > 0 && (
+        {config.showBanner !== false && activeBanners.length > 0 && !search.trim() && (
           <div
             className={`relative rounded-2xl sm:rounded-3xl overflow-hidden group ${
               (activeBanners[safeBannerIndex]?.bgOpacity ?? 100) === 0 &&

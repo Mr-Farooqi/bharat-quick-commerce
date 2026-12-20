@@ -30,6 +30,58 @@ const CustomerAppContent = () => {
   const [trackingOrder, setTrackingOrder] = useState(null);
   const [showCategoriesSheet, setShowCategoriesSheet] = useState(false);
   const [showSupportModal, setShowSupportModal] = useState(false);
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+
+  // Track software keyboard visibility natively (Android APK) + via visualViewport fallback (mobile web)
+  useEffect(() => {
+    const handleNativeKeyboard = (open) => {
+      setIsKeyboardOpen(Boolean(open));
+    };
+    window.__bharatKeyboardChange = handleNativeKeyboard;
+
+    const isNativeAndroid = Boolean(window.BharatAndroid);
+    const baselineHeight = window.visualViewport?.height || window.innerHeight;
+    let blurTimer = null;
+
+    const syncWebKeyboard = () => {
+      if (isNativeAndroid) return;
+      const activeTag = document.activeElement?.tagName;
+      const isTextFocused = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+      const currentHeight = window.visualViewport?.height || window.innerHeight;
+      const shrunkSignificantly = baselineHeight - currentHeight > 140;
+      setIsKeyboardOpen(Boolean(isTextFocused && shrunkSignificantly));
+    };
+
+    const onFocusIn = (e) => {
+      if (isNativeAndroid) return;
+      clearTimeout(blurTimer);
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') {
+        // Delay slightly so mobile browser viewport resize settles
+        setTimeout(syncWebKeyboard, 120);
+      }
+    };
+
+    const onFocusOut = () => {
+      if (isNativeAndroid) return;
+      clearTimeout(blurTimer);
+      blurTimer = setTimeout(syncWebKeyboard, 120);
+    };
+
+    window.visualViewport?.addEventListener('resize', syncWebKeyboard);
+    window.addEventListener('focusin', onFocusIn);
+    window.addEventListener('focusout', onFocusOut);
+
+    return () => {
+      clearTimeout(blurTimer);
+      if (window.__bharatKeyboardChange === handleNativeKeyboard) {
+        delete window.__bharatKeyboardChange;
+      }
+      window.visualViewport?.removeEventListener('resize', syncWebKeyboard);
+      window.removeEventListener('focusin', onFocusIn);
+      window.removeEventListener('focusout', onFocusOut);
+    };
+  }, []);
 
   useEffect(() => {
     const fetchCategories = async () => {
@@ -206,7 +258,15 @@ const CustomerAppContent = () => {
           setActiveCategory={setActiveCategory}
         />
 
-        <main className={itemCount > 0 && config?.showBottomCartBar !== false ? 'pb-44 sm:pb-48' : 'pb-24 sm:pb-28'}>
+        <main
+          className={
+            isKeyboardOpen
+              ? 'pb-6'
+              : itemCount > 0 && config?.showBottomCartBar !== false
+              ? 'pb-44 sm:pb-48'
+              : 'pb-24 sm:pb-28'
+          }
+        >
           {currentView === 'home' ? (
             <Home
               search={search}
@@ -238,30 +298,32 @@ const CustomerAppContent = () => {
         </p>
       </footer>
 
-      {/* Bottom Floating Cart Bar (Directly above floating bottom navigation) */}
-      {config?.showBottomCartBar !== false && <BottomCartBar />}
+      {/* Bottom Floating Cart Bar (Hidden while soft keyboard is open so it never overlaps Search Bar) */}
+      {!isKeyboardOpen && config?.showBottomCartBar !== false && <BottomCartBar />}
 
-      {/* Bottom Floating Navigation Pill + Customer Support Circle */}
-      <BottomNavigation
-        currentView={currentView}
-        activeCategory={activeCategory}
-        categories={categories}
-        onGoHome={() => {
-          setCurrentView('home');
-          setActiveCategory('all');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        onSelectCategory={(slug) => {
-          setCurrentView('home');
-          setActiveCategory(slug);
-        }}
-        onOpenOrders={() => setCurrentView('orders')}
-        onOpenLogin={() => setShowLoginModal(true)}
-        showCategoriesSheet={showCategoriesSheet}
-        setShowCategoriesSheet={setShowCategoriesSheet}
-        showSupportModal={showSupportModal}
-        setShowSupportModal={setShowSupportModal}
-      />
+      {/* Bottom Floating Navigation Pill + Customer Support Circle (Hidden while typing on soft keyboard) */}
+      {!isKeyboardOpen && (
+        <BottomNavigation
+          currentView={currentView}
+          activeCategory={activeCategory}
+          categories={categories}
+          onGoHome={() => {
+            setCurrentView('home');
+            setActiveCategory('all');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onSelectCategory={(slug) => {
+            setCurrentView('home');
+            setActiveCategory(slug);
+          }}
+          onOpenOrders={() => setCurrentView('orders')}
+          onOpenLogin={() => setShowLoginModal(true)}
+          showCategoriesSheet={showCategoriesSheet}
+          setShowCategoriesSheet={setShowCategoriesSheet}
+          showSupportModal={showSupportModal}
+          setShowSupportModal={setShowSupportModal}
+        />
+      )}
 
       {/* Cart Drawer */}
       <CartDrawer
