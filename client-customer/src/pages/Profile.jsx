@@ -548,44 +548,44 @@ const Profile = ({
             <ChevronRight className="w-4 h-4 text-slate-400" />
           </button>
 
-          {notifications.length > 0 && (
-            <div className="px-4 sm:px-5 py-3.5 space-y-2.5 bg-amber-50/35">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                  <Bell className="w-4 h-4 text-amber-600" />
-                  <span>Latest Store Notifications ({notifications.length})</span>
-                </span>
-                {typeof window !== 'undefined' &&
-                  !window.BharatAndroid &&
-                  'Notification' in window &&
-                  Notification.permission === 'default' && (
-                    <button
-                      type="button"
-                      onClick={() => Notification.requestPermission().catch(() => {})}
-                      className="text-[10px] font-extrabold px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 cursor-pointer"
-                    >
-                      Enable Browser Alerts
-                    </button>
-                  )}
+          <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                <Bell className="w-4 h-4" />
               </div>
-              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                {notifications.slice(0, 6).map((n) => (
-                  <div
-                    key={n._id}
-                    className="p-2.5 rounded-xl bg-white border border-amber-200/70 text-xs"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-extrabold text-slate-900 truncate">{n.title}</span>
-                      <span className="text-[9px] font-bold text-slate-400 shrink-0">
-                        {new Date(n.createdAt).toLocaleDateString()}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-600 mt-0.5">{n.body}</p>
-                  </div>
-                ))}
+              <div>
+                <p className="text-xs sm:text-sm font-extrabold text-slate-900">Phone Notifications</p>
+                <p className="text-[11px] text-slate-500">
+                  Receive Admin offers &amp; alerts directly in phone notification bar
+                </p>
               </div>
             </div>
-          )}
+
+            {typeof window !== 'undefined' && window.BharatAndroid?.openNotificationSettings ? (
+              <button
+                type="button"
+                onClick={() => window.BharatAndroid.openNotificationSettings()}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold cursor-pointer shrink-0 ${
+                  window.BharatAndroid.areNotificationsEnabled?.()
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    : 'bg-amber-400 text-slate-950'
+                }`}
+              >
+                {window.BharatAndroid.areNotificationsEnabled?.() ? 'Allowed' : 'Allow Alerts'}
+              </button>
+            ) : (
+              typeof window !== 'undefined' &&
+              'Notification' in window && (
+                <button
+                  type="button"
+                  onClick={() => Notification.requestPermission().catch(() => {})}
+                  className="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-[11px] font-extrabold cursor-pointer shrink-0"
+                >
+                  {Notification.permission === 'granted' ? 'Enabled' : 'Allow Alerts'}
+                </button>
+              )
+            )}
+          </div>
 
           <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 bg-slate-50/50">
             <div className="flex items-center gap-3">

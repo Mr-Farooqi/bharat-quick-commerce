@@ -1,6 +1,7 @@
 package com.bharatbasket.customer;
 
 import android.Manifest;
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -9,21 +10,30 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public final class NotificationHelper {
 
-    public static final String CHANNEL_ID = "bharatbasket_broadcast";
+    public static final String CHANNEL_ID = "bharatbasket_broadcast_v2";
     private static final String PREFS_NAME = "bb_notif_prefs";
     private static final String KEY_SEEN_IDS = "seen_notif_ids";
+    private static final String NOTIF_ENDPOINT = "https://bharat-backend-ccd0.onrender.com/api/customer/notifications?limit=3";
 
     private NotificationHelper() {}
 
@@ -34,16 +44,29 @@ public final class NotificationHelper {
             if (manager.getNotificationChannel(CHANNEL_ID) == null) {
                 NotificationChannel channel = new NotificationChannel(
                         CHANNEL_ID,
-                        "Offers & Store Updates",
+                        "BharatBasket Alerts & Offers",
                         NotificationManager.IMPORTANCE_HIGH
                 );
                 channel.setDescription("Flash sales, discounts & instant alerts from BharatBasket");
                 channel.enableLights(true);
                 channel.setLightColor(Color.parseColor("#0C831F"));
                 channel.enableVibration(true);
+                channel.setShowBadge(true);
+                channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
                 manager.createNotificationChannel(channel);
             }
         }
+    }
+
+    public static boolean areNotificationsEnabled(Context context) {
+        if (context == null) return false;
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                return false;
+            }
+        }
+        return NotificationManagerCompat.from(context).areNotificationsEnabled();
     }
 
     public static synchronized boolean hasSeen(Context context, String notifId) {
@@ -79,6 +102,24 @@ public final class NotificationHelper {
         prefs.edit().putString(KEY_SEEN_IDS, sb.toString()).apply();
     }
 
+    private static Bitmap getAppLargeIcon(Context context) {
+        try {
+            Drawable drawable = context.getPackageManager().getApplicationIcon(context.getPackageName());
+            if (drawable instanceof BitmapDrawable && ((BitmapDrawable) drawable).getBitmap() != null) {
+                return ((BitmapDrawable) drawable).getBitmap();
+            }
+            int w = Math.max(96, drawable.getIntrinsicWidth());
+            int h = Math.max(96, drawable.getIntrinsicHeight());
+            Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(bitmap);
+            drawable.setBounds(0, 0, canvas.getWidth(), canvas.getHeight());
+            drawable.draw(canvas);
+            return bitmap;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
     public static void showBroadcastNotification(Context context, String id, String title, String body, String tag) {
         if (context == null || title == null || title.trim().isEmpty()) return;
         String safeId = (id != null && !id.trim().isEmpty()) ? id.trim() : String.valueOf((title + body).hashCode());
@@ -86,16 +127,13 @@ public final class NotificationHelper {
         if (hasSeen(context, safeId)) {
             return;
         }
-        markSeen(context, safeId);
 
         ensureChannel(context);
-
-        if (Build.VERSION.SDK_INT >= 33) {
-            if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-                    != PackageManager.PERMISSION_GRANTED) {
-                return;
-            }
+        if (!areNotificationsEnabled(context)) {
+            return;
         }
+
+        markSeen(context, safeId);
 
         Intent launchIntent = new Intent(context, MainActivity.class);
         launchIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -107,8 +145,6 @@ public final class NotificationHelper {
         }
         PendingIntent pendingIntent = PendingIntent.getActivity(context, safeId.hashCode(), launchIntent, flags);
 
-        Bitmap largeIcon = BitmapFactory.decodeResource(context.getResources(), R.mipmap.ic_launcher);
-
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_bharat)
                 .setColor(Color.parseColor("#0C831F"))
@@ -116,11 +152,13 @@ public final class NotificationHelper {
                 .setContentText(body != null ? body.trim() : "")
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(body != null ? body.trim() : ""))
                 .setSubText(tag != null && !tag.trim().isEmpty() ? tag.trim() : "BharatBasket")
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setDefaults(NotificationCompat.DEFAULT_ALL)
                 .setAutoCancel(true)
                 .setContentIntent(pendingIntent);
 
+        Bitmap largeIcon = getAppLargeIcon(context);
         if (largeIcon != null) {
             builder.setLargeIcon(largeIcon);
         }
@@ -128,5 +166,49 @@ public final class NotificationHelper {
         try {
             NotificationManagerCompat.from(context).notify(Math.abs(safeId.hashCode()), builder.build());
         } catch (SecurityException ignored) {}
+    }
+
+    public static void fetchAndPostUnseenSync(Context context) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(NOTIF_ENDPOINT);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(12000);
+            conn.setRequestProperty("User-Agent", "BharatBasket-Customer-Android-Worker");
+
+            int code = conn.getResponseCode();
+            if (code >= 200 && code < 300) {
+                StringBuilder sb = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        sb.append(line);
+                    }
+                }
+
+                JSONObject json = new JSONObject(sb.toString());
+                JSONArray arr = json.optJSONArray("notifications");
+                if (arr != null && arr.length() > 0) {
+                    int shown = 0;
+                    for (int i = 0; i < arr.length() && shown < 2; i++) {
+                        JSONObject n = arr.optJSONObject(i);
+                        if (n == null) continue;
+                        String id = n.optString("_id", "");
+                        String title = n.optString("title", "");
+                        String body = n.optString("body", "");
+                        String tag = n.optString("tag", "BharatBasket");
+                        if (!id.isEmpty() && !title.isEmpty() && !hasSeen(context, id)) {
+                            showBroadcastNotification(context, id, title, body, tag);
+                            shown++;
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
     }
 }

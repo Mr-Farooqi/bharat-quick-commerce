@@ -4,12 +4,14 @@ import android.Manifest;
 import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
 import android.content.ComponentName;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -139,6 +141,38 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void showBroadcastNotification(final String id, final String title, final String body, final String tag) {
             NotificationHelper.showBroadcastNotification(getApplicationContext(), id, title, body, tag);
+        }
+
+        @JavascriptInterface
+        public boolean areNotificationsEnabled() {
+            return NotificationHelper.areNotificationsEnabled(getApplicationContext());
+        }
+
+        @JavascriptInterface
+        public void openNotificationSettings() {
+            runOnUiThread(() -> {
+                try {
+                    if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+                            MainActivity.this, Manifest.permission.POST_NOTIFICATIONS)
+                            != PackageManager.PERMISSION_GRANTED) {
+                        ActivityCompat.requestPermissions(
+                                MainActivity.this,
+                                new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                                1001
+                        );
+                        return;
+                    }
+                    Intent intent = new Intent();
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        intent.setAction(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                        intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    } else {
+                        intent.setAction(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                        intent.setData(android.net.Uri.parse("package:" + getPackageName()));
+                    }
+                    startActivity(intent);
+                } catch (Exception ignored) {}
+            });
         }
 
         @JavascriptInterface
@@ -342,6 +376,7 @@ public class MainActivity extends BridgeActivity {
                 scheduler.schedule(jobInfo);
             }
         } catch (Exception ignored) {}
+        new Thread(() -> NotificationHelper.fetchAndPostUnseenSync(getApplicationContext())).start();
     }
 
     @Override

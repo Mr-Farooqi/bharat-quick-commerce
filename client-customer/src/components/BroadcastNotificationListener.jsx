@@ -1,6 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { io } from 'socket.io-client';
-import { Bell, X } from 'lucide-react';
 import api from '../api';
 
 const SEEN_NOTIFS_KEY = 'bb_seen_broadcast_notifs';
@@ -24,7 +23,7 @@ function markSeenIds(ids = []) {
 async function triggerSystemOrWebNotification(notif) {
   if (!notif?._id || !notif?.title) return;
 
-  // 1. Native Android APK Notification Channel (deduplicated inside NotificationHelper)
+  // 1. Native Android APK -> strictly show in phone's swipe-down Notification Bar (no in-app popup)
   if (typeof window !== 'undefined' && window.BharatAndroid?.showBroadcastNotification) {
     try {
       window.BharatAndroid.showBroadcastNotification(
@@ -37,7 +36,7 @@ async function triggerSystemOrWebNotification(notif) {
     } catch {}
   }
 
-  // 2. Web Browser / PWA Notification API
+  // 2. Web Browser / PWA -> strictly system browser Notification API
   if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
     const options = {
       body: notif.body || '',
@@ -59,27 +58,15 @@ async function triggerSystemOrWebNotification(notif) {
 }
 
 const BroadcastNotificationListener = ({ onNotificationsLoaded = () => {} }) => {
-  const [bannerNotif, setBannerNotif] = useState(null);
-
   useEffect(() => {
     let cancelled = false;
-    let dismissTimer = null;
 
-    const showIncoming = (notif) => {
+    const deliverIfUnseen = (notif) => {
       if (!notif?._id) return;
       const seen = getSeenIds();
       if (seen.includes(notif._id)) return;
-
       markSeenIds([notif._id]);
       triggerSystemOrWebNotification(notif);
-
-      if (!cancelled) {
-        setBannerNotif(notif);
-        clearTimeout(dismissTimer);
-        dismissTimer = setTimeout(() => {
-          setBannerNotif(null);
-        }, 7000);
-      }
     };
 
     const syncNotifications = async () => {
@@ -93,7 +80,7 @@ const BroadcastNotificationListener = ({ onNotificationsLoaded = () => {} }) => 
           const seen = getSeenIds();
           const newest = list[0];
           if (!seen.includes(newest._id)) {
-            showIncoming(newest);
+            deliverIfUnseen(newest);
           }
           markSeenIds(list.map((n) => n._id));
         }
@@ -115,7 +102,7 @@ const BroadcastNotificationListener = ({ onNotificationsLoaded = () => {} }) => 
     const socket = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
     socket.on('adminNotification', (notif) => {
       if (cancelled || !notif?._id) return;
-      showIncoming(notif);
+      deliverIfUnseen(notif);
       onNotificationsLoaded((prev) => {
         const existing = Array.isArray(prev) ? prev : [];
         if (existing.some((x) => x._id === notif._id)) return existing;
@@ -125,44 +112,13 @@ const BroadcastNotificationListener = ({ onNotificationsLoaded = () => {} }) => 
 
     return () => {
       cancelled = true;
-      clearTimeout(dismissTimer);
       document.removeEventListener('visibilitychange', onVisibility);
       socket.disconnect();
     };
   }, []);
 
-  if (!bannerNotif) return null;
-
-  return (
-    <div className="fixed top-3 inset-x-3 sm:left-auto sm:right-4 sm:max-w-sm z-[105] animate-in fade-in slide-in-from-top-3 duration-200">
-      <div className="bg-slate-950/95 backdrop-blur-md text-white rounded-2xl p-3.5 shadow-2xl border border-amber-400/35 flex items-start gap-3">
-        <div className="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
-          <Bell className="w-4 h-4 stroke-[2.5]" />
-        </div>
-        <div className="min-w-0 flex-1">
-          {bannerNotif.tag && (
-            <span className="inline-block text-[9px] font-black uppercase tracking-wider text-amber-300 mb-0.5">
-              {bannerNotif.tag}
-            </span>
-          )}
-          <h4 className="text-xs sm:text-sm font-black leading-snug text-white">
-            {bannerNotif.title}
-          </h4>
-          <p className="text-[11px] text-slate-300 mt-0.5 leading-relaxed line-clamp-3">
-            {bannerNotif.body}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setBannerNotif(null)}
-          className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
-          aria-label="Dismiss notification"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-    </div>
-  );
+  // Strictly renders nothing inside the app UI — notifications appear only in phone's system shade
+  return null;
 };
 
 export default BroadcastNotificationListener;
