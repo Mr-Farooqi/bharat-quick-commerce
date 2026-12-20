@@ -178,25 +178,19 @@ const BottomNavigation = ({
               </span>
             </button>
 
-            {/* 2. SpecialStore */}
+            {/* 2. Categories */}
             <button
               type="button"
-              onClick={() => {
-                setShowCategoriesSheet(false);
-                setShowShopModal(true);
-              }}
-              className={`relative flex flex-col items-center justify-center rounded-full px-2 sm:px-3.5 py-1.5 transition-all cursor-pointer active:scale-95 min-w-[68px] sm:min-w-[82px] ${
-                isSpecialStoreActive
-                  ? 'bg-rose-50 text-rose-800 font-black'
+              onClick={() => setShowCategoriesSheet(true)}
+              className={`flex flex-col items-center justify-center rounded-full px-2.5 sm:px-3.5 py-1.5 transition-all cursor-pointer active:scale-95 min-w-[62px] sm:min-w-[78px] ${
+                isCategoriesActive
+                  ? 'bg-slate-100 text-slate-950 font-black'
                   : 'text-slate-700 hover:bg-slate-50 font-bold'
               }`}
             >
-              {activeShop && (
-                <span className="absolute top-1.5 right-3 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
-              )}
-              <SpecialStoreNavIcon />
+              <CategoriesNavIcon />
               <span className="text-[9.5px] sm:text-[11px] leading-tight mt-0.5 tracking-tight whitespace-nowrap">
-                SpecialStore
+                Categories
               </span>
             </button>
 
@@ -219,19 +213,25 @@ const BottomNavigation = ({
               </span>
             </button>
 
-            {/* 4. Categories */}
+            {/* 4. SpecialStore */}
             <button
               type="button"
-              onClick={() => setShowCategoriesSheet(true)}
-              className={`flex flex-col items-center justify-center rounded-full px-2.5 sm:px-3.5 py-1.5 transition-all cursor-pointer active:scale-95 min-w-[62px] sm:min-w-[78px] ${
-                isCategoriesActive
-                  ? 'bg-slate-100 text-slate-950 font-black'
+              onClick={() => {
+                setShowCategoriesSheet(false);
+                setShowShopModal(true);
+              }}
+              className={`relative flex flex-col items-center justify-center rounded-full px-2 sm:px-3.5 py-1.5 transition-all cursor-pointer active:scale-95 min-w-[68px] sm:min-w-[82px] ${
+                isSpecialStoreActive
+                  ? 'bg-rose-50 text-rose-800 font-black'
                   : 'text-slate-700 hover:bg-slate-50 font-bold'
               }`}
             >
-              <CategoriesNavIcon />
+              {activeShop && (
+                <span className="absolute top-1.5 right-3 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
+              )}
+              <SpecialStoreNavIcon />
               <span className="text-[9.5px] sm:text-[11px] leading-tight mt-0.5 tracking-tight whitespace-nowrap">
-                Categories
+                SpecialStore
               </span>
             </button>
           </div>
