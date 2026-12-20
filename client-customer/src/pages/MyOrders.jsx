@@ -56,7 +56,7 @@ const STATUS_META = {
 const ACTIVE_STATUSES = new Set(['placed', 'confirmed', 'packing', 'ready_for_pickup', 'out_for_delivery']);
 
 const MyOrders = ({ onBack, onTrackOrder, refreshKey = 0 }) => {
-  const { cartItems, activeShop: cartActiveShop, replaceCartWithOrder } = useCart();
+  const { cartItems, activeShop: cartActiveShop, mergeOrderIntoCart } = useCart();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -188,7 +188,7 @@ const MyOrders = ({ onBack, onTrackOrder, refreshKey = 0 }) => {
         bannerImage: liveShop?.bannerImage || ord.shop.bannerImage,
       };
 
-      replaceCartWithOrder(itemsToCart, shopPayload);
+      mergeOrderIntoCart(itemsToCart, shopPayload);
 
       if (skippedCount > 0) {
         setFeedback({
