@@ -381,17 +381,7 @@ public class MainActivity extends BridgeActivity {
                 ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1001);
             }
         }
-        try {
-            JobScheduler scheduler = (JobScheduler) getSystemService(JOB_SCHEDULER_SERVICE);
-            if (scheduler != null && scheduler.getPendingJob(20261) == null) {
-                JobInfo jobInfo = new JobInfo.Builder(20261, new ComponentName(this, NotificationPollJobService.class))
-                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                        .setPeriodic(15 * 60 * 1000L)
-                        .setPersisted(true)
-                        .build();
-                scheduler.schedule(jobInfo);
-            }
-        } catch (Exception ignored) {}
+        NotificationHelper.scheduleBackgroundJob(this);
         new Thread(() -> NotificationHelper.fetchAndPostUnseenSync(getApplicationContext())).start();
         startAliveNotificationPoller();
     }

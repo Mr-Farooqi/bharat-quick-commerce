@@ -5,9 +5,13 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -180,7 +184,34 @@ public final class NotificationHelper {
         }
     }
 
+    public static void scheduleBackgroundJob(Context context) {
+        if (context == null) return;
+        try {
+            JobScheduler scheduler = (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+            if (scheduler == null || scheduler.getPendingJob(20261) != null) return;
+            JobInfo.Builder builder = new JobInfo.Builder(20261, new ComponentName(context, NotificationPollJobService.class))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPersisted(true);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                builder.setPeriodic(15 * 60 * 1000L, 5 * 60 * 1000L);
+            } else {
+                builder.setPeriodic(15 * 60 * 1000L);
+            }
+            scheduler.schedule(builder.build());
+        } catch (Exception ignored) {}
+    }
+
     public static void fetchAndPostUnseenSync(Context context) {
+        if (context == null) return;
+        ensureChannel(context);
+        long installedUpdateTime = 0L;
+        try {
+            PackageInfo pkgInfo = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            if (pkgInfo != null) {
+                installedUpdateTime = pkgInfo.lastUpdateTime;
+            }
+        } catch (Exception ignored) {}
+
         HttpURLConnection conn = null;
         try {
             URL url = new URL(NOTIF_ENDPOINT);
@@ -211,6 +242,13 @@ public final class NotificationHelper {
                         String title = n.optString("title", "");
                         String body = n.optString("body", "");
                         String tag = n.optString("tag", "BharatBasket");
+                        long createdAtMs = n.optLong("createdAtMs", 0L);
+                        if (!id.isEmpty() && "App Update".equalsIgnoreCase(tag)
+                                && installedUpdateTime > 0 && createdAtMs > 0
+                                && installedUpdateTime >= (createdAtMs - 10000L)) {
+                            markSeen(context, id);
+                            continue;
+                        }
                         if (!id.isEmpty() && !title.isEmpty() && !hasSeen(context, id)) {
                             showBroadcastNotification(context, id, title, body, tag);
                             shown++;

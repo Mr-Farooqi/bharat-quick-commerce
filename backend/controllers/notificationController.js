@@ -11,12 +11,17 @@ exports.getCustomerNotifications = async (req, res, next) => {
       .limit(limit)
       .lean();
 
+    const formatted = notifications.map((n) => ({
+      ...n,
+      createdAtMs: n.createdAt ? new Date(n.createdAt).getTime() : 0,
+    }));
+
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.json({
       success: true,
-      count: notifications.length,
-      latest: notifications[0] || null,
-      notifications,
+      count: formatted.length,
+      latest: formatted[0] || null,
+      notifications: formatted,
     });
   } catch (error) {
     next(error);

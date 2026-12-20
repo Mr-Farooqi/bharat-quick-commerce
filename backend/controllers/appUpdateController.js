@@ -1,11 +1,12 @@
 const AppRelease = require('../models/AppRelease');
+const BroadcastNotification = require('../models/BroadcastNotification');
 
 const DEFAULT_RELEASES = [
   {
     appKey: 'customer',
     appName: 'BharatBasket Customer App',
-    versionCode: 35,
-    versionName: '1.0.34',
+    versionCode: 36,
+    versionName: '1.0.35',
     releaseNumber: 1,
     updateMode: 'instant_sync',
     apkUrl: 'https://bharat-customer.vercel.app/BharatBasket-Customer.apk',
@@ -142,6 +143,23 @@ exports.triggerAppUpdate = async (req, res, next) => {
     const releasePayload = { ...existing.toObject(), serverTime: Date.now() };
     if (io) {
       io.emit('appUpdateTriggered', releasePayload);
+    }
+
+    // Also broadcast a phone system notification when Customer App update is triggered
+    if (appKey === 'customer') {
+      try {
+        const updateNotif = await BroadcastNotification.create({
+          title: `New BharatBasket Update (v${existing.versionName})`,
+          body: existing.releaseNotes || 'A new update is ready. Open BharatBasket to apply in seconds!',
+          tag: 'App Update',
+          sentBy: existing.triggeredBy || 'Super Admin',
+        });
+        if (io) {
+          io.emit('adminNotification', updateNotif);
+        }
+      } catch (notifErr) {
+        console.error('Failed to broadcast update notification:', notifErr.message);
+      }
     }
 
     res.json({
