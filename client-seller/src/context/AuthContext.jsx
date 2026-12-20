@@ -3,7 +3,26 @@ import api from '../api';
 
 const AuthContext = createContext();
 
+const readInitialSellerToken = () => {
+  try {
+    if (typeof window !== 'undefined') {
+      const hash = window.location.hash || '';
+      const match = hash.match(/adminLoginToken=([^&]+)/);
+      if (match && match[1]) {
+        const incoming = decodeURIComponent(match[1]);
+        localStorage.setItem('blinkit_seller_token', incoming);
+        localStorage.removeItem('blinkit_seller_user');
+        localStorage.removeItem('blinkit_seller_shop');
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        return incoming;
+      }
+    }
+  } catch {}
+  return localStorage.getItem('blinkit_seller_token') || null;
+};
+
 export const AuthProvider = ({ children }) => {
+  const [token, setToken] = useState(readInitialSellerToken);
   const [user, setUser] = useState(() => {
     const saved = localStorage.getItem('blinkit_seller_user');
     return saved ? JSON.parse(saved) : null;
@@ -12,7 +31,6 @@ export const AuthProvider = ({ children }) => {
     const saved = localStorage.getItem('blinkit_seller_shop');
     return saved ? JSON.parse(saved) : null;
   });
-  const [token, setToken] = useState(() => localStorage.getItem('blinkit_seller_token') || null);
   const [loading, setLoading] = useState(true);
 
   const fetchProfile = async () => {

@@ -3,12 +3,29 @@ import api from '../api';
 
 const AuthContext = createContext();
 
+const readInitialCustomerToken = () => {
+  try {
+    if (typeof window !== 'undefined') {
+      const hash = window.location.hash || '';
+      const match = hash.match(/adminLoginToken=([^&]+)/);
+      if (match && match[1]) {
+        const incoming = decodeURIComponent(match[1]);
+        localStorage.setItem('blinkit_customer_token', incoming);
+        localStorage.removeItem('blinkit_customer_user');
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        return incoming;
+      }
+    }
+  } catch {}
+  return localStorage.getItem('blinkit_customer_token') || null;
+};
+
 export const AuthProvider = ({ children }) => {
+  const [token, setToken] = useState(readInitialCustomerToken);
   const [user, setUser] = useState(() => {
     const saved = localStorage.getItem('blinkit_customer_user');
     return saved ? JSON.parse(saved) : null;
   });
-  const [token, setToken] = useState(() => localStorage.getItem('blinkit_customer_token') || null);
   const [loading, setLoading] = useState(true);
 
   const fetchUser = async () => {

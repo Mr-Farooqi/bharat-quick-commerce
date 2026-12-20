@@ -12,7 +12,8 @@ import {
   Smartphone,
   Sliders,
   Headphones,
-  Bell
+  Bell,
+  Users as UsersIcon
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -23,6 +24,7 @@ const getMenuGroups = (supportUnread = 0) => [
       { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
       { id: 'orders', label: 'Live Orders', icon: ShoppingBag },
       { id: 'shops', label: 'Stores & Approvals', icon: Store },
+      { id: 'users', label: 'All Users & Access', icon: UsersIcon, pill: 'Control' },
       {
         id: 'support',
         label: 'Customer Support',

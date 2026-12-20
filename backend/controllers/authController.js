@@ -88,6 +88,13 @@ exports.login = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
+    if (user.isActive === false) {
+      return res.status(403).json({
+        success: false,
+        message: 'Your account has been blocked by Admin. Please contact support.',
+      });
+    }
+
     // Role verification (if user logs into Admin portal, verify role is admin)
     if (requestedRole && user.role !== requestedRole) {
       return res.status(403).json({

@@ -30,6 +30,13 @@ const {
   sendBroadcastNotification,
   deleteBroadcastNotification,
 } = require('../controllers/notificationController');
+const {
+  getAllUsers,
+  getUserDetails,
+  toggleUserBlock,
+  deleteUser,
+  impersonateUser,
+} = require('../controllers/userManagementController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 
 // Strictly require Admin Role for all routes in this file
@@ -63,5 +70,11 @@ router.put('/support/:ticketId/status', updateSupportTicketStatus);
 router.get('/notifications', getAdminNotifications);
 router.post('/notifications', sendBroadcastNotification);
 router.delete('/notifications/:id', deleteBroadcastNotification);
+
+router.get('/users', getAllUsers);
+router.get('/users/:id', getUserDetails);
+router.put('/users/:id/block', toggleUserBlock);
+router.delete('/users/:id', deleteUser);
+router.post('/users/:id/impersonate', impersonateUser);
 
 module.exports = router;

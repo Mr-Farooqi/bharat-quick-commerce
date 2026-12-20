@@ -8,13 +8,14 @@ import Shops from './pages/Shops';
 import Categories from './pages/Categories';
 import Products from './pages/Products';
 import Orders from './pages/Orders';
+import Users from './pages/Users';
 import SupportTickets from './pages/SupportTickets';
 import Notifications from './pages/Notifications';
 import CustomerControl from './pages/CustomerControl';
 import AppUpdates from './pages/AppUpdates';
 import Sidebar from './components/Sidebar';
 import Navbar from './components/Navbar';
-import { LayoutDashboard, Store, ShoppingBag, Smartphone, Sliders, Headphones } from 'lucide-react';
+import { LayoutDashboard, Store, ShoppingBag, Smartphone, Sliders, Headphones, Users as UsersIcon } from 'lucide-react';
 
 const AdminApp = () => {
   const { user, loading } = useAuth();
@@ -70,6 +71,7 @@ const AdminApp = () => {
     categories: { title: 'Master Categories', subtitle: 'Storefront catalog hierarchy and icon strips' },
     products: { title: 'Master Product Catalog', subtitle: 'Global SKUs available across dark stores' },
     orders: { title: 'Live Platform Orders', subtitle: 'Real-time fulfillment status across all partner shops' },
+    users: { title: 'Users & Access Control', subtitle: 'View all customers, sellers & riders, inspect details, block, remove or log into any ID' },
     support: { title: 'Customer Support Desk', subtitle: 'Live customer problem chats, full user profiles & instant solutions' },
     notifications: { title: 'Broadcast Notifications', subtitle: 'Send real-time offers & alerts to all customers' },
     customer_control: {
@@ -84,9 +86,9 @@ const AdminApp = () => {
   const mobileNavItems = [
     { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
     { id: 'orders', label: 'Orders', icon: ShoppingBag },
+    { id: 'users', label: 'Users', icon: UsersIcon },
     { id: 'support', label: 'Support', icon: Headphones, badge: supportUnread },
     { id: 'customer_control', label: 'Studio', icon: Sliders },
-    { id: 'app_updates', label: 'Updates', icon: Smartphone },
   ];
 
   return (
@@ -110,6 +112,7 @@ const AdminApp = () => {
           {activeTab === 'categories' && <Categories />}
           {activeTab === 'products' && <Products />}
           {activeTab === 'orders' && <Orders />}
+          {activeTab === 'users' && <Users />}
           {activeTab === 'support' && <SupportTickets onUnreadCountChange={setSupportUnread} />}
           {activeTab === 'notifications' && <Notifications />}
           {activeTab === 'customer_control' && <CustomerControl />}
