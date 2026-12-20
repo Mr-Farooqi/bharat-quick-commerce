@@ -87,8 +87,9 @@ const AppUpdates = () => {
   const syncFormFromRelease = (rel) => {
     if (!rel) return;
     setSelectedKey(rel.appKey);
-    setUpdateMode(rel.updateMode || 'instant_sync');
-    setVersionCode(rel.updateMode === 'apk' ? (rel.versionCode || 1) + 1 : rel.versionCode || 1);
+    // Default Admin form to instant_sync so routine UI/feature updates run 100% in-app without Chrome redirect
+    setUpdateMode('instant_sync');
+    setVersionCode(rel.versionCode || 1);
     setVersionName(bumpSemver(rel.versionName || '1.0.0'));
     setApkUrl(rel.apkUrl || '');
     setReleaseNotes('New improvements, latest store updates & performance fixes.');
@@ -279,12 +280,17 @@ const AppUpdates = () => {
                     : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                <div className="flex items-center gap-2 font-black text-sm text-slate-900">
-                  <Zap className="w-4 h-4 text-emerald-600" />
-                  <span>Instant 1-Click Update (Sync Changes)</span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 font-black text-sm text-slate-900">
+                    <Zap className="w-4 h-4 text-emerald-600" />
+                    <span>Instant 1-Click In-App Update (UI &amp; Sync)</span>
+                  </div>
+                  <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-600 text-white shrink-0">
+                    Zero Chrome
+                  </span>
                 </div>
                 <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
-                  Admin/catalog changes ke liye best. Sabhi phones me popup aayega; 1 click me app update/sync ho jayega aur update hone ke baad popup dobara nahi dikhega.
+                  <strong>Recommended:</strong> Naya UI, pages, features aur admin changes app ke andar hi progress bar ke saath background me update ho jayenge — bina Chrome redirect aur bina Play Protect warning ke.
                 </p>
               </button>
 
@@ -299,10 +305,10 @@ const AppUpdates = () => {
               >
                 <div className="flex items-center gap-2 font-black text-sm text-slate-900">
                   <Package className="w-4 h-4 text-amber-600" />
-                  <span>New APK Build Update (Re-install APK)</span>
+                  <span>Native APK Re-install (Only if APK Changed)</span>
                 </div>
                 <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
-                  Nayi APK build publish karne par select karein. User jab tak naya APK install nahi kar leta, popup har app open par show hota rahega.
+                  Sirf tab select karein jab native Android APK file (`versionCode`) badli ho. Naya APK link browser me download hoga.
                 </p>
               </button>
             </div>

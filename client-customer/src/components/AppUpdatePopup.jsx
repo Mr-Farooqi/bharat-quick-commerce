@@ -9,6 +9,7 @@ import {
   BASELINE_RELEASE_NUMBER,
   REMOTE_VERSION_URL,
   FALLBACK_APK_URL,
+  FALLBACK_BUNDLE_URL,
 } from '../config/appVersion';
 
 const APPLIED_RELEASE_KEY = 'bb_applied_release_customer';
@@ -43,6 +44,8 @@ const AppUpdatePopup = () => {
   const [statusText, setStatusText] = useState('Updating app...');
   const [errorMsg, setErrorMsg] = useState('');
   const intervalRef = useRef(null);
+  const latestUpdateRef = useRef(null);
+  latestUpdateRef.current = updateInfo;
 
   const markReleaseApplied = (releaseNum) => {
     localStorage.setItem(APPLIED_RELEASE_KEY, String(releaseNum));
@@ -81,9 +84,16 @@ const AppUpdatePopup = () => {
     }
 
     const isApkUpdate = rel.updateMode === 'apk';
+    const hasOtaLoader = Boolean(
+      nativeInfo?.hasOtaLoader ||
+      (typeof window !== 'undefined' && window.BharatAndroid?.applyWebBundleUpdate)
+    );
+
+    // Require APK re-install ONLY when updateMode is 'apk' AND target versionCode is actually newer than installed APK
     const needsApkBinary =
-      (isApkUpdate && remoteReleaseNum > appliedRel) ||
-      (remoteVersionCode > currentVersionCode && (!currentInstallTime || remoteReleaseNum > appliedRel));
+      isApkUpdate &&
+      remoteVersionCode > currentVersionCode &&
+      remoteReleaseNum > appliedRel;
 
     const needsInstantSync = !needsApkBinary && remoteReleaseNum > appliedRel;
 
@@ -100,7 +110,9 @@ const AppUpdatePopup = () => {
         releaseNumber: remoteReleaseNum,
         updateMode: 'apk',
         needsApkBinary: true,
+        hasOtaLoader,
         apkUrl: rel.apkUrl || FALLBACK_APK_URL,
+        bundleUrl: rel.bundleUrl || FALLBACK_BUNDLE_URL,
         releaseNotes: rel.releaseNotes || 'New APK update is available. Install to continue.',
         forceUpdate: rel.forceUpdate !== false,
       });
@@ -111,7 +123,9 @@ const AppUpdatePopup = () => {
         releaseNumber: remoteReleaseNum,
         updateMode: 'instant_sync',
         needsApkBinary: false,
+        hasOtaLoader,
         apkUrl: rel.apkUrl || FALLBACK_APK_URL,
+        bundleUrl: rel.bundleUrl || FALLBACK_BUNDLE_URL,
         releaseNotes: rel.releaseNotes || 'New updates and improvements are available.',
         forceUpdate: rel.forceUpdate !== false,
       });
@@ -174,12 +188,50 @@ const AppUpdatePopup = () => {
       }
     });
 
+    const onOtaProgress = (payload) => {
+      if (cancelled || !payload) return;
+      if (payload.status === 'downloading') {
+        setErrorMsg('');
+        setUpdating(true);
+        const pct = Math.max(2, Math.min(85, Number(payload.progress || 2)));
+        setProgress(pct);
+        const dlKb = payload.downloadedBytes ? Math.round(payload.downloadedBytes / 1024) : null;
+        const totKb = payload.totalBytes > 0 ? Math.round(payload.totalBytes / 1024) : null;
+        if (dlKb && totKb) {
+          setStatusText(`Downloading update (${dlKb} / ${totKb} KB)...`);
+        } else {
+          setStatusText('Downloading update inside app...');
+        }
+      } else if (payload.status === 'applying') {
+        setUpdating(true);
+        setProgress(92);
+        setStatusText('Applying new features in background...');
+      } else if (payload.status === 'applied') {
+        setUpdating(true);
+        setProgress(100);
+        setStatusText('Update complete! Reloading...');
+        const currentRel = latestUpdateRef.current?.releaseNumber;
+        if (currentRel) {
+          markReleaseApplied(currentRel);
+        }
+      } else if (payload.status === 'error') {
+        setUpdating(false);
+        setProgress(0);
+        setErrorMsg(payload.message || 'Update download failed. Please check internet & try again.');
+      }
+    };
+
+    window.__bharatOtaProgress = onOtaProgress;
+
     return () => {
       cancelled = true;
       document.removeEventListener('visibilitychange', onVisibilityOrFocus);
       window.removeEventListener('focus', onVisibilityOrFocus);
       socket.disconnect();
       if (intervalRef.current) clearInterval(intervalRef.current);
+      if (window.__bharatOtaProgress === onOtaProgress) {
+        delete window.__bharatOtaProgress;
+      }
     };
   }, []);
 
@@ -195,6 +247,16 @@ const AppUpdatePopup = () => {
       if (!opened) {
         window.open(targetUrl, '_blank', 'noopener,noreferrer');
       }
+      return;
+    }
+
+    // In-App OTA Web Bundle update (downloads & applies full UI/JS/CSS in background with real progress bar, zero Chrome redirect!)
+    if (typeof window !== 'undefined' && window.BharatAndroid?.applyWebBundleUpdate) {
+      setUpdating(true);
+      setProgress(2);
+      setStatusText('Connecting to update server...');
+      const bundleUrl = `${updateInfo.bundleUrl || FALLBACK_BUNDLE_URL}?v=${updateInfo.versionCode}&r=${updateInfo.releaseNumber}`;
+      window.BharatAndroid.applyWebBundleUpdate(bundleUrl, `r${updateInfo.releaseNumber}`);
       return;
     }
 

@@ -1,9 +1,10 @@
 {
-  "versionCode": 26,
-  "versionName": "1.0.25",
+  "versionCode": 27,
+  "versionName": "1.0.26",
   "releaseNumber": 1,
   "updateMode": "instant_sync",
   "apkUrl": "https://bharat-customer.vercel.app/BharatBasket-Customer.apk",
-  "releaseNotes": "Admin OTA update center & cleaner storefront.",
+  "bundleUrl": "https://bharat-customer.vercel.app/mobile-ota-bundle.zip",
+  "releaseNotes": "In-app live OTA updater with progress bar, Order Again redesign & Play Protect fix.",
   "forceUpdate": true
 }

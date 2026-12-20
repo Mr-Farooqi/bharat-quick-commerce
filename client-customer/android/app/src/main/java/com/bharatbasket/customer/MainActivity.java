@@ -1,5 +1,6 @@
 package com.bharatbasket.customer;
 
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.graphics.Color;
 import android.os.Build;
@@ -15,9 +16,21 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
+import java.io.BufferedInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
 
+    private final AtomicBoolean isOtaSyncing = new AtomicBoolean(false);
     private Insets latestSysBars = Insets.NONE;
     private Insets latestIme = Insets.NONE;
     private Boolean lastKeyboardVisible = null;
@@ -62,6 +75,45 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private void dispatchOtaProgress(String status, int progress, long downloadedBytes, long totalBytes, String message, Runnable onJsDone) {
+        runOnUiThread(() -> {
+            try {
+                WebView webView = (bridge != null) ? bridge.getWebView() : null;
+                if (webView == null) {
+                    if (onJsDone != null) onJsDone.run();
+                    return;
+                }
+                JSONObject payload = new JSONObject();
+                payload.put("status", status);
+                payload.put("progress", progress);
+                payload.put("downloadedBytes", downloadedBytes);
+                payload.put("totalBytes", totalBytes);
+                if (message != null) {
+                    payload.put("message", message);
+                }
+                String js = "window.__bharatOtaProgress && window.__bharatOtaProgress(" + payload.toString() + ");";
+                webView.evaluateJavascript(js, value -> {
+                    if (onJsDone != null) onJsDone.run();
+                });
+            } catch (Exception ignored) {
+                if (onJsDone != null) onJsDone.run();
+            }
+        });
+    }
+
+    private void deleteRecursive(File target) {
+        if (target == null || !target.exists()) return;
+        if (target.isDirectory()) {
+            File[] children = target.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    deleteRecursive(child);
+                }
+            }
+        }
+        target.delete();
+    }
+
     public class BharatNativeBridge {
         @JavascriptInterface
         public String getInstallInfo() {
@@ -70,9 +122,10 @@ public class MainActivity extends BridgeActivity {
                 long vCode = Build.VERSION.SDK_INT >= 28 ? pInfo.getLongVersionCode() : pInfo.versionCode;
                 return "{\"versionCode\":" + vCode +
                        ",\"firstInstallTime\":" + pInfo.firstInstallTime +
-                       ",\"lastUpdateTime\":" + pInfo.lastUpdateTime + "}";
+                       ",\"lastUpdateTime\":" + pInfo.lastUpdateTime +
+                       ",\"hasOtaLoader\":true}";
             } catch (Exception e) {
-                return "{}";
+                return "{\"hasOtaLoader\":true}";
             }
         }
 
@@ -88,6 +141,173 @@ public class MainActivity extends BridgeActivity {
                     }
                 } catch (Exception ignored) {}
             });
+        }
+
+        @JavascriptInterface
+        public void applyWebBundleUpdate(final String bundleUrl, final String bundleId) {
+            if (bundleUrl == null || !bundleUrl.trim().startsWith("https://")) {
+                dispatchOtaProgress("error", 0, 0, 0, "Invalid secure update bundle URL.", null);
+                return;
+            }
+            if (!isOtaSyncing.compareAndSet(false, true)) {
+                return;
+            }
+
+            new Thread(() -> {
+                HttpURLConnection conn = null;
+                File tempZip = new File(getCacheDir(), "ota-bundle-temp.zip");
+                File targetDir = null;
+                try {
+                    dispatchOtaProgress("downloading", 2, 0, 0, null, null);
+
+                    String currentUrl = bundleUrl.trim();
+                    for (int hops = 0; hops < 5; hops++) {
+                        URL url = new URL(currentUrl);
+                        conn = (HttpURLConnection) url.openConnection();
+                        conn.setInstanceFollowRedirects(false);
+                        conn.setConnectTimeout(15000);
+                        conn.setReadTimeout(30000);
+                        conn.setRequestProperty("User-Agent", "BharatBasket-Customer-Android");
+                        conn.connect();
+
+                        int code = conn.getResponseCode();
+                        if (code == HttpURLConnection.HTTP_MOVED_PERM
+                                || code == HttpURLConnection.HTTP_MOVED_TEMP
+                                || code == 307
+                                || code == 308) {
+                            String location = conn.getHeaderField("Location");
+                            conn.disconnect();
+                            if (location == null || location.isEmpty()) break;
+                            currentUrl = new URL(url, location).toString();
+                            continue;
+                        }
+                        break;
+                    }
+
+                    if (conn == null || conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
+                        int code = conn != null ? conn.getResponseCode() : 0;
+                        throw new Exception("Update server returned HTTP " + code);
+                    }
+
+                    long totalBytes = conn.getContentLengthLong();
+                    if (tempZip.exists()) tempZip.delete();
+
+                    try (InputStream in = new BufferedInputStream(conn.getInputStream());
+                         FileOutputStream out = new FileOutputStream(tempZip)) {
+                        byte[] buffer = new byte[16384];
+                        long downloaded = 0;
+                        int lastPct = -1;
+                        long lastNotifyMs = 0;
+                        int count;
+
+                        while ((count = in.read(buffer)) != -1) {
+                            out.write(buffer, 0, count);
+                            downloaded += count;
+
+                            long now = System.currentTimeMillis();
+                            int pct = totalBytes > 0
+                                    ? (int) Math.min(85, Math.max(3, (downloaded * 85L) / totalBytes))
+                                    : (int) Math.min(80, 5 + (downloaded / (32 * 1024)));
+
+                            if (pct != lastPct && (now - lastNotifyMs >= 100 || pct >= 85)) {
+                                lastPct = pct;
+                                lastNotifyMs = now;
+                                dispatchOtaProgress("downloading", pct, downloaded, totalBytes, null, null);
+                            }
+                        }
+                        out.flush();
+                    }
+
+                    if (tempZip.length() < 4096) {
+                        throw new Exception("Downloaded update package is incomplete.");
+                    }
+
+                    dispatchOtaProgress("applying", 90, tempZip.length(), tempZip.length(), null, null);
+
+                    String safeId = (bundleId != null && !bundleId.trim().isEmpty())
+                            ? bundleId.replaceAll("[^a-zA-Z0-9_-]", "")
+                            : String.valueOf(System.currentTimeMillis());
+                    File otaRoot = new File(getFilesDir(), "ota_bundles");
+                    if (!otaRoot.exists()) otaRoot.mkdirs();
+
+                    targetDir = new File(otaRoot, "b_" + safeId + "_" + System.currentTimeMillis());
+                    if (targetDir.exists()) deleteRecursive(targetDir);
+                    targetDir.mkdirs();
+
+                    String canonicalDest = targetDir.getCanonicalPath() + File.separator;
+
+                    try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(tempZip)))) {
+                        ZipEntry entry;
+                        byte[] buf = new byte[16384];
+                        while ((entry = zis.getNextEntry()) != null) {
+                            String entryName = entry.getName().replace('\\', '/');
+                            while (entryName.startsWith("/")) {
+                                entryName = entryName.substring(1);
+                            }
+                            if (entryName.isEmpty()) continue;
+
+                            File outFile = new File(targetDir, entryName);
+                            String canonicalOut = outFile.getCanonicalPath();
+                            if (!canonicalOut.startsWith(canonicalDest)) {
+                                throw new SecurityException("Blocked invalid bundle entry path.");
+                            }
+
+                            if (entry.isDirectory()) {
+                                outFile.mkdirs();
+                            } else {
+                                File parent = outFile.getParentFile();
+                                if (parent != null && !parent.exists()) parent.mkdirs();
+                                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                                    int n;
+                                    while ((n = zis.read(buf)) != -1) {
+                                        fos.write(buf, 0, n);
+                                    }
+                                }
+                            }
+                            zis.closeEntry();
+                        }
+                    }
+
+                    File indexFile = new File(targetDir, "index.html");
+                    if (!indexFile.exists() || indexFile.length() < 100) {
+                        throw new Exception("Invalid update package (missing index.html).");
+                    }
+
+                    // Clean up older OTA folders to save device storage
+                    File[] existingDirs = otaRoot.listFiles();
+                    if (existingDirs != null) {
+                        for (File dir : existingDirs) {
+                            if (!dir.getAbsolutePath().equals(targetDir.getAbsolutePath())) {
+                                deleteRecursive(dir);
+                            }
+                        }
+                    }
+
+                    // Persist via Capacitor's built-in CapWebViewSettings preference
+                    final String finalPath = targetDir.getAbsolutePath();
+                    SharedPreferences prefs = getSharedPreferences(
+                            com.getcapacitor.plugin.WebView.WEBVIEW_PREFS_NAME,
+                            MODE_PRIVATE
+                    );
+                    prefs.edit()
+                            .putString(com.getcapacitor.plugin.WebView.CAP_SERVER_PATH, finalPath)
+                            .apply();
+
+                    final long finalBytes = tempZip.length();
+                    dispatchOtaProgress("applied", 100, finalBytes, finalBytes, null, () -> {
+                        if (bridge != null) {
+                            bridge.setServerBasePath(finalPath);
+                        }
+                    });
+                } catch (Exception e) {
+                    if (targetDir != null) deleteRecursive(targetDir);
+                    dispatchOtaProgress("error", 0, 0, 0, e.getMessage() != null ? e.getMessage() : "In-app update failed.", null);
+                } finally {
+                    if (conn != null) conn.disconnect();
+                    if (tempZip.exists()) tempZip.delete();
+                    isOtaSyncing.set(false);
+                }
+            }).start();
         }
     }
 
