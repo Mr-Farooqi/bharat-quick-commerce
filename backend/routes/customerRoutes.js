@@ -10,7 +10,12 @@ const {
   getOrderDetails,
 } = require('../controllers/customerController');
 const { getPublicCustomerConfig } = require('../controllers/customerConfigController');
-const { protect, authorize } = require('../middleware/authMiddleware');
+const {
+  getCustomerSupportThread,
+  sendCustomerSupportMessage,
+  markCustomerSupportRead,
+} = require('../controllers/supportController');
+const { protect, optionalProtect, authorize } = require('../middleware/authMiddleware');
 
 // Public endpoints
 router.get('/config', getPublicCustomerConfig);
@@ -18,6 +23,11 @@ router.get('/shops', getNearbyShops);
 router.get('/products', getAllNearbyProducts);
 router.get('/shops/:shopId/products', getShopProducts);
 router.get('/categories', getCategories);
+
+// Customer Support Live Chat endpoints (works for both logged-in customers & guests)
+router.get('/support', optionalProtect, getCustomerSupportThread);
+router.post('/support/message', optionalProtect, sendCustomerSupportMessage);
+router.post('/support/read', optionalProtect, markCustomerSupportRead);
 
 // Protected customer endpoints
 router.post('/orders', protect, authorize('customer'), placeOrder);

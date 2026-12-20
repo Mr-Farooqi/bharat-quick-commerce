@@ -78,6 +78,25 @@ io.on('connection', (socket) => {
     console.log(`[Socket.io] Socket ${socket.id} joined broadcast room: delivery_partners`);
   });
 
+  // Join admin live support room
+  socket.on('joinAdminSupport', () => {
+    socket.join('admin_support');
+    console.log(`[Socket.io] Socket ${socket.id} joined admin_support`);
+  });
+
+  // Join a specific customer support ticket or guest support room
+  socket.on('joinSupportTicket', (roomKey) => {
+    if (roomKey) {
+      socket.join(`support_${roomKey}`);
+    }
+  });
+
+  socket.on('joinSupportGuest', (guestSessionId) => {
+    if (guestSessionId) {
+      socket.join(`support_guest_${guestSessionId}`);
+    }
+  });
+
   socket.on('disconnect', () => {
     console.log(`[Socket.io] Client disconnected: ${socket.id}`);
   });

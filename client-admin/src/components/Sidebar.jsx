@@ -10,17 +10,24 @@ import {
   ChevronRight,
   X,
   Smartphone,
-  Sliders
+  Sliders,
+  Headphones
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
-const MENU_GROUPS = [
+const getMenuGroups = (supportUnread = 0) => [
   {
     title: 'Operations',
     items: [
       { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
       { id: 'orders', label: 'Live Orders', icon: ShoppingBag },
       { id: 'shops', label: 'Stores & Approvals', icon: Store },
+      {
+        id: 'support',
+        label: 'Customer Support',
+        icon: Headphones,
+        pill: supportUnread > 0 ? `${supportUnread} New` : 'Chat',
+      },
     ],
   },
   {
@@ -39,8 +46,9 @@ const MENU_GROUPS = [
   },
 ];
 
-const Sidebar = ({ activeTab, setActiveTab, mobileMenuOpen, setMobileMenuOpen }) => {
+const Sidebar = ({ activeTab, setActiveTab, mobileMenuOpen, setMobileMenuOpen, supportUnread = 0 }) => {
   const { logout, user } = useAuth();
+  const MENU_GROUPS = getMenuGroups(supportUnread);
 
   const handleSelectTab = (id) => {
     setActiveTab(id);

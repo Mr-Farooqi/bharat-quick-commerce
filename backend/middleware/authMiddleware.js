@@ -64,4 +64,30 @@ const authorize = (...roles) => {
   };
 };
 
-module.exports = { protect, authorize };
+// Optional auth - attaches req.user when a valid Bearer token is provided, otherwise proceeds as guest
+const optionalProtect = async (req, res, next) => {
+  let token;
+  if (
+    req.headers.authorization &&
+    req.headers.authorization.startsWith('Bearer')
+  ) {
+    token = req.headers.authorization.split(' ')[1];
+  }
+  if (!token) return next();
+
+  try {
+    const decoded = jwt.verify(
+      token,
+      process.env.JWT_SECRET || 'super_secret_jwt_key_blinkit_production_2026_secure'
+    );
+    const user = await User.findById(decoded.id).select('-password');
+    if (user && user.isActive) {
+      req.user = user;
+    }
+  } catch {
+    // Ignore invalid/expired token and continue as guest
+  }
+  next();
+};
+
+module.exports = { protect, optionalProtect, authorize };

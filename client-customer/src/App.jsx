@@ -14,6 +14,7 @@ import CheckoutModal from './components/CheckoutModal';
 import OrderTrackingModal from './components/OrderTrackingModal';
 import LocationModal from './components/LocationModal';
 import ShopSelectorModal from './components/ShopSelectorModal';
+import SupportChatModal from './components/SupportChatModal';
 import AndroidAppPopup from './components/AndroidAppPopup';
 import AppUpdatePopup from './components/AppUpdatePopup';
 import LoginModal from './pages/LoginModal';
@@ -30,6 +31,7 @@ const CustomerAppContent = () => {
   const [trackingOrder, setTrackingOrder] = useState(null);
   const [showCategoriesSheet, setShowCategoriesSheet] = useState(false);
   const [showSupportModal, setShowSupportModal] = useState(false);
+  const [unreadSupportCount, setUnreadSupportCount] = useState(0);
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const [ordersRefreshKey, setOrdersRefreshKey] = useState(0);
 
@@ -322,10 +324,17 @@ const CustomerAppContent = () => {
           onOpenLogin={() => setShowLoginModal(true)}
           showCategoriesSheet={showCategoriesSheet}
           setShowCategoriesSheet={setShowCategoriesSheet}
-          showSupportModal={showSupportModal}
           setShowSupportModal={setShowSupportModal}
+          unreadSupportCount={unreadSupportCount}
         />
       )}
+
+      {/* Live Customer Support Chat Modal (kept outside !isKeyboardOpen so typing never unmounts it) */}
+      <SupportChatModal
+        isOpen={showSupportModal}
+        onClose={() => setShowSupportModal(false)}
+        onUnreadChange={setUnreadSupportCount}
+      />
 
       {/* Cart Drawer */}
       <CartDrawer

@@ -1,16 +1,10 @@
 import React, { useState } from 'react';
 import {
   X,
-  PhoneCall,
-  MessageCircle,
-  Package,
-  HelpCircle,
-  ChevronRight,
-  Store
+  ChevronRight
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useShop } from '../context/ShopContext';
-import { useConfig } from '../context/ConfigContext';
 
 /* Custom Illustrated SVG Icons matching the signature floating pill style */
 const HomeNavIcon = () => (
@@ -129,12 +123,11 @@ const BottomNavigation = ({
   onOpenLogin,
   showCategoriesSheet,
   setShowCategoriesSheet,
-  showSupportModal,
   setShowSupportModal,
+  unreadSupportCount = 0,
 }) => {
   const { user } = useAuth();
   const { setShowShopModal, activeShop } = useShop();
-  const { config } = useConfig();
 
   const isHomeActive = currentView === 'home' && activeCategory === 'all' && !showCategoriesSheet && !activeShop;
   const isSpecialStoreActive = currentView === 'home' && Boolean(activeShop) && !showCategoriesSheet;
@@ -241,8 +234,13 @@ const BottomNavigation = ({
             type="button"
             onClick={() => setShowSupportModal(true)}
             aria-label="Customer Support"
-            className="pointer-events-auto w-[62px] h-[62px] sm:w-[70px] sm:h-[70px] rounded-full bg-gradient-to-br from-[#8B5CF6] via-[#7C3AED] to-[#9333EA] text-white border-[3px] border-white shadow-[0_8px_24px_rgba(124,58,237,0.45)] flex flex-col items-center justify-center shrink-0 cursor-pointer hover:scale-105 active:scale-95 transition-transform px-1"
+            className="relative pointer-events-auto w-[62px] h-[62px] sm:w-[70px] sm:h-[70px] rounded-full bg-gradient-to-br from-[#8B5CF6] via-[#7C3AED] to-[#9333EA] text-white border-[3px] border-white shadow-[0_8px_24px_rgba(124,58,237,0.45)] flex flex-col items-center justify-center shrink-0 cursor-pointer hover:scale-105 active:scale-95 transition-transform px-1"
           >
+            {unreadSupportCount > 0 && (
+              <span className="absolute -top-1 -right-0.5 min-w-[20px] h-5 px-1 rounded-full bg-rose-500 border-2 border-white text-white text-[10px] font-black flex items-center justify-center shadow-md animate-bounce">
+                {unreadSupportCount > 9 ? '9+' : unreadSupportCount}
+              </span>
+            )}
             <SupportHeadsetIcon />
             <span className="text-[8.5px] sm:text-[9.5px] font-extrabold leading-[1.05] text-center mt-0.5">
               Customer
@@ -329,115 +327,6 @@ const BottomNavigation = ({
                   </button>
                 );
               })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Customer Support Quick Help Modal */}
-      {showSupportModal && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-          <div
-            className="fixed inset-0 bg-slate-950/55 backdrop-blur-xs"
-            onClick={() => setShowSupportModal(false)}
-          />
-          <div className="relative z-10 w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-violet-500 to-purple-600 text-white flex items-center justify-center shadow-md">
-                  <SupportHeadsetIcon />
-                </div>
-                <div>
-                  <h3 className="text-base font-black text-slate-900">
-                    {config?.brandPrefix || 'Bharat'}{config?.brandSuffix || 'Basket'} Support
-                  </h3>
-                  <p className="text-xs text-slate-500">10-Minute Delivery Help Desk • 24/7</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowSupportModal(false)}
-                className="p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowSupportModal(false);
-                  if (user) {
-                    onOpenOrders();
-                  } else {
-                    onOpenLogin();
-                  }
-                }}
-                className="w-full p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-between text-left cursor-pointer"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-                    <Package className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-extrabold text-slate-900">Track or Report an Order</div>
-                    <div className="text-[11px] text-slate-500">View live status, items &amp; delivery updates</div>
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-slate-400" />
-              </button>
-
-              {activeShop?.phone && (
-                <a
-                  href={`tel:${activeShop.phone}`}
-                  className="w-full p-3.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200 flex items-center justify-between text-left"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
-                      <PhoneCall className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-extrabold text-emerald-950">
-                        Call {activeShop.name}
-                      </div>
-                      <div className="text-[11px] text-emerald-700">Direct store support: {activeShop.phone}</div>
-                    </div>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-emerald-700" />
-                </a>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShowSupportModal(false);
-                  setShowShopModal(true);
-                }}
-                className="w-full p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-between text-left cursor-pointer"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center">
-                    <Store className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-extrabold text-slate-900">Switch Partner Store</div>
-                    <div className="text-[11px] text-slate-500">Browse all open stores within your delivery radius</div>
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-slate-400" />
-              </button>
-
-              <div className="p-3.5 rounded-2xl bg-violet-50/70 border border-violet-200/80 flex items-start gap-2.5">
-                <HelpCircle className="w-4 h-4 text-violet-600 shrink-0 mt-0.5" />
-                <div className="text-[11px] text-violet-950 leading-relaxed">
-                  <strong>Fast Help:</strong> Orders delivered in {config?.deliveryAvgMins || '10'} mins avg. Free delivery on orders above ₹{config?.freeDeliveryThreshold ?? 199}. Need instant help? Reach out at{' '}
-                  <a href="mailto:support@bharatbasket.com" className="underline font-bold">
-                    support@bharatbasket.com
-                  </a>
-                  .
-                </div>
-              </div>
             </div>
           </div>
         </div>
