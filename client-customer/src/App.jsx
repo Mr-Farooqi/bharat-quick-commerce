@@ -20,6 +20,7 @@ import AppUpdatePopup from './components/AppUpdatePopup';
 import LoginModal from './pages/LoginModal';
 import Home from './pages/Home';
 import MyOrders from './pages/MyOrders';
+import Profile from './pages/Profile';
 
 const CustomerAppContent = () => {
   const [currentView, setCurrentView] = useState('home'); // home | orders
@@ -250,16 +251,17 @@ const CustomerAppContent = () => {
           </div>
         )}
 
-        <Header
-          search={search}
-          setSearch={setSearch}
-          onOpenLogin={() => setShowLoginModal(true)}
-          onOpenOrders={() => setCurrentView('orders')}
-          showCategories={currentView === 'home'}
-          categories={categories}
-          activeCategory={activeCategory}
-          setActiveCategory={setActiveCategory}
-        />
+        {currentView !== 'profile' && (
+          <Header
+            search={search}
+            setSearch={setSearch}
+            onOpenProfile={() => setCurrentView('profile')}
+            showCategories={currentView === 'home'}
+            categories={categories}
+            activeCategory={activeCategory}
+            setActiveCategory={setActiveCategory}
+          />
+        )}
 
         <main
           className={
@@ -276,6 +278,14 @@ const CustomerAppContent = () => {
               setSearch={setSearch}
               activeCategory={activeCategory}
               setActiveCategory={setActiveCategory}
+            />
+          ) : currentView === 'profile' ? (
+            <Profile
+              onBack={() => setCurrentView('home')}
+              onOpenLogin={() => setShowLoginModal(true)}
+              onOpenOrders={() => setCurrentView('orders')}
+              onOpenSupport={() => setShowSupportModal(true)}
+              unreadSupportCount={unreadSupportCount}
             />
           ) : (
             <MyOrders

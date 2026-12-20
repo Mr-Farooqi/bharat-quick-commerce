@@ -67,8 +67,32 @@ export const AuthProvider = ({ children }) => {
   const addAddress = async (addressData) => {
     const res = await api.post('/auth/addresses', addressData);
     if (res.data.success) {
-      setUser((prev) => ({ ...prev, addresses: res.data.addresses }));
-      localStorage.setItem('blinkit_customer_user', JSON.stringify({ ...user, addresses: res.data.addresses }));
+      setUser((prev) => {
+        const updated = { ...prev, addresses: res.data.addresses };
+        localStorage.setItem('blinkit_customer_user', JSON.stringify(updated));
+        return updated;
+      });
+    }
+    return res.data;
+  };
+
+  const updateProfile = async (profileData) => {
+    const res = await api.put('/auth/profile', profileData);
+    if (res.data.success && res.data.user) {
+      setUser(res.data.user);
+      localStorage.setItem('blinkit_customer_user', JSON.stringify(res.data.user));
+    }
+    return res.data;
+  };
+
+  const deleteAddress = async (addressId) => {
+    const res = await api.delete(`/auth/addresses/${addressId}`);
+    if (res.data.success) {
+      setUser((prev) => {
+        const updated = { ...prev, addresses: res.data.addresses };
+        localStorage.setItem('blinkit_customer_user', JSON.stringify(updated));
+        return updated;
+      });
     }
     return res.data;
   };
@@ -81,7 +105,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, login, register, addAddress, logout, loading }}>
+    <AuthContext.Provider value={{ user, token, login, register, updateProfile, addAddress, deleteAddress, logout, loading }}>
       {children}
     </AuthContext.Provider>
   );

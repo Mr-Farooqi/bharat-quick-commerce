@@ -100,19 +100,17 @@ const SKY_THEMES = {
 const Header = ({
   search,
   setSearch,
-  onOpenLogin,
-  onOpenOrders,
+  onOpenProfile,
   showCategories = false,
   categories = [],
   activeCategory = 'all',
   setActiveCategory = () => {},
 }) => {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { location, setShowLocationModal } = useLocation();
   const { shops, activeShop, selectShop } = useShop();
   const { config } = useConfig();
   const radiusKm = Number(config?.deliveryRadiusKm) || 5;
-  const [showUserDropdown, setShowUserDropdown] = useState(false);
   const [showShopDropdown, setShowShopDropdown] = useState(false);
   const [listening, setListening] = useState(false);
   const [skyKey, setSkyKey] = useState(() =>
@@ -464,71 +462,36 @@ const Header = ({
             </button>
           </div>
 
-          {/* Circular User Account / Login Button */}
+          {/* Circular User Profile Button (Opens full User Profile page) */}
           {config.showLoginButton !== false && (
             <div className="relative shrink-0">
               {user ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setShowUserDropdown(!showUserDropdown)}
-                    className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full border font-black flex items-center justify-center shadow-lg backdrop-blur-sm transition-all cursor-pointer ${
-                      theme.isDarkBg
-                        ? 'bg-black/55 hover:bg-black/75 border-white/25 text-white'
-                        : 'bg-slate-950/85 hover:bg-slate-950 border-slate-900/20 text-yellow-400'
-                    }`}
-                    title={user.name}
-                  >
-                    <span className="text-sm font-black text-yellow-400">
-                      {user.name?.[0]?.toUpperCase() || <User className="w-5 h-5" />}
-                    </span>
-                  </button>
-
-                  {showUserDropdown && (
-                    <>
-                      <div
-                        className="fixed inset-0 z-40"
-                        onClick={() => setShowUserDropdown(false)}
-                      />
-                      <div className="absolute right-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 z-50">
-                        <div className="p-2 border-b border-slate-100">
-                          <p className="text-xs font-black text-slate-900 truncate">{user.name}</p>
-                          <p className="text-[10px] text-slate-400 truncate">{user.email}</p>
-                        </div>
-                        <button
-                          onClick={() => {
-                            setShowUserDropdown(false);
-                            onOpenOrders();
-                          }}
-                          className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-2 cursor-pointer"
-                        >
-                          <ShoppingBag className="w-3.5 h-3.5 text-slate-400" />
-                          <span>My Orders</span>
-                        </button>
-                        <button
-                          onClick={() => {
-                            setShowUserDropdown(false);
-                            logout();
-                          }}
-                          className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer"
-                        >
-                          <LogOut className="w-3.5 h-3.5" />
-                          <span>Log Out</span>
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </>
+                <button
+                  type="button"
+                  onClick={onOpenProfile}
+                  aria-label="Open User Profile"
+                  className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full border font-black flex items-center justify-center shadow-lg backdrop-blur-sm transition-all cursor-pointer active:scale-95 ${
+                    theme.isDarkBg
+                      ? 'bg-black/55 hover:bg-black/75 border-white/25 text-white'
+                      : 'bg-slate-950/85 hover:bg-slate-950 border-slate-900/20 text-yellow-400'
+                  }`}
+                  title={`${user.name} • Open Profile`}
+                >
+                  <span className="text-sm font-black text-yellow-400">
+                    {user.name?.[0]?.toUpperCase() || <User className="w-5 h-5" />}
+                  </span>
+                </button>
               ) : (
                 <button
                   type="button"
-                  onClick={onOpenLogin}
-                  aria-label="Login"
-                  className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full border flex items-center justify-center shadow-lg backdrop-blur-sm transition-all cursor-pointer ${
+                  onClick={onOpenProfile}
+                  aria-label="Open Profile / Login"
+                  className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full border flex items-center justify-center shadow-lg backdrop-blur-sm transition-all cursor-pointer active:scale-95 ${
                     theme.isDarkBg
                       ? 'bg-black/55 hover:bg-black/75 border-white/25 text-white'
                       : 'bg-slate-950/85 hover:bg-slate-950 border-slate-900/20 text-white'
                   }`}
+                  title="Open Profile"
                 >
                   <User className="w-5 h-5 text-white fill-white/90" />
                 </button>

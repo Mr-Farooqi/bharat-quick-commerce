@@ -179,3 +179,63 @@ exports.addAddress = async (req, res, next) => {
     next(error);
   }
 };
+
+// @desc    Update logged-in user's profile (name, phone)
+// @route   PUT /api/auth/profile
+// @access  Private
+exports.updateProfile = async (req, res, next) => {
+  try {
+    const { name, phone } = req.body || {};
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    if (name !== undefined && String(name).trim()) {
+      user.name = String(name).trim();
+    }
+    if (phone !== undefined) {
+      user.phone = String(phone).trim();
+    }
+
+    await user.save();
+
+    res.json({
+      success: true,
+      user,
+      message: 'Profile updated successfully',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Delete a saved address
+// @route   DELETE /api/auth/addresses/:addressId
+// @access  Private
+exports.deleteAddress = async (req, res, next) => {
+  try {
+    const { addressId } = req.params;
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    user.addresses = (user.addresses || []).filter(
+      (addr) => String(addr._id) !== String(addressId)
+    );
+    if (user.addresses.length > 0 && !user.addresses.some((a) => a.isDefault)) {
+      user.addresses[0].isDefault = true;
+    }
+
+    await user.save();
+
+    res.json({
+      success: true,
+      addresses: user.addresses,
+      message: 'Address removed successfully',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
