@@ -15,6 +15,7 @@ import OrderTrackingModal from './components/OrderTrackingModal';
 import LocationModal from './components/LocationModal';
 import ShopSelectorModal from './components/ShopSelectorModal';
 import SupportChatModal from './components/SupportChatModal';
+import BroadcastNotificationListener from './components/BroadcastNotificationListener';
 import AndroidAppPopup from './components/AndroidAppPopup';
 import AppUpdatePopup from './components/AppUpdatePopup';
 import LoginModal from './pages/LoginModal';
@@ -33,6 +34,7 @@ const CustomerAppContent = () => {
   const [showCategoriesSheet, setShowCategoriesSheet] = useState(false);
   const [showSupportModal, setShowSupportModal] = useState(false);
   const [unreadSupportCount, setUnreadSupportCount] = useState(0);
+  const [broadcastNotifications, setBroadcastNotifications] = useState([]);
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const [ordersRefreshKey, setOrdersRefreshKey] = useState(0);
 
@@ -286,6 +288,7 @@ const CustomerAppContent = () => {
               onOpenOrders={() => setCurrentView('orders')}
               onOpenSupport={() => setShowSupportModal(true)}
               unreadSupportCount={unreadSupportCount}
+              notifications={broadcastNotifications}
             />
           ) : (
             <MyOrders
@@ -383,6 +386,9 @@ const CustomerAppContent = () => {
 
       {/* 5km Partner Shop Selector Modal */}
       <ShopSelectorModal />
+
+      {/* Live Broadcast Notification Receiver (Foreground Socket + Android/Web Notification Bar) */}
+      <BroadcastNotificationListener onNotificationsLoaded={setBroadcastNotifications} />
 
       {/* Android Mobile/Tablet App Download Popup (never shown on Desktop or inside Native APK) */}
       <AndroidAppPopup />

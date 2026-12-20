@@ -15,6 +15,7 @@ const {
   sendCustomerSupportMessage,
   markCustomerSupportRead,
 } = require('../controllers/supportController');
+const { getCustomerNotifications } = require('../controllers/notificationController');
 const { protect, optionalProtect, authorize } = require('../middleware/authMiddleware');
 
 // Public endpoints
@@ -23,6 +24,7 @@ router.get('/shops', getNearbyShops);
 router.get('/products', getAllNearbyProducts);
 router.get('/shops/:shopId/products', getShopProducts);
 router.get('/categories', getCategories);
+router.get('/notifications', getCustomerNotifications);
 
 // Customer Support Live Chat endpoints (works for both logged-in customers & guests)
 router.get('/support', optionalProtect, getCustomerSupportThread);

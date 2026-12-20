@@ -25,6 +25,11 @@ const {
   replyToSupportTicket,
   updateSupportTicketStatus,
 } = require('../controllers/supportController');
+const {
+  getAdminNotifications,
+  sendBroadcastNotification,
+  deleteBroadcastNotification,
+} = require('../controllers/notificationController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 
 // Strictly require Admin Role for all routes in this file
@@ -54,5 +59,9 @@ router.post('/customer-config/reset', resetCustomerConfig);
 router.get('/support', getAllSupportTickets);
 router.post('/support/:ticketId/reply', replyToSupportTicket);
 router.put('/support/:ticketId/status', updateSupportTicketStatus);
+
+router.get('/notifications', getAdminNotifications);
+router.post('/notifications', sendBroadcastNotification);
+router.delete('/notifications/:id', deleteBroadcastNotification);
 
 module.exports = router;

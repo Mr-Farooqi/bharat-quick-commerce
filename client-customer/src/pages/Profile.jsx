@@ -19,7 +19,8 @@ import {
   ChevronRight,
   Clock,
   Sparkles,
-  Home as HomeIcon
+  Home as HomeIcon,
+  Bell
 } from 'lucide-react';
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -35,6 +36,7 @@ const Profile = ({
   onOpenOrders,
   onOpenSupport,
   unreadSupportCount = 0,
+  notifications = [],
 }) => {
   const { user, updateProfile, addAddress, deleteAddress, logout } = useAuth();
   const { location, setShowLocationModal, updateLocation } = useLocation();
@@ -545,6 +547,45 @@ const Profile = ({
             </div>
             <ChevronRight className="w-4 h-4 text-slate-400" />
           </button>
+
+          {notifications.length > 0 && (
+            <div className="px-4 sm:px-5 py-3.5 space-y-2.5 bg-amber-50/35">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                  <Bell className="w-4 h-4 text-amber-600" />
+                  <span>Latest Store Notifications ({notifications.length})</span>
+                </span>
+                {typeof window !== 'undefined' &&
+                  !window.BharatAndroid &&
+                  'Notification' in window &&
+                  Notification.permission === 'default' && (
+                    <button
+                      type="button"
+                      onClick={() => Notification.requestPermission().catch(() => {})}
+                      className="text-[10px] font-extrabold px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 cursor-pointer"
+                    >
+                      Enable Browser Alerts
+                    </button>
+                  )}
+              </div>
+              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                {notifications.slice(0, 6).map((n) => (
+                  <div
+                    key={n._id}
+                    className="p-2.5 rounded-xl bg-white border border-amber-200/70 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold text-slate-900 truncate">{n.title}</span>
+                      <span className="text-[9px] font-bold text-slate-400 shrink-0">
+                        {new Date(n.createdAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 mt-0.5">{n.body}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 bg-slate-50/50">
             <div className="flex items-center gap-3">

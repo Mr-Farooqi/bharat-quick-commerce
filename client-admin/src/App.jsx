@@ -9,6 +9,7 @@ import Categories from './pages/Categories';
 import Products from './pages/Products';
 import Orders from './pages/Orders';
 import SupportTickets from './pages/SupportTickets';
+import Notifications from './pages/Notifications';
 import CustomerControl from './pages/CustomerControl';
 import AppUpdates from './pages/AppUpdates';
 import Sidebar from './components/Sidebar';
@@ -70,6 +71,7 @@ const AdminApp = () => {
     products: { title: 'Master Product Catalog', subtitle: 'Global SKUs available across dark stores' },
     orders: { title: 'Live Platform Orders', subtitle: 'Real-time fulfillment status across all partner shops' },
     support: { title: 'Customer Support Desk', subtitle: 'Live customer problem chats, full user profiles & instant solutions' },
+    notifications: { title: 'Broadcast Notifications', subtitle: 'Send real-time offers & alerts to all customers' },
     customer_control: {
       title: 'Customer App & Webapp Studio',
       subtitle: 'Organized control center for branding, sky themes, banners, pricing & rules',
@@ -109,6 +111,7 @@ const AdminApp = () => {
           {activeTab === 'products' && <Products />}
           {activeTab === 'orders' && <Orders />}
           {activeTab === 'support' && <SupportTickets onUnreadCountChange={setSupportUnread} />}
+          {activeTab === 'notifications' && <Notifications />}
           {activeTab === 'customer_control' && <CustomerControl />}
           {activeTab === 'app_updates' && <AppUpdates />}
         </main>

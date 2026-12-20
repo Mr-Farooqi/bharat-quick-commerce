@@ -11,7 +11,8 @@ import {
   X,
   Smartphone,
   Sliders,
-  Headphones
+  Headphones,
+  Bell
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -41,6 +42,7 @@ const getMenuGroups = (supportUnread = 0) => [
     title: 'App Studio',
     items: [
       { id: 'customer_control', label: 'Customer App Control', icon: Sliders, pill: 'Studio' },
+      { id: 'notifications', label: 'Send Notifications', icon: Bell, pill: 'Push' },
       { id: 'app_updates', label: 'OTA App Updates', icon: Smartphone, pill: 'Live' },
     ],
   },

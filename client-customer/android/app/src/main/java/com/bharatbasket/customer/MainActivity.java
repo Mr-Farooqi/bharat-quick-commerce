@@ -1,7 +1,12 @@
 package com.bharatbasket.customer;
 
+import android.Manifest;
+import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
+import android.content.ComponentName;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -10,6 +15,8 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -127,6 +134,11 @@ public class MainActivity extends BridgeActivity {
             } catch (Exception e) {
                 return "{\"hasOtaLoader\":true}";
             }
+        }
+
+        @JavascriptInterface
+        public void showBroadcastNotification(final String id, final String title, final String body, final String tag) {
+            NotificationHelper.showBroadcastNotification(getApplicationContext(), id, title, body, tag);
         }
 
         @JavascriptInterface
@@ -311,10 +323,32 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private void setupBroadcastNotifications() {
+        NotificationHelper.ensureChannel(this);
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1001);
+            }
+        }
+        try {
+            JobScheduler scheduler = (JobScheduler) getSystemService(JOB_SCHEDULER_SERVICE);
+            if (scheduler != null && scheduler.getPendingJob(20261) == null) {
+                JobInfo jobInfo = new JobInfo.Builder(20261, new ComponentName(this, NotificationPollJobService.class))
+                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                        .setPeriodic(15 * 60 * 1000L)
+                        .setPersisted(true)
+                        .build();
+                scheduler.schedule(jobInfo);
+            }
+        } catch (Exception ignored) {}
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        setupBroadcastNotifications();
 
         // Expose native Android package version & install/re-install timestamps to WebView
         if (this.bridge != null && this.bridge.getWebView() != null) {
