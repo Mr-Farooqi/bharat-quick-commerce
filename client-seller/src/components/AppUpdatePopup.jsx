@@ -134,10 +134,11 @@ const AppUpdatePopup = () => {
   useEffect(() => {
     let isNative = false;
     try {
-      isNative = Capacitor.isNativePlatform();
+      isNative = Capacitor.isNativePlatform() || Boolean(typeof window !== 'undefined' && window.BharatAndroid);
     } catch {
-      isNative = false;
+      isNative = Boolean(typeof window !== 'undefined' && window.BharatAndroid);
     }
+    if (!isNative) return;
 
     let cancelled = false;
 
@@ -152,19 +153,17 @@ const AppUpdatePopup = () => {
         // Fallback below
       }
 
-      if (isNative) {
-        try {
-          const res = await fetch(`${REMOTE_VERSION_URL}?t=${Date.now()}`, {
-            cache: 'no-store',
-          });
-          if (!res.ok) return;
-          const data = await res.json();
-          if (!cancelled) {
-            evaluateRelease(data, null);
-          }
-        } catch {
-          // ignore
+      try {
+        const res = await fetch(`${REMOTE_VERSION_URL}?t=${Date.now()}`, {
+          cache: 'no-store',
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled) {
+          evaluateRelease(data, null);
         }
+      } catch {
+        // ignore
       }
     };
 
