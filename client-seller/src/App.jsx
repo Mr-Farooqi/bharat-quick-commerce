@@ -39,8 +39,9 @@ const SellerApp = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
-        <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-[100dvh] bg-[#0B0F19] flex flex-col items-center justify-center gap-3">
+        <div className="w-10 h-10 border-4 border-emerald-400 border-t-transparent rounded-full animate-spin" />
+        <p className="text-xs font-bold text-slate-400 tracking-wide">Loading Merchant Hub...</p>
       </div>
     );
   }
@@ -50,22 +51,31 @@ const SellerApp = () => {
   }
 
   const titles = {
-    dashboard: { title: 'Store Terminal & Live Orders', subtitle: 'Real-time order packing, status updates and incoming alerts' },
-    inventory: { title: 'Store Inventory & Shelf Stock', subtitle: 'Manage prices, discounts, and instant out-of-stock switches' },
-    settings: { title: 'Merchant Profile & Timings', subtitle: 'Store details and delivery zone settings' },
+    dashboard: {
+      title: 'Store Terminal & Live Orders',
+      subtitle: 'Real-time order packing, rider status & instant payouts',
+    },
+    inventory: {
+      title: 'Inventory & Pricing',
+      subtitle: 'Manage shelf availability, prices & stock units',
+    },
+    settings: {
+      title: 'Store Profile & Settings',
+      subtitle: 'Store listing, delivery radius & operating address',
+    },
   };
 
   const currentMeta = titles[activeTab] || titles.dashboard;
 
   const mobileNavItems = [
-    { id: 'dashboard', label: 'Live Orders', icon: LayoutDashboard },
+    { id: 'dashboard', label: 'Orders', icon: LayoutDashboard },
     { id: 'inventory', label: 'Inventory', icon: Boxes },
-    { id: 'settings', label: 'Store Settings', icon: Store },
+    { id: 'settings', label: 'Store', icon: Store },
   ];
 
   return (
     <SocketProvider>
-      <div className="flex min-h-screen bg-[#F8F9FA]">
+      <div className="flex min-h-[100dvh] bg-[#F1F5F9]">
         <Sidebar
           activeTab={activeTab}
           setActiveTab={setActiveTab}
@@ -78,27 +88,33 @@ const SellerApp = () => {
             subtitle={currentMeta.subtitle}
             onOpenMobileMenu={() => setMobileMenuOpen(true)}
           />
-          <main className="flex-1 overflow-y-auto pb-16 md:pb-0">
+          <main className="flex-1 overflow-y-auto pb-24 md:pb-8">
             {activeTab === 'dashboard' && <Dashboard />}
             {activeTab === 'inventory' && <Inventory />}
             {activeTab === 'settings' && <StoreSettings />}
           </main>
 
-          {/* Bottom Navigation for Mobile Phones */}
-          <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 py-2 flex items-center justify-around shadow-lg">
+          {/* Sleek Floating Pill Bottom Navigation for Mobile */}
+          <nav
+            aria-label="Seller Navigation"
+            className="md:hidden fixed bottom-2.5 inset-x-3 z-40 bg-[#0B0F19]/95 backdrop-blur-xl border border-white/10 rounded-2xl px-2 py-1.5 flex items-center justify-around shadow-[0_12px_30px_rgba(15,23,42,0.35)]"
+          >
             {mobileNavItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
               return (
                 <button
                   key={item.id}
+                  type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`flex flex-col items-center gap-1 py-1 px-3 rounded-xl transition-all cursor-pointer ${
-                    isActive ? 'text-emerald-600 font-black' : 'text-slate-400 font-semibold'
+                  className={`flex-1 flex flex-col items-center gap-0.5 py-1.5 px-2 rounded-xl transition-all cursor-pointer active:scale-95 ${
+                    isActive
+                      ? 'bg-emerald-500 text-white font-black shadow-md shadow-emerald-500/25'
+                      : 'text-slate-400 hover:text-white font-semibold'
                   }`}
                 >
-                  <Icon className="w-5 h-5" />
-                  <span className="text-[10px]">{item.label}</span>
+                  <Icon className="w-4 h-4" />
+                  <span className="text-[10px] leading-tight">{item.label}</span>
                 </button>
               );
             })}
