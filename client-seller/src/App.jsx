@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { SellerConfigProvider } from './context/SellerConfigContext';
 import { SocketProvider } from './context/SocketContext';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
@@ -111,9 +112,11 @@ const SellerApp = () => {
 export default function App() {
   return (
     <AuthProvider>
-      <SellerApp />
-      <AppUpdatePopup />
-      <SellerAndroidAppPopup />
+      <SellerConfigProvider>
+        <SellerApp />
+        <AppUpdatePopup />
+        <SellerAndroidAppPopup />
+      </SellerConfigProvider>
     </AuthProvider>
   );
 }

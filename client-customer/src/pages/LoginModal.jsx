@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Mail, Lock, Phone, User, X, ArrowRight, ShieldCheck, MapPin } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useConfig } from '../context/ConfigContext';
 
 const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
   const { login, register } = useAuth();
+  const { config } = useConfig();
   const [isRegister, setIsRegister] = useState(false);
 
   // Form states
@@ -54,7 +56,7 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
 
         {/* Logo */}
         <div className="text-center mb-5">
-          <img src="/logo.webp" alt="BharatBasket" className="w-16 h-16 rounded-2xl object-contain mx-auto mb-2 shadow-lg shadow-amber-400/25" />
+          <img src={config?.logoUrl || '/logo.webp'} alt="BharatBasket" className="w-16 h-16 rounded-2xl object-contain mx-auto mb-2 shadow-lg shadow-amber-400/25" />
           <h3 className="text-lg font-black text-slate-900 tracking-tight">
             {isRegister ? 'Join BharatBasket' : 'Welcome to BharatBasket'}
           </h3>

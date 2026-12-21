@@ -36,9 +36,10 @@ import {
 import BannerCardEditor from '../components/customer-control/BannerCardEditor';
 import BestsellerCardEditor from '../components/customer-control/BestsellerCardEditor';
 import BottomNavControlSection from '../components/customer-control/BottomNavControlSection';
+import LogoUploadSection from '../components/customer-control/LogoUploadSection';
 
 const STUDIO_TABS = [
-  { id: 'identity', label: 'Identity & Copy', icon: Palette },
+  { id: 'identity', label: 'Logos & Identity', icon: Palette },
   { id: 'sky', label: 'Sky Header Theme', icon: Sun },
   { id: 'banners', label: 'Banners & Posters', icon: Layers },
   { id: 'bestsellers', label: 'Bestsellers', icon: Grid },
@@ -602,6 +603,12 @@ const CustomerControl = () => {
             </div>
           </div>
 
+          <LogoUploadSection
+            config={config}
+            updateField={updateField}
+            onError={(msg) => setFeedback({ type: 'error', text: msg })}
+          />
+
           <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-4">
             <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider">
               Brand Identity, Storefront Headings &amp; Footer
@@ -644,16 +651,6 @@ const CustomerControl = () => {
               </div>
 
               <div className="sm:col-span-2">
-                <label className="text-xs font-bold text-slate-700 block mb-1">Logo URL</label>
-                <input
-                  type="text"
-                  value={config.logoUrl}
-                  onChange={(e) => updateField('logoUrl', e.target.value)}
-                  placeholder="/logo.webp or https://..."
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-              <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">Search Bar Placeholder</label>
                 <input
                   type="text"

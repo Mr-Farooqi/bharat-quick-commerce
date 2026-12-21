@@ -40,10 +40,15 @@ async function triggerSystemOrWebNotification(notif) {
 
   // 2. Web Browser / PWA -> strictly system browser Notification API
   if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+    let iconPath = '/logo.webp';
+    try {
+      const cached = JSON.parse(localStorage.getItem('bharat_customer_live_config') || '{}');
+      if (cached?.logoUrl) iconPath = cached.logoUrl;
+    } catch {}
     const options = {
       body: notif.body || '',
-      icon: '/logo.webp',
-      badge: '/logo.webp',
+      icon: iconPath,
+      badge: iconPath,
       tag: `bb_${notif._id}`,
     };
     try {

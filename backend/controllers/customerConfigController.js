@@ -184,6 +184,7 @@ const DEFAULT_CONFIG = {
   brandPrefix: 'Bharat',
   brandSuffix: 'Basket',
   logoUrl: '/logo.webp',
+  sellerLogoUrl: '/logo.webp',
   searchPlaceholder: 'Search "milk", "lays", "onions"...',
   productsSectionTitle: 'Bestsellers',
   productsSectionSubtitle: '',
@@ -265,6 +266,10 @@ async function getOrCreateCustomerConfig() {
     }
     if (typeof config.showBottomNav !== 'boolean') {
       config.showBottomNav = true;
+      dirty = true;
+    }
+    if (!config.sellerLogoUrl) {
+      config.sellerLogoUrl = '/logo.webp';
       dirty = true;
     }
     if (!Array.isArray(config.bottomNavItems) || config.bottomNavItems.length < VALID_NAV_IDS.length) {
@@ -391,6 +396,9 @@ exports.updateCustomerConfig = async (req, res, next) => {
           config.bestsellersItems = sanitizedBs;
         } else if (field === 'bottomNavItems' && Array.isArray(req.body[field])) {
           config.bottomNavItems = normalizeBottomNavItems(req.body[field]);
+        } else if (field === 'logoUrl' || field === 'sellerLogoUrl') {
+          const val = String(req.body[field] ?? '').trim();
+          config[field] = val && val.length <= 600000 ? val : '/logo.webp';
         } else {
           config[field] = req.body[field];
         }

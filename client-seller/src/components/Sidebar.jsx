@@ -10,9 +10,11 @@ import {
   X
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useSellerConfig } from '../context/SellerConfigContext';
 
 const Sidebar = ({ activeTab, setActiveTab, mobileMenuOpen, setMobileMenuOpen }) => {
   const { logout, user, shop } = useAuth();
+  const { sellerLogoUrl } = useSellerConfig();
 
   const menuItems = [
     { id: 'dashboard', label: 'Live Orders Terminal', icon: LayoutDashboard },
@@ -31,7 +33,7 @@ const Sidebar = ({ activeTab, setActiveTab, mobileMenuOpen, setMobileMenuOpen })
         {/* Brand header */}
         <div className="p-5 md:p-6 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <img src="/logo.webp" alt="BharatBasket" className="w-10 h-10 rounded-xl object-contain shadow-md shadow-orange-400/20" />
+            <img src={sellerLogoUrl || '/logo.webp'} alt="BharatBasket" className="w-10 h-10 rounded-xl object-contain shadow-md shadow-orange-400/20" />
             <div>
               <div className="font-extrabold text-lg tracking-tight flex items-center gap-1 text-slate-900">
                 Bharat<span className="text-emerald-600 font-black">Basket</span>

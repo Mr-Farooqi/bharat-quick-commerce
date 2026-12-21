@@ -11,6 +11,7 @@ const CustomerAppConfigSchema = new mongoose.Schema(
     brandPrefix: { type: String, default: 'Bharat' },
     brandSuffix: { type: String, default: 'Basket' },
     logoUrl: { type: String, default: '/logo.webp' },
+    sellerLogoUrl: { type: String, default: '/logo.webp' },
     searchPlaceholder: { type: String, default: 'Search "milk", "lays", "onions"...' },
     productsSectionTitle: { type: String, default: 'Bestsellers' },
     productsSectionSubtitle: { type: String, default: '' },

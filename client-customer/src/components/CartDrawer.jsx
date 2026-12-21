@@ -47,7 +47,7 @@ const CartDrawer = ({ onProceedToCheckout, onOpenLogin }) => {
           {/* Header */}
           <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
             <div className="flex items-center gap-2.5">
-              <img src="/logo.webp" alt="BharatBasket" className="w-9 h-9 rounded-xl object-contain shadow-sm shadow-amber-400/20" />
+              <img src={config?.logoUrl || '/logo.webp'} alt="BharatBasket" className="w-9 h-9 rounded-xl object-contain shadow-sm shadow-amber-400/20" />
               <div>
                 <h3 className="font-extrabold text-sm text-slate-900">My Cart ({itemCount})</h3>
                 {activeShop && (

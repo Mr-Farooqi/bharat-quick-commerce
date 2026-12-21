@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Capacitor } from '@capacitor/core';
+import { useSellerConfig } from '../context/SellerConfigContext';
 import {
   Download,
   Smartphone,
@@ -38,6 +39,7 @@ function buildAndroidIntentUrl(fallbackUrl) {
 }
 
 const SellerAndroidAppPopup = () => {
+  const { sellerLogoUrl } = useSellerConfig();
   const [isOpen, setIsOpen] = useState(false);
   const [downloadState, setDownloadState] = useState('idle');
   const [progress, setProgress] = useState(0);
@@ -106,7 +108,7 @@ const SellerAndroidAppPopup = () => {
         <div className="flex items-center gap-3.5 pr-8">
           <div className="relative shrink-0">
             <img
-              src="/logo.webp"
+              src={sellerLogoUrl || '/logo.webp'}
               alt="BharatBasket Seller"
               className="w-14 h-14 rounded-2xl object-contain shadow-md border border-amber-200"
             />

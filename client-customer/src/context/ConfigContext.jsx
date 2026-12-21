@@ -7,6 +7,7 @@ export const DEFAULT_CUSTOMER_CONFIG = {
   brandPrefix: 'Bharat',
   brandSuffix: 'Basket',
   logoUrl: '/logo.webp',
+  sellerLogoUrl: '/logo.webp',
   searchPlaceholder: 'Search "milk", "lays", "onions"...',
   productsSectionTitle: 'Bestsellers',
   productsSectionSubtitle: '',
@@ -242,6 +243,16 @@ export const ConfigProvider = ({ children }) => {
       socket.disconnect();
     };
   }, []);
+
+  useEffect(() => {
+    const iconUrl = String(config?.logoUrl || '').trim() || '/logo.webp';
+    try {
+      const links = document.querySelectorAll("link[rel='icon'], link[rel='apple-touch-icon']");
+      links.forEach((el) => {
+        el.setAttribute('href', iconUrl);
+      });
+    } catch {}
+  }, [config?.logoUrl]);
 
   return (
     <ConfigContext.Provider value={{ config, refreshConfig: fetchLiveConfig }}>

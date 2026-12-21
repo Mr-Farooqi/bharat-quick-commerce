@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Store, Lock, Mail, Phone, MapPin, ArrowRight, ShieldCheck, KeyRound } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useSellerConfig } from '../context/SellerConfigContext';
 
 const Login = () => {
   const { login, register } = useAuth();
+  const { sellerLogoUrl } = useSellerConfig();
   const [tab, setTab] = useState('login'); // login | register
 
   // Login state
@@ -88,7 +90,7 @@ const Login = () => {
 
       <div className="max-w-lg w-full relative z-10">
         <div className="text-center mb-6">
-          <img src="/logo.webp" alt="BharatBasket" className="w-16 h-16 rounded-2xl object-contain mx-auto mb-3 shadow-xl shadow-orange-500/20" />
+          <img src={sellerLogoUrl || '/logo.webp'} alt="BharatBasket" className="w-16 h-16 rounded-2xl object-contain mx-auto mb-3 shadow-xl shadow-orange-500/20" />
           <h1 className="text-2xl font-black tracking-tight text-white flex items-center justify-center gap-1.5">
             Bharat<span className="text-emerald-400 font-black">Basket</span>
             <span className="text-slate-400 font-normal text-sm ml-2 px-2.5 py-0.5 rounded-full border border-slate-700 bg-slate-800">

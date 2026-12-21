@@ -196,7 +196,7 @@ const AndroidAppPopup = () => {
         <div className="bg-white rounded-3xl w-full max-w-sm p-6 text-center shadow-2xl border border-slate-200 space-y-4">
           <div className="relative w-16 h-16 mx-auto">
             <img
-              src="/logo.webp"
+              src={config?.logoUrl || '/logo.webp'}
               alt="BharatBasket App"
               className="w-16 h-16 rounded-2xl object-contain shadow-lg shadow-amber-400/30 border border-amber-200"
             />
@@ -311,7 +311,7 @@ const AndroidAppPopup = () => {
         <div className="flex items-center gap-3.5 pr-8">
           <div className="relative shrink-0">
             <img
-              src="/logo.webp"
+              src={config?.logoUrl || '/logo.webp'}
               alt="BharatBasket App"
               className="w-14 h-14 rounded-2xl object-contain shadow-md shadow-amber-400/30 border border-amber-200"
             />
