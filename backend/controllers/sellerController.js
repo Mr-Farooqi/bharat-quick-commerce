@@ -185,9 +185,16 @@ exports.getSellerOrders = async (req, res, next) => {
     const orders = await Order.find(query)
       .populate('customer', 'name email phone')
       .populate('deliveryPartner', 'name phone vehicleType vehicleNumber')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
-    res.json({ success: true, count: orders.length, orders });
+    const enriched = orders.map((o) => ({
+      ...o,
+      createdAtMs: o.createdAt ? new Date(o.createdAt).getTime() : 0,
+      itemsCount: Array.isArray(o.items) ? o.items.length : 0,
+    }));
+
+    res.json({ success: true, count: enriched.length, orders: enriched });
   } catch (error) {
     next(error);
   }

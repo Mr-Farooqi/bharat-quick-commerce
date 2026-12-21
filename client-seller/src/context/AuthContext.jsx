@@ -44,6 +44,9 @@ export const AuthProvider = ({ children }) => {
           if (res.data.shop) {
             localStorage.setItem('blinkit_seller_shop', JSON.stringify(res.data.shop));
           }
+          try {
+            window.BharatAndroid?.setSellerSession?.(token, String(res.data.shop?._id || ''));
+          } catch {}
         } else {
           logout();
         }
@@ -78,6 +81,9 @@ export const AuthProvider = ({ children }) => {
       if (res.data.shop) {
         localStorage.setItem('blinkit_seller_shop', JSON.stringify(res.data.shop));
       }
+      try {
+        window.BharatAndroid?.setSellerSession?.(res.data.token, String(res.data.shop?._id || ''));
+      } catch {}
       return res.data;
     }
   };
@@ -97,6 +103,9 @@ export const AuthProvider = ({ children }) => {
       if (res.data.shop) {
         localStorage.setItem('blinkit_seller_shop', JSON.stringify(res.data.shop));
       }
+      try {
+        window.BharatAndroid?.setSellerSession?.(res.data.token, String(res.data.shop?._id || ''));
+      } catch {}
       return res.data;
     }
   };
@@ -108,6 +117,9 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('blinkit_seller_token');
     localStorage.removeItem('blinkit_seller_user');
     localStorage.removeItem('blinkit_seller_shop');
+    try {
+      window.BharatAndroid?.clearSellerSession?.();
+    } catch {}
   };
 
   return (

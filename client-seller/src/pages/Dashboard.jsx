@@ -16,7 +16,9 @@ import {
   RefreshCw,
   Store,
   Bike,
-  X
+  X,
+  Bell,
+  Volume2
 } from 'lucide-react';
 
 const STATUS_BADGE = {
@@ -31,13 +33,55 @@ const STATUS_BADGE = {
 
 const Dashboard = () => {
   const { shop, refreshShop } = useAuth();
-  const { incomingOrder, setIncomingOrder } = useSocket();
+  const { incomingOrder, setIncomingOrder, testLoudAlert, stopLoudAlert } = useSocket();
   const [orders, setOrders] = useState([]);
   const [stats, setStats] = useState(null);
   const [filter, setFilter] = useState('active');
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [notifPermissionOk, setNotifPermissionOk] = useState(() => {
+    try {
+      if (typeof window !== 'undefined' && window.BharatAndroid?.areNotificationsEnabled) {
+        return Boolean(window.BharatAndroid.areNotificationsEnabled());
+      }
+      if (typeof window !== 'undefined' && 'Notification' in window) {
+        return Notification.permission === 'granted';
+      }
+    } catch {}
+    return true;
+  });
+
+  useEffect(() => {
+    const syncPerm = () => {
+      try {
+        if (typeof window !== 'undefined' && window.BharatAndroid?.areNotificationsEnabled) {
+          setNotifPermissionOk(Boolean(window.BharatAndroid.areNotificationsEnabled()));
+        } else if (typeof window !== 'undefined' && 'Notification' in window) {
+          setNotifPermissionOk(Notification.permission === 'granted');
+        }
+      } catch {}
+    };
+    window.addEventListener('focus', syncPerm);
+    document.addEventListener('visibilitychange', syncPerm);
+    return () => {
+      window.removeEventListener('focus', syncPerm);
+      document.removeEventListener('visibilitychange', syncPerm);
+    };
+  }, []);
+
+  const handleEnableNotifications = async () => {
+    try {
+      if (typeof window !== 'undefined' && window.BharatAndroid?.openNotificationSettings) {
+        window.BharatAndroid.openNotificationSettings();
+        return;
+      }
+      if (typeof window !== 'undefined' && 'Notification' in window) {
+        const res = await Notification.requestPermission();
+        setNotifPermissionOk(res === 'granted');
+      }
+    } catch {}
+  };
 
   const handleToggleDeliveryMode = async () => {
     if (!shop?._id) return;
@@ -74,6 +118,7 @@ const Dashboard = () => {
   const handleUpdateStatus = async (orderId, newStatus) => {
     setActionLoading(orderId);
     setNotice(null);
+    stopLoudAlert?.();
     try {
       await api.put(`/seller/orders/${orderId}/status`, { status: newStatus });
       fetchOrdersAndStats();
@@ -183,7 +228,10 @@ const Dashboard = () => {
             <div className="flex items-center gap-2.5 pt-3 border-t border-slate-100">
               <button
                 type="button"
-                onClick={() => setIncomingOrder(null)}
+                onClick={() => {
+                  stopLoudAlert?.();
+                  setIncomingOrder(null);
+                }}
                 className="flex-1 py-2.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 cursor-pointer"
               >
                 Dismiss
@@ -200,6 +248,57 @@ const Dashboard = () => {
           </div>
         </div>
       )}
+
+      {/* Loud Order Alert Permission & Sound Test Strip */}
+      <div
+        className={`p-3.5 sm:p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+          notifPermissionOk
+            ? 'bg-emerald-50/70 border-emerald-200'
+            : 'bg-rose-50 border-rose-200'
+        }`}
+      >
+        <div className="flex items-center gap-3">
+          <div
+            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+              notifPermissionOk ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white animate-pulse'
+            }`}
+          >
+            <Bell className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs font-black text-slate-900">
+              {notifPermissionOk
+                ? 'Loud Order Alert Active (Open, Locked & Background)'
+                : 'Allow Notification Permission for Loud Order Alerts!'}
+            </p>
+            <p className="text-[11px] text-slate-600">
+              {notifPermissionOk
+                ? 'New orders trigger a loud multi-beep alarm & notification bar alert.'
+                : 'Tap Enable Alerts so customer orders ring loudly even when phone is locked.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {!notifPermissionOk && (
+            <button
+              type="button"
+              onClick={handleEnableNotifications}
+              className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer"
+            >
+              Enable Alerts
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => testLoudAlert?.()}
+            className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Test Beep</span>
+          </button>
+        </div>
+      </div>
 
       {/* KPI Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">

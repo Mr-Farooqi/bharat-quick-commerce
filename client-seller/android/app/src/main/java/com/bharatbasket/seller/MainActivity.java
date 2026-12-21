@@ -32,6 +32,9 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -40,6 +43,7 @@ import org.json.JSONObject;
 public class MainActivity extends BridgeActivity {
 
     private final AtomicBoolean isOtaSyncing = new AtomicBoolean(false);
+    private ScheduledExecutorService orderPoller = null;
     private Insets latestSysBars = Insets.NONE;
     private Insets latestIme = Insets.NONE;
 
@@ -120,6 +124,55 @@ public class MainActivity extends BridgeActivity {
             } catch (Exception e) {
                 return "{\"hasOtaLoader\":true}";
             }
+        }
+
+        @JavascriptInterface
+        public boolean areNotificationsEnabled() {
+            return SellerNotificationHelper.areNotificationsEnabled(getApplicationContext());
+        }
+
+        @JavascriptInterface
+        public void setSellerSession(final String token, final String shopId) {
+            SellerNotificationHelper.saveSellerSession(getApplicationContext(), token, shopId);
+            SellerNotificationHelper.scheduleBackgroundJob(getApplicationContext());
+            SellerNotificationHelper.scheduleQuickAlarm(getApplicationContext(), 25000L);
+            new Thread(() -> SellerNotificationHelper.fetchAndAlertNewOrdersSync(getApplicationContext())).start();
+        }
+
+        @JavascriptInterface
+        public void clearSellerSession() {
+            SellerNotificationHelper.clearSellerSession(getApplicationContext());
+        }
+
+        @JavascriptInterface
+        public boolean notifyNewOrder(final String orderId, final String orderNumber, final String customerName, final String totalAmount, final int itemsCount) {
+            return SellerNotificationHelper.showOrderAlertNotification(
+                    getApplicationContext(),
+                    orderId,
+                    orderNumber,
+                    customerName,
+                    totalAmount,
+                    itemsCount,
+                    false
+            );
+        }
+
+        @JavascriptInterface
+        public boolean testOrderAlert() {
+            return SellerNotificationHelper.showOrderAlertNotification(
+                    getApplicationContext(),
+                    "test_" + System.currentTimeMillis(),
+                    "BB-TEST",
+                    "Test Customer",
+                    "499",
+                    3,
+                    true
+            );
+        }
+
+        @JavascriptInterface
+        public void stopOrderAlert() {
+            SellerNotificationHelper.stopLoudOrderAlarm();
         }
 
         @JavascriptInterface
@@ -367,10 +420,81 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private void setupSellerOrderAlerts() {
+        SellerNotificationHelper.ensureChannel(this);
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1001);
+            }
+        }
+        try {
+            startService(new Intent(this, SellerTaskWatchService.class));
+        } catch (Exception ignored) {}
+        SellerNotificationHelper.scheduleBackgroundJob(this);
+        SellerNotificationHelper.scheduleQuickAlarm(this, 25000L);
+        startAliveOrderPoller();
+    }
+
+    private void startAliveOrderPoller() {
+        if (orderPoller != null && !orderPoller.isShutdown()) return;
+        orderPoller = Executors.newSingleThreadScheduledExecutor();
+        orderPoller.scheduleWithFixedDelay(() -> {
+            try {
+                if (SellerNotificationHelper.hasSellerSession(getApplicationContext())) {
+                    SellerNotificationHelper.fetchAndAlertNewOrdersSync(getApplicationContext());
+                }
+            } catch (Exception ignored) {}
+        }, 12, 15, TimeUnit.SECONDS);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (getIntent() != null && getIntent().getBooleanExtra("fromOrderNotification", false)) {
+            SellerNotificationHelper.stopLoudOrderAlarm();
+        }
+        try {
+            startService(new Intent(this, SellerTaskWatchService.class));
+        } catch (Exception ignored) {}
+        SellerNotificationHelper.scheduleQuickAlarm(getApplicationContext(), 25000L);
+        new Thread(() -> SellerNotificationHelper.fetchAndAlertNewOrdersSync(getApplicationContext())).start();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getBooleanExtra("fromOrderNotification", false)) {
+            SellerNotificationHelper.stopLoudOrderAlarm();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 1001) {
+            SellerNotificationHelper.ensureChannel(this);
+            new Thread(() -> SellerNotificationHelper.fetchAndAlertNewOrdersSync(getApplicationContext())).start();
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        if (orderPoller != null) {
+            orderPoller.shutdownNow();
+            orderPoller = null;
+        }
+        SellerNotificationHelper.scheduleImmediateJob(getApplicationContext());
+        SellerNotificationHelper.scheduleQuickAlarm(getApplicationContext(), 10000L);
+        super.onDestroy();
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        setupSellerOrderAlerts();
 
         if (this.bridge != null && this.bridge.getWebView() != null) {
             WebView webView = this.bridge.getWebView();

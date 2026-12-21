@@ -16,8 +16,8 @@ const DEFAULT_RELEASES = [
   {
     appKey: 'seller',
     appName: 'BharatBasket Shop App',
-    versionCode: 6,
-    versionName: '1.0.5',
+    versionCode: 7,
+    versionName: '1.0.6',
     releaseNumber: 1,
     updateMode: 'instant_sync',
     apkUrl: 'https://bharat-seller.vercel.app/BharatBasket-Seller.apk',
