@@ -9,7 +9,11 @@ const {
   getCustomerOrders,
   getOrderDetails,
 } = require('../controllers/customerController');
-const { getPublicCustomerConfig } = require('../controllers/customerConfigController');
+const {
+  getPublicCustomerConfig,
+  getPublicAppLogo,
+  getDynamicWebManifest,
+} = require('../controllers/customerConfigController');
 const {
   getCustomerSupportThread,
   sendCustomerSupportMessage,
@@ -20,6 +24,8 @@ const { protect, optionalProtect, authorize } = require('../middleware/authMiddl
 
 // Public endpoints
 router.get('/config', getPublicCustomerConfig);
+router.get('/logo/:appKey', getPublicAppLogo);
+router.get('/manifest/:appKey', getDynamicWebManifest);
 router.get('/shops', getNearbyShops);
 router.get('/products', getAllNearbyProducts);
 router.get('/shops/:shopId/products', getShopProducts);

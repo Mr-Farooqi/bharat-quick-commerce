@@ -195,7 +195,7 @@ const LogoUploadSection = ({ config, updateField, onError }) => {
       <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 flex items-start gap-2 text-[11px] text-sky-900 font-semibold">
         <Info className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
         <span>
-          Uploaded logos update live across Customer &amp; Seller apps, headers, login screens, and web browser tab icons immediately. Note: Android&apos;s phone home-screen launcher icon inside an already-installed APK is locked by Android OS until a new APK is built.
+          Uploaded logos update live across Customer &amp; Seller apps, headers, login screens, PWA home-screen installs, browser favicons, notifications, and Android Recents icons immediately. To also bake the uploaded logo into the compiled Android APK launcher icon (<code>ic_launcher</code>), run <code>scripts/sync-app-icons.ps1</code> after saving.
         </span>
       </div>
     </div>

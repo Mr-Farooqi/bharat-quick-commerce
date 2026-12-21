@@ -299,6 +299,92 @@ exports.getPublicCustomerConfig = async (req, res, next) => {
   }
 };
 
+// @desc    Serve uploaded Customer or Seller logo as binary image (for PWA manifest, notifications, Android)
+// @route   GET /api/customer/logo/:appKey
+// @access  Public
+exports.getPublicAppLogo = async (req, res, next) => {
+  try {
+    const rawKey = String(req.params.appKey || 'customer').replace(/\.(png|webp|jpg|jpeg|svg)$/i, '').toLowerCase();
+    const isSeller = rawKey === 'seller';
+    const config = await getOrCreateCustomerConfig();
+    const rawLogo = String((isSeller ? config.sellerLogoUrl : config.logoUrl) || '').trim();
+
+    if (rawLogo.startsWith('data:image/')) {
+      const match = rawLogo.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+      if (match && match[2]) {
+        const buf = Buffer.from(match[2], 'base64');
+        res.set('Content-Type', match[1]);
+        res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+        return res.send(buf);
+      }
+    }
+
+    if (rawLogo.startsWith('https://') || rawLogo.startsWith('http://')) {
+      return res.redirect(302, rawLogo);
+    }
+
+    const fallbackBase = isSeller
+      ? 'https://bharat-seller.vercel.app'
+      : 'https://bharat-customer.vercel.app';
+    return res.redirect(302, `${fallbackBase}/logo.png`);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Dynamic Web App Manifest reflecting live uploaded Customer or Seller logo
+// @route   GET /api/customer/manifest/:appKey
+// @access  Public
+exports.getDynamicWebManifest = async (req, res, next) => {
+  try {
+    const rawKey = String(req.params.appKey || 'customer').replace(/\.json$/i, '').toLowerCase();
+    const isSeller = rawKey === 'seller';
+    const config = await getOrCreateCustomerConfig();
+    const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+    const host = req.get('host');
+    const apiOrigin = `${protocol}://${host}`;
+    const ver = config.updatedAt ? new Date(config.updatedAt).getTime() : Date.now();
+    const iconUrl = `${apiOrigin}/api/customer/logo/${isSeller ? 'seller' : 'customer'}.png?v=${ver}`;
+    const appOrigin = isSeller ? 'https://bharat-seller.vercel.app' : 'https://bharat-customer.vercel.app';
+
+    const manifest = isSeller
+      ? {
+          name: 'BharatBasket Merchant Portal',
+          short_name: 'Bharat Seller',
+          description: 'Store inventory management, order dispatch, and earnings for BharatBasket merchants.',
+          start_url: `${appOrigin}/`,
+          scope: `${appOrigin}/`,
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#020617',
+          theme_color: '#f59e0b',
+          icons: [
+            { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+          ],
+        }
+      : {
+          name: `${config.brandPrefix || 'Bharat'}${config.brandSuffix || 'Basket'} - 10-Minute Grocery Delivery`,
+          short_name: `${config.brandPrefix || 'Bharat'}${config.brandSuffix || 'Basket'}`,
+          description: 'Hyperlocal 10-minute grocery discovery, live tracking, and quick checkout.',
+          start_url: `${appOrigin}/`,
+          scope: `${appOrigin}/`,
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#020617',
+          theme_color: config.primaryAccent || '#10b981',
+          icons: [
+            { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+          ],
+        };
+
+    res.set('Content-Type', 'application/manifest+json');
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.json(manifest);
+  } catch (error) {
+    next(error);
+  }
+};
+
 // @desc    Admin endpoint to get Customer App config
 // @route   GET /api/admin/customer-config
 // @access  Private (Admin only)

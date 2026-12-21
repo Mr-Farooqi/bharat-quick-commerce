@@ -15,6 +15,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.drawable.BitmapDrawable;
@@ -110,6 +111,13 @@ public final class NotificationHelper {
 
     private static Bitmap getAppLargeIcon(Context context) {
         try {
+            java.io.File customIcon = new java.io.File(context.getFilesDir(), "custom_notif_logo.png");
+            if (customIcon.exists() && customIcon.length() > 0) {
+                Bitmap customBmp = BitmapFactory.decodeFile(customIcon.getAbsolutePath());
+                if (customBmp != null) {
+                    return customBmp;
+                }
+            }
             Drawable drawable = context.getPackageManager().getApplicationIcon(context.getPackageName());
             if (drawable instanceof BitmapDrawable && ((BitmapDrawable) drawable).getBitmap() != null) {
                 return ((BitmapDrawable) drawable).getBitmap();

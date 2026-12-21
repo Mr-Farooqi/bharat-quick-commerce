@@ -1,6 +1,7 @@
 package com.bharatbasket.customer;
 
 import android.Manifest;
+import android.app.ActivityManager;
 import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
 import android.content.ComponentName;
@@ -8,6 +9,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -203,6 +206,58 @@ public class MainActivity extends BridgeActivity {
                     }
                 } catch (Exception ignored) {}
             });
+        }
+
+        @JavascriptInterface
+        public void setAppTaskIcon(final String imageSource) {
+            new Thread(() -> {
+                HttpURLConnection conn = null;
+                try {
+                    File cacheFile = new File(getFilesDir(), "custom_notif_logo.png");
+                    if (imageSource == null || imageSource.trim().isEmpty()
+                            || "/logo.webp".equals(imageSource.trim())
+                            || "/logo.png".equals(imageSource.trim())) {
+                        if (cacheFile.exists()) cacheFile.delete();
+                        Bitmap defBmp = BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher);
+                        if (defBmp != null) {
+                            runOnUiThread(() -> {
+                                try {
+                                    setTaskDescription(new ActivityManager.TaskDescription(
+                                            getString(R.string.app_name), defBmp));
+                                } catch (Exception ignored) {}
+                            });
+                        }
+                        return;
+                    }
+
+                    URL url = new URL(imageSource.trim());
+                    conn = (HttpURLConnection) url.openConnection();
+                    conn.setConnectTimeout(10000);
+                    conn.setReadTimeout(15000);
+                    conn.setInstanceFollowRedirects(true);
+                    if (conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
+                        Bitmap rawBmp;
+                        try (InputStream is = new BufferedInputStream(conn.getInputStream())) {
+                            rawBmp = BitmapFactory.decodeStream(is);
+                        }
+                        if (rawBmp != null) {
+                            Bitmap scaled = Bitmap.createScaledBitmap(rawBmp, 192, 192, true);
+                            try (FileOutputStream fos = new FileOutputStream(cacheFile)) {
+                                scaled.compress(Bitmap.CompressFormat.PNG, 100, fos);
+                            }
+                            runOnUiThread(() -> {
+                                try {
+                                    setTaskDescription(new ActivityManager.TaskDescription(
+                                            getString(R.string.app_name), scaled));
+                                } catch (Exception ignored) {}
+                            });
+                        }
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            }).start();
         }
 
         @JavascriptInterface

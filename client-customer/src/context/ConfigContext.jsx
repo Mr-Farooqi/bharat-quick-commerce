@@ -246,13 +246,35 @@ export const ConfigProvider = ({ children }) => {
 
   useEffect(() => {
     const iconUrl = String(config?.logoUrl || '').trim() || '/logo.webp';
+    const isCustom = iconUrl !== '/logo.webp' && iconUrl !== '/logo.png';
+    const apiBase = (api?.defaults?.baseURL || 'https://bharat-backend-ccd0.onrender.com/api').replace(/\/+$/, '');
+    const absoluteIconUrl = isCustom
+      ? `${apiBase}/customer/logo/customer.png?v=${encodeURIComponent(config?.updatedAt || '1')}`
+      : iconUrl;
+
     try {
       const links = document.querySelectorAll("link[rel='icon'], link[rel='apple-touch-icon']");
       links.forEach((el) => {
         el.setAttribute('href', iconUrl);
       });
+
+      const manifestLink = document.querySelector("link[rel='manifest']");
+      if (manifestLink && isCustom) {
+        manifestLink.setAttribute(
+          'href',
+          `${apiBase}/customer/manifest/customer.json?v=${encodeURIComponent(config?.updatedAt || '1')}`
+        );
+      } else if (manifestLink) {
+        manifestLink.setAttribute('href', '/manifest.json');
+      }
     } catch {}
-  }, [config?.logoUrl]);
+
+    try {
+      if (typeof window !== 'undefined' && window.BharatAndroid?.setAppTaskIcon) {
+        window.BharatAndroid.setAppTaskIcon(isCustom ? absoluteIconUrl : '/logo.webp');
+      }
+    } catch {}
+  }, [config?.logoUrl, config?.updatedAt]);
 
   return (
     <ConfigContext.Provider value={{ config, refreshConfig: fetchLiveConfig }}>
