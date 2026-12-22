@@ -20,12 +20,20 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && (error.response.status === 401 || error.response.status === 403)) {
-      if (error.response.data && error.response.data.message?.includes('Token')) {
-        localStorage.removeItem('blinkit_seller_token');
-        localStorage.removeItem('blinkit_seller_user');
-        window.location.reload();
-      }
+    const status = error.response?.status;
+    const msg = String(error.response?.data?.message || '');
+    if (
+      localStorage.getItem('blinkit_seller_token') &&
+      (status === 401 || status === 403) &&
+      /no longer exists|deactivated|token is invalid|not authorized/i.test(msg)
+    ) {
+      localStorage.removeItem('blinkit_seller_token');
+      localStorage.removeItem('blinkit_seller_user');
+      localStorage.removeItem('blinkit_seller_shop');
+      try {
+        window.BharatAndroid?.clearSellerSession?.();
+      } catch {}
+      window.location.reload();
     }
     return Promise.reject(error);
   }

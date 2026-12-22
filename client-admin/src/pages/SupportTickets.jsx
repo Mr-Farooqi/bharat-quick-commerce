@@ -97,6 +97,20 @@ const SupportTickets = ({ onUnreadCountChange = () => {} }) => {
     socket.on('supportTicketUpdated', (payload) => {
       if (payload?.ticket) upsertTicket(payload.ticket);
     });
+    socket.on('supportTicketsPurged', (payload) => {
+      if (!payload?.userId) return;
+      const uid = String(payload.userId);
+      const sids = Array.isArray(payload.shopIds) ? payload.shopIds.map(String) : [];
+      setTickets((prev) => {
+        const next = prev.filter((t) => {
+          const tCust = String(t.customer?._id || t.customer || '');
+          const tShop = String(t.shop?._id || t.shop || '');
+          return tCust !== uid && !sids.includes(tShop);
+        });
+        syncUnread(next);
+        return next;
+      });
+    });
 
     return () => {
       socket.disconnect();

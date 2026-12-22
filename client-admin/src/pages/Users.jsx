@@ -1030,16 +1030,19 @@ const Users = () => {
             </div>
             <div>
               <h3 className="text-base font-black text-slate-900">
-                Remove {deleteTarget.name}?
+                Permanently Delete {deleteTarget.name}?
               </h3>
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                This will permanently delete this{' '}
+                This will permanently erase this{' '}
                 <strong className="text-slate-900">
                   {ROLE_META[deleteTarget.role]?.label || deleteTarget.role}
                 </strong>{' '}
-                account ({deleteTarget.email}).
-                {deleteTarget.role === 'seller' &&
-                  ' Their linked shop and shop product inventory will also be removed.'}
+                account ({deleteTarget.email}) and all related database data:
+                {deleteTarget.role === 'seller'
+                  ? ' their shop, shop inventory, all shop orders, and support chats will be completely deleted.'
+                  : deleteTarget.role === 'customer'
+                    ? ' all their orders, saved addresses, and support chats will be completely deleted.'
+                    : ' their profile, support chats, and active rider assignments will be removed.'}
               </p>
             </div>
             <div className="flex items-center justify-end gap-2 pt-2">

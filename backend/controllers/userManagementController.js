@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const Shop = require('../models/Shop');
 const ShopProduct = require('../models/ShopProduct');
+const Product = require('../models/Product');
 const Order = require('../models/Order');
 const SupportTicket = require('../models/SupportTicket');
 const generateToken = require('../utils/generateToken');
@@ -310,7 +311,7 @@ exports.toggleUserBlock = async (req, res, next) => {
   }
 };
 
-// @desc    Remove / Delete a user account (Customer, Seller, or Rider)
+// @desc    Permanently delete a user account & all related records across database
 // @route   DELETE /api/admin/users/:id
 // @access  Private (Admin only)
 exports.deleteUser = async (req, res, next) => {
@@ -331,22 +332,83 @@ exports.deleteUser = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Cannot delete an Admin account' });
     }
 
-    if (user.role === 'seller') {
-      const ownedShops = await Shop.find({ owner: user._id }).select('_id').lean();
-      const shopIds = ownedShops.map((s) => s._id);
-      if (shopIds.length > 0) {
-        await ShopProduct.deleteMany({ shop: { $in: shopIds } });
-        await Shop.deleteMany({ _id: { $in: shopIds } });
-      }
+    const deletedStats = {
+      orders: 0,
+      shops: 0,
+      shopProducts: 0,
+      products: 0,
+      supportTickets: 0,
+    };
+
+    const ownedShops = await Shop.find({ owner: user._id }).select('_id').lean();
+    const shopIds = ownedShops.map((s) => s._id);
+
+    if (user.role === 'seller' || shopIds.length > 0) {
+      const orderFilter =
+        shopIds.length > 0
+          ? { $or: [{ shop: { $in: shopIds } }, { customer: user._id }] }
+          : { customer: user._id };
+
+      const [orderRes, invRes, shopRes, prodDelRes, ticketRes] = await Promise.all([
+        Order.deleteMany(orderFilter),
+        shopIds.length > 0 ? ShopProduct.deleteMany({ shop: { $in: shopIds } }) : { deletedCount: 0 },
+        shopIds.length > 0 ? Shop.deleteMany({ _id: { $in: shopIds } }) : { deletedCount: 0 },
+        Product.deleteMany({ createdBy: user._id, isMaster: false }),
+        SupportTicket.deleteMany(
+          shopIds.length > 0
+            ? { $or: [{ customer: user._id }, { shop: { $in: shopIds } }] }
+            : { customer: user._id }
+        ),
+      ]);
+      await Product.updateMany({ createdBy: user._id }, { $unset: { createdBy: '' } });
+
+      deletedStats.orders = orderRes?.deletedCount || 0;
+      deletedStats.shopProducts = invRes?.deletedCount || 0;
+      deletedStats.shops = shopRes?.deletedCount || 0;
+      deletedStats.products = prodDelRes?.deletedCount || 0;
+      deletedStats.supportTickets = ticketRes?.deletedCount || 0;
     } else if (user.role === 'customer') {
-      await SupportTicket.deleteMany({ customer: user._id });
+      const [orderRes, ticketRes] = await Promise.all([
+        Order.deleteMany({ customer: user._id }),
+        SupportTicket.deleteMany({ customer: user._id }),
+      ]);
+      deletedStats.orders = orderRes?.deletedCount || 0;
+      deletedStats.supportTickets = ticketRes?.deletedCount || 0;
+    } else if (user.role === 'delivery_partner') {
+      await Order.updateMany({ deliveryPartner: user._id }, { $set: { deliveryPartner: null } });
+      const ticketRes = await SupportTicket.deleteMany({ customer: user._id });
+      deletedStats.supportTickets = ticketRes?.deletedCount || 0;
+    } else {
+      await Promise.all([
+        Order.deleteMany({ customer: user._id }),
+        SupportTicket.deleteMany({ customer: user._id }),
+      ]);
     }
 
     await User.findByIdAndDelete(user._id);
 
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('userAccountDeleted', {
+        userId: String(user._id),
+        role: user.role,
+        deletedShopIds: shopIds.map(String),
+      });
+      io.emit('userAccountStatusChanged', {
+        userId: String(user._id),
+        isActive: false,
+        deleted: true,
+      });
+      io.to('admin_support').emit('supportTicketsPurged', {
+        userId: String(user._id),
+        shopIds: shopIds.map(String),
+      });
+    }
+
     res.json({
       success: true,
-      message: `${user.name} (${user.role}) has been removed permanently.`,
+      deletedStats,
+      message: `${user.name} (${user.role}) and all linked database records have been permanently deleted.`,
     });
   } catch (error) {
     next(error);
