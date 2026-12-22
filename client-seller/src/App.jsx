@@ -86,7 +86,7 @@ const SellerApp = () => {
 
   return (
     <SocketProvider>
-      <div className="flex min-h-[100dvh] bg-[#F1F5F9]">
+      <div className="flex h-[100dvh] overflow-hidden bg-[#F1F5F9]">
         {/* Browser (Web): Side Navigation only */}
         {!isNativeApp && (
           <Sidebar
@@ -98,13 +98,13 @@ const SellerApp = () => {
             unreadSupportCount={unreadSupportCount}
           />
         )}
-        <div className="flex-1 flex flex-col min-w-0">
+        <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
           <Navbar
             title={currentMeta.title}
             subtitle={currentMeta.subtitle}
             onOpenMobileMenu={!isNativeApp ? () => setMobileMenuOpen(true) : null}
           />
-          <main className={`flex-1 overflow-y-auto ${isNativeApp ? 'pb-28' : 'pb-8'}`}>
+          <main className={`flex-1 overflow-y-auto overscroll-y-contain ${isNativeApp ? 'pb-28' : 'pb-8'}`}>
             {activeTab === 'dashboard' && <Dashboard />}
             {activeTab === 'inventory' && <Inventory />}
             {activeTab === 'settings' && <StoreSettings />}
