@@ -4,7 +4,7 @@ const SupportMessageSchema = new mongoose.Schema(
   {
     senderRole: {
       type: String,
-      enum: ['customer', 'admin'],
+      enum: ['customer', 'seller', 'admin'],
       required: true,
     },
     senderName: {
@@ -27,9 +27,21 @@ const SupportMessageSchema = new mongoose.Schema(
 
 const SupportTicketSchema = new mongoose.Schema(
   {
+    userRole: {
+      type: String,
+      enum: ['customer', 'seller'],
+      default: 'customer',
+      index: true,
+    },
     customer: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
+      default: null,
+      index: true,
+    },
+    shop: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Shop',
       default: null,
       index: true,
     },
@@ -47,6 +59,8 @@ const SupportTicketSchema = new mongoose.Schema(
       city: { type: String, default: '' },
       pincode: { type: String, default: '' },
       activeShopName: { type: String, default: '' },
+      shopName: { type: String, default: '' },
+      userRole: { type: String, default: 'customer' },
       platform: { type: String, default: '' },
       isLoggedIn: { type: Boolean, default: false },
     },
@@ -69,7 +83,7 @@ const SupportTicketSchema = new mongoose.Schema(
     },
     lastMessageBy: {
       type: String,
-      enum: ['customer', 'admin'],
+      enum: ['customer', 'seller', 'admin'],
       default: 'customer',
     },
     unreadForAdmin: {

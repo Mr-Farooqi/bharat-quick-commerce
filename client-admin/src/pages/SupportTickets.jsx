@@ -110,11 +110,15 @@ const SupportTickets = ({ onUnreadCountChange = () => {} }) => {
       const q = search.toLowerCase();
       const snap = t.customerSnapshot || {};
       const cust = t.customer || {};
+      const shopObj = t.shop || {};
       const haystack = [
+        t.userRole,
         cust.name,
         cust.email,
         cust.phone,
+        shopObj.name,
         snap.name,
+        snap.shopName,
         snap.email,
         snap.phone,
         snap.address,
@@ -195,11 +199,14 @@ const SupportTickets = ({ onUnreadCountChange = () => {} }) => {
   };
 
   const cust = activeTicket?.customer || {};
+  const shopInfo = activeTicket?.shop || {};
   const snap = activeTicket?.customerSnapshot || {};
-  const displayName = cust.name || snap.name || 'Guest Customer';
+  const isSellerTicket = activeTicket?.userRole === 'seller' || snap.userRole === 'seller';
+  const displayName = cust.name || snap.name || (isSellerTicket ? 'Seller Partner' : 'Guest Customer');
   const displayEmail = cust.email || snap.email || 'Not provided';
-  const displayPhone = cust.phone || snap.phone || 'Not provided';
+  const displayPhone = cust.phone || shopInfo.phone || snap.phone || 'Not provided';
   const defaultAddr =
+    shopInfo.address ||
     cust.addresses?.find((a) => a.isDefault)?.fullAddress ||
     cust.addresses?.[0]?.fullAddress ||
     snap.address ||
@@ -279,8 +286,10 @@ const SupportTickets = ({ onUnreadCountChange = () => {} }) => {
             ) : (
               filteredTickets.map((t) => {
                 const isSelected = activeTicket?._id === t._id;
-                const tName = t.customer?.name || t.customerSnapshot?.name || 'Guest Customer';
-                const tPhone = t.customer?.phone || t.customerSnapshot?.phone || '';
+                const tIsSeller = t.userRole === 'seller' || t.customerSnapshot?.userRole === 'seller';
+                const tName = t.customer?.name || t.customerSnapshot?.name || (tIsSeller ? 'Seller Partner' : 'Guest Customer');
+                const tShop = t.shop?.name || t.customerSnapshot?.shopName || '';
+                const tPhone = t.customer?.phone || t.shop?.phone || t.customerSnapshot?.phone || '';
                 const lastMsg = t.messages?.[t.messages.length - 1]?.text || t.topic;
                 return (
                   <button
@@ -292,16 +301,23 @@ const SupportTickets = ({ onUnreadCountChange = () => {} }) => {
                     }`}
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-xs font-black text-slate-900 truncate">{tName}</span>
+                        {tIsSeller && (
+                          <span className="px-1.5 py-[1px] rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200 text-[9px] font-black uppercase">
+                            Seller
+                          </span>
+                        )}
                         {t.unreadForAdmin > 0 && (
                           <span className="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[9px] font-black">
                             {t.unreadForAdmin} new
                           </span>
                         )}
                       </div>
-                      {tPhone && (
-                        <p className="text-[10px] font-bold text-slate-500 mt-0.5">{tPhone}</p>
+                      {(tShop || tPhone) && (
+                        <p className="text-[10px] font-bold text-slate-500 mt-0.5 truncate">
+                          {tShop ? `${tShop}${tPhone ? ` • ${tPhone}` : ''}` : tPhone}
+                        </p>
                       )}
                       <p className="text-[11px] text-slate-600 truncate mt-1">{lastMsg}</p>
                     </div>
@@ -351,8 +367,18 @@ const SupportTickets = ({ onUnreadCountChange = () => {} }) => {
                         <h3 className="text-sm sm:text-base font-black text-slate-900 truncate">
                           {displayName}
                         </h3>
-                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-900 text-white">
-                          {cust._id ? 'Logged-In Customer' : 'Guest User'}
+                        <span
+                          className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                            isSellerTicket
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-slate-900 text-white'
+                          }`}
+                        >
+                          {isSellerTicket
+                            ? 'Seller Partner'
+                            : cust._id
+                            ? 'Logged-In Customer'
+                            : 'Guest User'}
                         </span>
                         <span
                           className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full border ${
@@ -427,9 +453,11 @@ const SupportTickets = ({ onUnreadCountChange = () => {} }) => {
                   <div className="p-2.5 rounded-xl bg-white border border-slate-200/80 flex items-center gap-2 sm:col-span-2">
                     <MapPin className="w-3.5 h-3.5 text-rose-600 shrink-0" />
                     <div className="min-w-0">
-                      <span className="text-[9px] uppercase font-bold text-slate-400 block">Delivery Location</span>
+                      <span className="text-[9px] uppercase font-bold text-slate-400 block">
+                        {isSellerTicket ? 'Store Address' : 'Delivery Location'}
+                      </span>
                       <span className="font-bold text-slate-800 truncate block">
-                        {defaultAddr} {snap.pincode ? `(${snap.pincode})` : ''}
+                        {defaultAddr} {shopInfo.pincode || snap.pincode ? `(${shopInfo.pincode || snap.pincode})` : ''}
                       </span>
                     </div>
                   </div>
@@ -437,9 +465,11 @@ const SupportTickets = ({ onUnreadCountChange = () => {} }) => {
                   <div className="p-2.5 rounded-xl bg-white border border-slate-200/80 flex items-center gap-2">
                     <Store className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                     <div className="min-w-0">
-                      <span className="text-[9px] uppercase font-bold text-slate-400 block">Active Store</span>
+                      <span className="text-[9px] uppercase font-bold text-slate-400 block">
+                        {isSellerTicket ? 'Seller Store' : 'Active Store'}
+                      </span>
                       <span className="font-bold text-slate-800 truncate block">
-                        {snap.activeShopName || 'All Nearby Stores'}
+                        {shopInfo.name || snap.shopName || snap.activeShopName || 'All Nearby Stores'}
                       </span>
                     </div>
                   </div>

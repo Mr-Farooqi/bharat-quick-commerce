@@ -1,5 +1,6 @@
 const SupportTicket = require('../models/SupportTicket');
 const Order = require('../models/Order');
+const Shop = require('../models/Shop');
 
 function getSessionIdFromReq(req) {
   return String(
@@ -12,9 +13,9 @@ function getSessionIdFromReq(req) {
 
 async function findCustomerTicket(user, guestSessionId) {
   if (user?._id) {
-    let ticket = await SupportTicket.findOne({ customer: user._id }).sort({ updatedAt: -1 });
+    let ticket = await SupportTicket.findOne({ customer: user._id, userRole: { $ne: 'seller' } }).sort({ updatedAt: -1 });
     if (!ticket && guestSessionId) {
-      ticket = await SupportTicket.findOne({ guestSessionId }).sort({ updatedAt: -1 });
+      ticket = await SupportTicket.findOne({ guestSessionId, userRole: { $ne: 'seller' } }).sort({ updatedAt: -1 });
       if (ticket) {
         ticket.customer = user._id;
         ticket.customerSnapshot = {
@@ -41,7 +42,24 @@ async function enrichTicketForAdmin(ticketDoc) {
   const ticket = typeof ticketDoc.toObject === 'function' ? ticketDoc.toObject() : { ...ticketDoc };
 
   const custId = ticket.customer?._id || ticket.customer;
-  if (custId) {
+  const shopId = ticket.shop?._id || ticket.shop;
+  if (ticket.userRole === 'seller' && shopId) {
+    const [recentOrders, allShopOrders] = await Promise.all([
+      Order.find({ shop: shopId })
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .populate('shop', 'name')
+        .select('orderNumber totalAmount status paymentMethod createdAt shop items')
+        .lean(),
+      Order.find({ shop: shopId }).select('totalAmount').lean(),
+    ]);
+
+    ticket.recentOrders = recentOrders;
+    ticket.orderStats = {
+      totalOrders: allShopOrders.length,
+      totalSpent: allShopOrders.reduce((acc, o) => acc + Number(o.totalAmount || 0), 0),
+    };
+  } else if (custId) {
     const [recentOrders, allCustomerOrders] = await Promise.all([
       Order.find({ customer: custId })
         .sort({ createdAt: -1 })
@@ -218,6 +236,136 @@ exports.markCustomerSupportRead = async (req, res, next) => {
   }
 };
 
+// @desc    Get logged-in seller's support chat thread
+// @route   GET /api/seller/support
+// @access  Private (Seller only)
+exports.getSellerSupportThread = async (req, res, next) => {
+  try {
+    const ticket = await SupportTicket.findOne({ customer: req.user._id, userRole: 'seller' }).sort({
+      updatedAt: -1,
+    });
+    res.json({ success: true, ticket: ticket || null });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Send a seller support message to Admin
+// @route   POST /api/seller/support/message
+// @access  Private (Seller only)
+exports.sendSellerSupportMessage = async (req, res, next) => {
+  try {
+    const { text, topic, platform } = req.body || {};
+    const cleanText = String(text || '').trim();
+    if (!cleanText) {
+      return res.status(400).json({ success: false, message: 'Please describe your issue before sending.' });
+    }
+
+    const shop = await Shop.findOne({ owner: req.user._id }).lean();
+    let ticket = await SupportTicket.findOne({ customer: req.user._id, userRole: 'seller' }).sort({
+      updatedAt: -1,
+    });
+
+    const sellerName = String(req.user?.name || shop?.name || 'Seller Partner').trim();
+    const snapshot = {
+      name: sellerName,
+      email: String(req.user?.email || '').trim(),
+      phone: String(req.user?.phone || shop?.phone || '').trim(),
+      address: String(shop?.address || '').trim(),
+      city: String(shop?.city || '').trim(),
+      pincode: String(shop?.pincode || '').trim(),
+      activeShopName: String(shop?.name || '').trim(),
+      shopName: String(shop?.name || '').trim(),
+      userRole: 'seller',
+      platform: String(platform || 'Seller App').trim(),
+      isLoggedIn: true,
+    };
+
+    const newMsg = {
+      senderRole: 'seller',
+      senderName: shop?.name ? `${sellerName} (${shop.name})` : sellerName,
+      text: cleanText,
+      createdAt: new Date(),
+    };
+
+    if (!ticket) {
+      ticket = await SupportTicket.create({
+        userRole: 'seller',
+        customer: req.user._id,
+        shop: shop?._id || null,
+        customerSnapshot: snapshot,
+        topic: String(topic || 'Seller Support').trim() || 'Seller Support',
+        status: 'open',
+        messages: [newMsg],
+        lastMessageAt: new Date(),
+        lastMessageBy: 'seller',
+        unreadForAdmin: 1,
+        unreadForCustomer: 0,
+      });
+    } else {
+      ticket.userRole = 'seller';
+      if (shop?._id) ticket.shop = shop._id;
+      ticket.customerSnapshot = snapshot;
+      if (topic && String(topic).trim()) {
+        ticket.topic = String(topic).trim();
+      }
+      ticket.status = 'open';
+      ticket.messages.push(newMsg);
+      ticket.lastMessageAt = new Date();
+      ticket.lastMessageBy = 'seller';
+      ticket.unreadForAdmin = (ticket.unreadForAdmin || 0) + 1;
+      ticket.unreadForCustomer = 0;
+      await ticket.save();
+    }
+
+    const populated = await SupportTicket.findById(ticket._id)
+      .populate('customer', 'name email phone addresses createdAt isActive')
+      .populate('shop', 'name phone address city pincode isOpen isApproved deliveryMode');
+    const enriched = await enrichTicketForAdmin(populated);
+    const savedMsg = populated.messages[populated.messages.length - 1];
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to('admin_support').emit('supportMessageFromCustomer', {
+        ticketId: populated._id,
+        message: savedMsg,
+        ticket: enriched,
+      });
+      io.to(`support_${populated._id}`).emit('supportNewMessage', {
+        ticketId: populated._id,
+        message: savedMsg,
+        ticket: populated,
+      });
+    }
+
+    res.status(201).json({
+      success: true,
+      ticket: populated,
+      message: savedMsg,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Mark seller's unread support solutions as read
+// @route   POST /api/seller/support/read
+// @access  Private (Seller only)
+exports.markSellerSupportRead = async (req, res, next) => {
+  try {
+    const ticket = await SupportTicket.findOne({ customer: req.user._id, userRole: 'seller' }).sort({
+      updatedAt: -1,
+    });
+    if (ticket && ticket.unreadForCustomer > 0) {
+      ticket.unreadForCustomer = 0;
+      await ticket.save();
+    }
+    res.json({ success: true, ticket: ticket || null });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // @desc    Get all customer support tickets with full customer details (Admin)
 // @route   GET /api/admin/support
 // @access  Private (Admin only)
@@ -225,6 +373,7 @@ exports.getAllSupportTickets = async (req, res, next) => {
   try {
     const tickets = await SupportTicket.find({})
       .populate('customer', 'name email phone addresses createdAt isActive')
+      .populate('shop', 'name phone address city pincode isOpen isApproved deliveryMode')
       .sort({ lastMessageAt: -1 });
 
     const enriched = await Promise.all(tickets.map((t) => enrichTicketForAdmin(t)));
@@ -253,7 +402,8 @@ exports.replyToSupportTicket = async (req, res, next) => {
     }
 
     const ticket = await SupportTicket.findById(ticketId)
-      .populate('customer', 'name email phone addresses createdAt isActive');
+      .populate('customer', 'name email phone addresses createdAt isActive')
+      .populate('shop', 'name phone address city pincode isOpen isApproved deliveryMode');
     if (!ticket) {
       return res.status(404).json({ success: false, message: 'Support ticket not found.' });
     }
@@ -290,6 +440,19 @@ exports.replyToSupportTicket = async (req, res, next) => {
           message: savedMsg,
           ticket: enriched,
         });
+        io.to(`seller_${cid}`).emit('supportReplyReceived', {
+          ticketId: ticket._id,
+          message: savedMsg,
+          ticket: enriched,
+        });
+      }
+      if (ticket.shop?._id || ticket.shop) {
+        const sid = ticket.shop._id || ticket.shop;
+        io.to(`shop_${sid}`).emit('supportReplyReceived', {
+          ticketId: ticket._id,
+          message: savedMsg,
+          ticket: enriched,
+        });
       }
       if (ticket.guestSessionId) {
         io.to(`support_guest_${ticket.guestSessionId}`).emit('supportReplyReceived', {
@@ -320,7 +483,8 @@ exports.updateSupportTicketStatus = async (req, res, next) => {
     const { status, markReadOnly } = req.body || {};
 
     const ticket = await SupportTicket.findById(ticketId)
-      .populate('customer', 'name email phone addresses createdAt isActive');
+      .populate('customer', 'name email phone addresses createdAt isActive')
+      .populate('shop', 'name phone address city pincode isOpen isApproved deliveryMode');
     if (!ticket) {
       return res.status(404).json({ success: false, message: 'Support ticket not found.' });
     }

@@ -72,6 +72,14 @@ io.on('connection', (socket) => {
     console.log(`[Socket.io] Socket ${socket.id} joined customer room: customer_${customerId}`);
   });
 
+  // Join seller user room (for seller support replies)
+  socket.on('joinSeller', (sellerId) => {
+    if (sellerId) {
+      socket.join(`seller_${sellerId}`);
+      console.log(`[Socket.io] Socket ${socket.id} joined seller room: seller_${sellerId}`);
+    }
+  });
+
   // Join delivery partners broadcast room
   socket.on('joinDeliveryPartner', () => {
     socket.join('delivery_partners');

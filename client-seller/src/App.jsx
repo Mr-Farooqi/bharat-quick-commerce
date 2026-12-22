@@ -8,17 +8,24 @@ import Inventory from './pages/Inventory';
 import StoreSettings from './pages/StoreSettings';
 import Sidebar from './components/Sidebar';
 import Navbar from './components/Navbar';
+import SellerBottomNavigation from './components/SellerBottomNavigation';
+import SellerSupportModal from './components/SellerSupportModal';
 import AppUpdatePopup from './components/AppUpdatePopup';
 import SellerAndroidAppPopup from './components/SellerAndroidAppPopup';
-import { LayoutDashboard, Boxes, Store } from 'lucide-react';
 
 const SellerApp = () => {
   const { user, loading } = useAuth();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showSupportModal, setShowSupportModal] = useState(false);
+  const [unreadSupportCount, setUnreadSupportCount] = useState(0);
 
   useEffect(() => {
     const handleBack = () => {
+      if (showSupportModal) {
+        setShowSupportModal(false);
+        return true;
+      }
       if (mobileMenuOpen) {
         setMobileMenuOpen(false);
         return true;
@@ -35,7 +42,7 @@ const SellerApp = () => {
         delete window.__bharatHandleBack;
       }
     };
-  }, [activeTab, mobileMenuOpen]);
+  }, [activeTab, mobileMenuOpen, showSupportModal]);
 
   if (loading) {
     return (
@@ -67,12 +74,6 @@ const SellerApp = () => {
 
   const currentMeta = titles[activeTab] || titles.dashboard;
 
-  const mobileNavItems = [
-    { id: 'dashboard', label: 'Orders', icon: LayoutDashboard },
-    { id: 'inventory', label: 'Inventory', icon: Boxes },
-    { id: 'settings', label: 'Store', icon: Store },
-  ];
-
   return (
     <SocketProvider>
       <div className="flex min-h-[100dvh] bg-[#F1F5F9]">
@@ -81,6 +82,8 @@ const SellerApp = () => {
           setActiveTab={setActiveTab}
           mobileMenuOpen={mobileMenuOpen}
           setMobileMenuOpen={setMobileMenuOpen}
+          onOpenSupport={() => setShowSupportModal(true)}
+          unreadSupportCount={unreadSupportCount}
         />
         <div className="flex-1 flex flex-col min-w-0">
           <Navbar
@@ -88,39 +91,27 @@ const SellerApp = () => {
             subtitle={currentMeta.subtitle}
             onOpenMobileMenu={() => setMobileMenuOpen(true)}
           />
-          <main className="flex-1 overflow-y-auto pb-24 md:pb-8">
+          <main className="flex-1 overflow-y-auto pb-28">
             {activeTab === 'dashboard' && <Dashboard />}
             {activeTab === 'inventory' && <Inventory />}
             {activeTab === 'settings' && <StoreSettings />}
           </main>
 
-          {/* Sleek Floating Pill Bottom Navigation for Mobile */}
-          <nav
-            aria-label="Seller Navigation"
-            className="md:hidden fixed bottom-2.5 inset-x-3 z-40 bg-[#0B0F19]/95 backdrop-blur-xl border border-white/10 rounded-2xl px-2 py-1.5 flex items-center justify-around shadow-[0_12px_30px_rgba(15,23,42,0.35)]"
-          >
-            {mobileNavItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={`flex-1 flex flex-col items-center gap-0.5 py-1.5 px-2 rounded-xl transition-all cursor-pointer active:scale-95 ${
-                    isActive
-                      ? 'bg-emerald-500 text-white font-black shadow-md shadow-emerald-500/25'
-                      : 'text-slate-400 hover:text-white font-semibold'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span className="text-[10px] leading-tight">{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
+          {/* Customer-App Style Floating Pill Bottom Navigation + Purple Support Circle */}
+          <SellerBottomNavigation
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            onOpenSupport={() => setShowSupportModal(true)}
+            unreadSupportCount={unreadSupportCount}
+          />
         </div>
       </div>
+
+      <SellerSupportModal
+        isOpen={showSupportModal}
+        onClose={() => setShowSupportModal(false)}
+        onUnreadChange={setUnreadSupportCount}
+      />
     </SocketProvider>
   );
 };

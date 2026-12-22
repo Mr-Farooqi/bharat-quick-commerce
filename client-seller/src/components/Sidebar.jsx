@@ -6,12 +6,20 @@ import {
   LogOut,
   ChevronRight,
   X,
-  ShieldCheck
+  ShieldCheck,
+  Headphones
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSellerConfig } from '../context/SellerConfigContext';
 
-const Sidebar = ({ activeTab, setActiveTab, mobileMenuOpen, setMobileMenuOpen }) => {
+const Sidebar = ({
+  activeTab,
+  setActiveTab,
+  mobileMenuOpen,
+  setMobileMenuOpen,
+  onOpenSupport,
+  unreadSupportCount = 0,
+}) => {
   const { logout, user, shop } = useAuth();
   const { sellerLogoUrl } = useSellerConfig();
 
@@ -112,6 +120,26 @@ const Sidebar = ({ activeTab, setActiveTab, mobileMenuOpen, setMobileMenuOpen })
               </button>
             );
           })}
+          {onOpenSupport && (
+            <button
+              type="button"
+              onClick={() => {
+                if (setMobileMenuOpen) setMobileMenuOpen(false);
+                onOpenSupport();
+              }}
+              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] text-violet-200 font-semibold hover:bg-violet-500/20 hover:text-white transition-all cursor-pointer mt-2 border border-violet-500/25"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Headphones className="w-4 h-4 shrink-0 text-violet-400" />
+                <span className="truncate">Customer Support</span>
+              </div>
+              {unreadSupportCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-black">
+                  {unreadSupportCount}
+                </span>
+              )}
+            </button>
+          )}
         </nav>
       </div>
 
