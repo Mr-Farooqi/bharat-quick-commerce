@@ -40,7 +40,7 @@ const STATUS_BAR = {
   cancelled: 'bg-rose-500',
 };
 
-const Dashboard = () => {
+const Dashboard = ({ onOpenSelfDeliver, onSelfDeliverCountChange }) => {
   const { shop, refreshShop } = useAuth();
   const { incomingOrder, setIncomingOrder, stopLoudAlert } = useSocket();
   const [orders, setOrders] = useState([]);
@@ -57,8 +57,12 @@ const Dashboard = () => {
         api.get('/seller/orders'),
         api.get('/seller/stats'),
       ]);
-      setOrders(orderRes.data.orders || []);
+      const list = orderRes.data.orders || [];
+      setOrders(list);
       setStats(statRes.data.stats || {});
+      onSelfDeliverCountChange?.(
+        list.filter((o) => o.deliveryMode === 'self' && o.status === 'out_for_delivery').length
+      );
     } catch (err) {
       console.error('Failed to fetch seller orders:', err);
     } finally {
@@ -72,15 +76,21 @@ const Dashboard = () => {
     return () => clearInterval(interval);
   }, []);
 
-  const handleUpdateStatus = async (orderId, newStatus) => {
+  const handleUpdateStatus = async (orderId, newStatus, orderMeta = null) => {
     setActionLoading(orderId);
     setNotice(null);
     stopLoudAlert?.();
     try {
       await api.put(`/seller/orders/${orderId}/status`, { status: newStatus });
-      fetchOrdersAndStats();
+      await fetchOrdersAndStats();
       if (incomingOrder && incomingOrder.orderId === orderId) {
         setIncomingOrder(null);
+      }
+      if (newStatus === 'out_for_delivery' && orderMeta?.deliveryMode === 'self') {
+        setNotice({
+          type: 'self_moved',
+          text: `Order #${orderMeta.orderNumber || ''} packed & moved to Self Deliver tab!`,
+        });
       }
     } catch (err) {
       setNotice({ type: 'error', text: err.response?.data?.message || 'Failed to update order' });
@@ -89,9 +99,11 @@ const Dashboard = () => {
     }
   };
 
-  const activeCount = orders.filter((o) =>
-    ['placed', 'confirmed', 'packing', 'ready_for_pickup', 'out_for_delivery'].includes(o.status)
-  ).length;
+  const isInActiveOrdersQueue = (o) =>
+    ['placed', 'confirmed', 'packing', 'ready_for_pickup', 'out_for_delivery'].includes(o.status) &&
+    !(o.deliveryMode === 'self' && o.status === 'out_for_delivery');
+
+  const activeCount = orders.filter(isInActiveOrdersQueue).length;
   const newCount = orders.filter((o) => ['placed', 'confirmed'].includes(o.status)).length;
   const packingCount = orders.filter((o) => o.status === 'packing').length;
   const deliveredCount = orders.filter((o) => o.status === 'delivered').length;
@@ -101,7 +113,7 @@ const Dashboard = () => {
       filter === 'all'
         ? true
         : filter === 'active'
-          ? ['placed', 'confirmed', 'packing', 'ready_for_pickup', 'out_for_delivery'].includes(o.status)
+          ? isInActiveOrdersQueue(o)
           : filter === 'new'
             ? ['placed', 'confirmed'].includes(o.status)
             : o.status === filter;
@@ -154,11 +166,31 @@ const Dashboard = () => {
   return (
     <div className="p-3.5 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 max-w-7xl mx-auto">
       {notice && (
-        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center justify-between gap-3">
+        <div
+          className={`p-3.5 rounded-2xl border text-xs font-bold flex items-center justify-between gap-3 ${
+            notice.type === 'self_moved'
+              ? 'bg-purple-50 border-purple-200 text-purple-900'
+              : 'bg-rose-50 border-rose-200 text-rose-800'
+          }`}
+        >
           <span>{notice.text}</span>
-          <button type="button" onClick={() => setNotice(null)} className="p-1 cursor-pointer">
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {notice.type === 'self_moved' && onOpenSelfDeliver && (
+              <button
+                type="button"
+                onClick={() => {
+                  setNotice(null);
+                  onOpenSelfDeliver();
+                }}
+                className="px-3 py-1 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-black cursor-pointer"
+              >
+                Open Self Deliver →
+              </button>
+            )}
+            <button type="button" onClick={() => setNotice(null)} className="p-1 cursor-pointer">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -613,7 +645,7 @@ const Dashboard = () => {
                           <button
                             type="button"
                             disabled={actionLoading === ord._id}
-                            onClick={() => handleUpdateStatus(ord._id, 'out_for_delivery')}
+                            onClick={() => handleUpdateStatus(ord._id, 'out_for_delivery', ord)}
                             className="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-black text-xs rounded-2xl shadow-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95 transition-all"
                           >
                             <Truck className="w-4 h-4" />

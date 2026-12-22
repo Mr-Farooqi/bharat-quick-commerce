@@ -27,6 +27,31 @@ const OrdersNavIcon = () => (
   </svg>
 );
 
+const SelfDeliverNavIcon = () => (
+  <svg viewBox="0 0 36 36" className="w-7 h-7 sm:w-8 sm:h-8" fill="none">
+    <rect
+      x="6"
+      y="10"
+      width="16"
+      height="13"
+      rx="2.5"
+      fill="#DDD6FE"
+      stroke="#1E293B"
+      strokeWidth="2.1"
+    />
+    <path
+      d="M22 14H26.8C27.6 14 28.3 14.4 28.7 15.1L30.5 18.2V23H22V14Z"
+      fill="#FFFFFF"
+      stroke="#1E293B"
+      strokeWidth="2.1"
+      strokeLinejoin="round"
+    />
+    <circle cx="12" cy="25.5" r="3" fill="#FACC15" stroke="#1E293B" strokeWidth="2.1" />
+    <circle cx="26" cy="25.5" r="3" fill="#FACC15" stroke="#1E293B" strokeWidth="2.1" />
+    <path d="M10.5 16.5H17.5" stroke="#1E293B" strokeWidth="2" strokeLinecap="round" />
+  </svg>
+);
+
 const InventoryNavIcon = () => (
   <svg viewBox="0 0 36 36" className="w-7 h-7 sm:w-8 sm:h-8" fill="none">
     <circle cx="12.5" cy="12.5" r="4.5" fill="#FFFFFF" stroke="#1E293B" strokeWidth="2.2" />
@@ -91,9 +116,11 @@ const SellerBottomNavigation = ({
   setActiveTab,
   onOpenSupport,
   unreadSupportCount = 0,
+  selfDeliverCount = 0,
 }) => {
   const navItems = [
     { id: 'dashboard', label: 'Orders', Icon: OrdersNavIcon },
+    { id: 'self_deliver', label: 'Self Deliver', Icon: SelfDeliverNavIcon, badgeCount: selfDeliverCount },
     { id: 'inventory', label: 'Inventory', Icon: InventoryNavIcon },
     { id: 'settings', label: 'Store', Icon: StoreNavIcon, activeRose: true },
   ];
@@ -101,19 +128,19 @@ const SellerBottomNavigation = ({
   return (
     <nav
       aria-label="Seller Bottom Navigation"
-      className="fixed bottom-2.5 sm:bottom-4 inset-x-0 z-40 px-2.5 sm:px-4 flex items-center justify-center pointer-events-none select-none"
+      className="fixed bottom-2.5 sm:bottom-4 inset-x-0 z-40 px-2 sm:px-4 flex items-center justify-center pointer-events-none select-none"
     >
-      <div className="flex items-center gap-2 max-w-full">
-        {/* Main Rounded White Pill matching Customer App */}
+      <div className="flex items-center gap-1.5 sm:gap-2 max-w-full">
+        {/* Main Rounded White Pill matching Customer App (4 tabs + right purple support circle) */}
         <div className="pointer-events-auto bg-white/95 backdrop-blur-xl rounded-full p-1 sm:p-1.5 shadow-[0_10px_30px_rgba(15,23,42,0.16)] border border-slate-200/90 flex items-center gap-0.5 sm:gap-1">
-          {navItems.map(({ id, label, Icon, activeRose }) => {
+          {navItems.map(({ id, label, Icon, activeRose, badgeCount }) => {
             const isActive = activeTab === id;
             return (
               <button
                 key={id}
                 type="button"
                 onClick={() => setActiveTab(id)}
-                className={`relative flex flex-col items-center justify-center rounded-full px-4 sm:px-6 py-1.5 transition-all cursor-pointer active:scale-95 min-w-[74px] sm:min-w-[92px] ${
+                className={`relative flex flex-col items-center justify-center rounded-full px-2 sm:px-3.5 py-1.5 transition-all cursor-pointer active:scale-95 min-w-[62px] sm:min-w-[78px] ${
                   isActive
                     ? activeRose
                       ? 'bg-rose-50 text-rose-800 font-black'
@@ -121,6 +148,11 @@ const SellerBottomNavigation = ({
                     : 'text-slate-700 hover:bg-slate-50 font-bold'
                 }`}
               >
+                {badgeCount > 0 && (
+                  <span className="absolute top-0.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-purple-600 text-white text-[8.5px] font-black flex items-center justify-center border border-white shadow-xs">
+                    {badgeCount > 9 ? '9+' : badgeCount}
+                  </span>
+                )}
                 <Icon />
                 <span className="text-[9.5px] sm:text-[11px] leading-tight mt-0.5 tracking-tight whitespace-nowrap">
                   {label}

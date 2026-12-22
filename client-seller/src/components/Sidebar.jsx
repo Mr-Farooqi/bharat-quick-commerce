@@ -7,7 +7,8 @@ import {
   ChevronRight,
   X,
   ShieldCheck,
-  Headphones
+  Headphones,
+  Truck
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSellerConfig } from '../context/SellerConfigContext';
@@ -19,12 +20,19 @@ const Sidebar = ({
   setMobileMenuOpen,
   onOpenSupport,
   unreadSupportCount = 0,
+  selfDeliverCount = 0,
 }) => {
   const { logout, user, shop } = useAuth();
   const { sellerLogoUrl } = useSellerConfig();
 
   const menuItems = [
     { id: 'dashboard', label: 'Live Orders Terminal', icon: LayoutDashboard, pill: 'Live' },
+    {
+      id: 'self_deliver',
+      label: 'Self Deliver',
+      icon: Truck,
+      pill: selfDeliverCount > 0 ? String(selfDeliverCount) : null,
+    },
     { id: 'inventory', label: 'Inventory & Pricing', icon: Boxes },
     { id: 'settings', label: 'Store Profile & Radius', icon: Store },
   ];

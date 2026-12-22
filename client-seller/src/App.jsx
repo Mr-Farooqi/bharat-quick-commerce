@@ -3,8 +3,10 @@ import { Capacitor } from '@capacitor/core';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SellerConfigProvider } from './context/SellerConfigContext';
 import { SocketProvider } from './context/SocketContext';
+import api from './api';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
+import SelfDelivery from './pages/SelfDelivery';
 import Inventory from './pages/Inventory';
 import StoreSettings from './pages/StoreSettings';
 import Sidebar from './components/Sidebar';
@@ -28,7 +30,21 @@ const SellerApp = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showSupportModal, setShowSupportModal] = useState(false);
   const [unreadSupportCount, setUnreadSupportCount] = useState(0);
+  const [selfDeliverCount, setSelfDeliverCount] = useState(0);
   const isNativeApp = checkIsNativeSellerApp();
+
+  useEffect(() => {
+    if (!user?._id) return;
+    api
+      .get('/seller/orders')
+      .then((res) => {
+        const list = Array.isArray(res.data?.orders) ? res.data.orders : [];
+        setSelfDeliverCount(
+          list.filter((o) => o.deliveryMode === 'self' && o.status === 'out_for_delivery').length
+        );
+      })
+      .catch(() => {});
+  }, [user?._id]);
 
   useEffect(() => {
     const handleBack = () => {
@@ -72,6 +88,10 @@ const SellerApp = () => {
       title: 'Store Terminal & Live Orders',
       subtitle: 'Real-time order packing, rider status & instant payouts',
     },
+    self_deliver: {
+      title: 'Self Delivery Queue',
+      subtitle: 'Packed orders ready for store staff delivery to customer',
+    },
     inventory: {
       title: 'Inventory & Pricing',
       subtitle: 'Manage shelf availability, prices & stock units',
@@ -96,6 +116,7 @@ const SellerApp = () => {
             setMobileMenuOpen={setMobileMenuOpen}
             onOpenSupport={() => setShowSupportModal(true)}
             unreadSupportCount={unreadSupportCount}
+            selfDeliverCount={selfDeliverCount}
           />
         )}
         <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
@@ -105,7 +126,15 @@ const SellerApp = () => {
             onOpenMobileMenu={!isNativeApp ? () => setMobileMenuOpen(true) : null}
           />
           <main className={`flex-1 overflow-y-auto overscroll-y-contain ${isNativeApp ? 'pb-28' : 'pb-8'}`}>
-            {activeTab === 'dashboard' && <Dashboard />}
+            {activeTab === 'dashboard' && (
+              <Dashboard
+                onOpenSelfDeliver={() => setActiveTab('self_deliver')}
+                onSelfDeliverCountChange={setSelfDeliverCount}
+              />
+            )}
+            {activeTab === 'self_deliver' && (
+              <SelfDelivery onSelfDeliverCountChange={setSelfDeliverCount} />
+            )}
             {activeTab === 'inventory' && <Inventory />}
             {activeTab === 'settings' && <StoreSettings />}
           </main>
@@ -117,6 +146,7 @@ const SellerApp = () => {
               setActiveTab={setActiveTab}
               onOpenSupport={() => setShowSupportModal(true)}
               unreadSupportCount={unreadSupportCount}
+              selfDeliverCount={selfDeliverCount}
             />
           )}
         </div>
