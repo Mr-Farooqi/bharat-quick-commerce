@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SellerConfigProvider } from './context/SellerConfigContext';
 import { SocketProvider } from './context/SocketContext';
@@ -13,12 +14,21 @@ import SellerSupportModal from './components/SellerSupportModal';
 import AppUpdatePopup from './components/AppUpdatePopup';
 import SellerAndroidAppPopup from './components/SellerAndroidAppPopup';
 
+const checkIsNativeSellerApp = () => {
+  try {
+    return Capacitor.isNativePlatform() || Boolean(window.BharatAndroid);
+  } catch {
+    return false;
+  }
+};
+
 const SellerApp = () => {
   const { user, loading } = useAuth();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showSupportModal, setShowSupportModal] = useState(false);
   const [unreadSupportCount, setUnreadSupportCount] = useState(0);
+  const isNativeApp = checkIsNativeSellerApp();
 
   useEffect(() => {
     const handleBack = () => {
@@ -77,33 +87,38 @@ const SellerApp = () => {
   return (
     <SocketProvider>
       <div className="flex min-h-[100dvh] bg-[#F1F5F9]">
-        <Sidebar
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
-          mobileMenuOpen={mobileMenuOpen}
-          setMobileMenuOpen={setMobileMenuOpen}
-          onOpenSupport={() => setShowSupportModal(true)}
-          unreadSupportCount={unreadSupportCount}
-        />
+        {/* Browser (Web): Side Navigation only */}
+        {!isNativeApp && (
+          <Sidebar
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            mobileMenuOpen={mobileMenuOpen}
+            setMobileMenuOpen={setMobileMenuOpen}
+            onOpenSupport={() => setShowSupportModal(true)}
+            unreadSupportCount={unreadSupportCount}
+          />
+        )}
         <div className="flex-1 flex flex-col min-w-0">
           <Navbar
             title={currentMeta.title}
             subtitle={currentMeta.subtitle}
-            onOpenMobileMenu={() => setMobileMenuOpen(true)}
+            onOpenMobileMenu={!isNativeApp ? () => setMobileMenuOpen(true) : null}
           />
-          <main className="flex-1 overflow-y-auto pb-28">
+          <main className={`flex-1 overflow-y-auto ${isNativeApp ? 'pb-28' : 'pb-8'}`}>
             {activeTab === 'dashboard' && <Dashboard />}
             {activeTab === 'inventory' && <Inventory />}
             {activeTab === 'settings' && <StoreSettings />}
           </main>
 
-          {/* Customer-App Style Floating Pill Bottom Navigation + Purple Support Circle */}
-          <SellerBottomNavigation
-            activeTab={activeTab}
-            setActiveTab={setActiveTab}
-            onOpenSupport={() => setShowSupportModal(true)}
-            unreadSupportCount={unreadSupportCount}
-          />
+          {/* Native APK: Customer-App Style Floating Bottom Navigation only */}
+          {isNativeApp && (
+            <SellerBottomNavigation
+              activeTab={activeTab}
+              setActiveTab={setActiveTab}
+              onOpenSupport={() => setShowSupportModal(true)}
+              unreadSupportCount={unreadSupportCount}
+            />
+          )}
         </div>
       </div>
 

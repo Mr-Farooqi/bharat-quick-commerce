@@ -37,14 +37,16 @@ const Navbar = ({ title, subtitle, onOpenMobileMenu }) => {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl px-3.5 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-2.5 shadow-xs">
       <div className="flex items-center gap-2.5 min-w-0">
-        <button
-          type="button"
-          onClick={onOpenMobileMenu}
-          className="p-2 -ml-1 text-slate-700 hover:text-slate-950 rounded-xl md:hidden cursor-pointer hover:bg-slate-100 transition-colors shrink-0"
-          title="Open Menu"
-        >
-          <Menu className="w-5 h-5" />
-        </button>
+        {onOpenMobileMenu && (
+          <button
+            type="button"
+            onClick={onOpenMobileMenu}
+            className="p-2 -ml-1 text-slate-700 hover:text-slate-950 rounded-xl md:hidden cursor-pointer hover:bg-slate-100 transition-colors shrink-0"
+            title="Open Menu"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+        )}
 
         <div className="min-w-0">
           <h1 className="text-sm sm:text-lg font-black text-slate-900 tracking-tight truncate">

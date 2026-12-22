@@ -101,7 +101,7 @@ const SellerBottomNavigation = ({
   return (
     <nav
       aria-label="Seller Bottom Navigation"
-      className="fixed bottom-2.5 sm:bottom-4 inset-x-0 md:left-64 z-40 px-2.5 sm:px-4 flex items-center justify-center pointer-events-none select-none"
+      className="fixed bottom-2.5 sm:bottom-4 inset-x-0 z-40 px-2.5 sm:px-4 flex items-center justify-center pointer-events-none select-none"
     >
       <div className="flex items-center gap-2 max-w-full">
         {/* Main Rounded White Pill matching Customer App */}
