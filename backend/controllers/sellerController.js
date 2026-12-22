@@ -218,6 +218,13 @@ exports.updateOrderStatus = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
 
+    if (status === 'delivered' && order.deliveryMode !== 'self') {
+      return res.status(403).json({
+        success: false,
+        message: 'Partner fleet orders can only be marked delivered by the assigned rider.',
+      });
+    }
+
     order.status = status;
     order.statusHistory.push({
       status,
