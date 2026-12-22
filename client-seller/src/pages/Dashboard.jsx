@@ -14,8 +14,6 @@ import {
   Phone,
   Boxes,
   RefreshCw,
-  Store,
-  Bike,
   X,
   Bell,
   Volume2
@@ -98,17 +96,6 @@ const Dashboard = () => {
         setNotifPermissionOk(res === 'granted');
       }
     } catch {}
-  };
-
-  const handleToggleDeliveryMode = async () => {
-    if (!shop?._id) return;
-    const newMode = shop?.deliveryMode === 'self' ? 'delivery_partner' : 'self';
-    try {
-      await api.put('/seller/shop', { deliveryMode: newMode });
-      if (refreshShop) refreshShop();
-    } catch (err) {
-      setNotice({ type: 'error', text: err.response?.data?.message || 'Failed to toggle delivery mode' });
-    }
   };
 
   const fetchOrdersAndStats = async () => {
@@ -393,60 +380,6 @@ const Dashboard = () => {
             </div>
           );
         })}
-      </div>
-
-      {/* Delivery Mode Quick Banner */}
-      <div
-        className={`p-4 sm:p-5 rounded-2xl border flex flex-col md:flex-row items-start md:items-center justify-between gap-4 ${
-          shop?.deliveryMode === 'self'
-            ? 'bg-amber-50/70 border-amber-200'
-            : 'bg-indigo-50/70 border-indigo-200'
-        }`}
-      >
-        <div className="flex items-start sm:items-center gap-3">
-          <div
-            className={`w-11 h-11 rounded-2xl flex items-center justify-center text-white shadow-xs shrink-0 ${
-              shop?.deliveryMode === 'self' ? 'bg-amber-500' : 'bg-indigo-600'
-            }`}
-          >
-            {shop?.deliveryMode === 'self' ? <Store className="w-5 h-5" /> : <Bike className="w-5 h-5" />}
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">
-                Delivery Mode:
-              </span>
-              <span
-                className={`text-[10px] px-2.5 py-0.5 rounded-full font-black uppercase ${
-                  shop?.deliveryMode === 'self'
-                    ? 'bg-amber-200 text-amber-950'
-                    : 'bg-indigo-200 text-indigo-950'
-                }`}
-              >
-                {shop?.deliveryMode === 'self' ? 'Self Delivery (Store Staff)' : 'Partner Rider Fleet'}
-              </span>
-            </div>
-            <p className="text-xs text-slate-600 mt-1">
-              {shop?.deliveryMode === 'self'
-                ? 'Your store staff directly handles pickup and customer delivery.'
-                : 'Orders automatically broadcast to nearby active BharatBasket riders.'}
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleToggleDeliveryMode}
-          className={`w-full md:w-auto px-4 py-2.5 rounded-xl text-xs font-black transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer shrink-0 ${
-            shop?.deliveryMode === 'self'
-              ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
-              : 'bg-amber-600 hover:bg-amber-700 text-white'
-          }`}
-        >
-          <span>
-            Switch to {shop?.deliveryMode === 'self' ? 'Partner Fleet' : 'Self Delivery'}
-          </span>
-        </button>
       </div>
 
       {/* Live Order Queue Section */}
