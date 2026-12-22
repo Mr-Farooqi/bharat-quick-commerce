@@ -132,8 +132,30 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public boolean isBatteryOptimizationIgnored() {
+            return SellerNotificationHelper.isBatteryOptimizationIgnored(getApplicationContext());
+        }
+
+        @JavascriptInterface
+        public void openBatterySettings() {
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                    startActivity(intent);
+                } catch (Exception ignored) {
+                    try {
+                        Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                        fallback.setData(android.net.Uri.parse("package:" + getPackageName()));
+                        startActivity(fallback);
+                    } catch (Exception ignored2) {}
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void setSellerSession(final String token, final String shopId) {
             SellerNotificationHelper.saveSellerSession(getApplicationContext(), token, shopId);
+            SellerNotificationHelper.startMonitorService(getApplicationContext());
             SellerNotificationHelper.scheduleBackgroundJob(getApplicationContext());
             SellerNotificationHelper.scheduleQuickAlarm(getApplicationContext(), 25000L);
             new Thread(() -> SellerNotificationHelper.fetchAndAlertNewOrdersSync(getApplicationContext())).start();
@@ -142,6 +164,7 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void clearSellerSession() {
             SellerNotificationHelper.clearSellerSession(getApplicationContext());
+            SellerNotificationHelper.stopMonitorService(getApplicationContext());
         }
 
         @JavascriptInterface
@@ -431,6 +454,9 @@ public class MainActivity extends BridgeActivity {
         try {
             startService(new Intent(this, SellerTaskWatchService.class));
         } catch (Exception ignored) {}
+        if (SellerNotificationHelper.hasSellerSession(this)) {
+            SellerNotificationHelper.startMonitorService(this);
+        }
         SellerNotificationHelper.scheduleBackgroundJob(this);
         SellerNotificationHelper.scheduleQuickAlarm(this, 25000L);
         startAliveOrderPoller();
@@ -457,6 +483,9 @@ public class MainActivity extends BridgeActivity {
         try {
             startService(new Intent(this, SellerTaskWatchService.class));
         } catch (Exception ignored) {}
+        if (SellerNotificationHelper.hasSellerSession(this)) {
+            SellerNotificationHelper.startMonitorService(this);
+        }
         SellerNotificationHelper.scheduleQuickAlarm(getApplicationContext(), 25000L);
         new Thread(() -> SellerNotificationHelper.fetchAndAlertNewOrdersSync(getApplicationContext())).start();
     }

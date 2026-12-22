@@ -11,7 +11,9 @@ public class SellerBootReceiver extends BroadcastReceiver {
         if (context == null || intent == null) return;
         final String action = intent.getAction();
         if (!Intent.ACTION_BOOT_COMPLETED.equals(action)
-                && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+                && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
+                && !"android.intent.action.QUICKBOOT_POWERON".equals(action)
+                && !"com.htc.intent.action.QUICKBOOT_POWERON".equals(action)) {
             return;
         }
 
@@ -20,9 +22,12 @@ public class SellerBootReceiver extends BroadcastReceiver {
         new Thread(() -> {
             try {
                 SellerNotificationHelper.ensureChannel(appContext);
-                SellerNotificationHelper.scheduleBackgroundJob(appContext);
-                SellerNotificationHelper.scheduleQuickAlarm(appContext, 20000L);
-                SellerNotificationHelper.fetchAndAlertNewOrdersSync(appContext, 7000, 8000);
+                if (SellerNotificationHelper.hasSellerSession(appContext)) {
+                    SellerNotificationHelper.startMonitorService(appContext);
+                    SellerNotificationHelper.scheduleBackgroundJob(appContext);
+                    SellerNotificationHelper.scheduleQuickAlarm(appContext, 15000L);
+                    SellerNotificationHelper.fetchAndAlertNewOrdersSync(appContext, 7000, 8000);
+                }
             } catch (Exception ignored) {
             } finally {
                 pendingResult.finish();

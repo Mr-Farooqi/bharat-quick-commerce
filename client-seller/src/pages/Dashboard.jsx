@@ -51,6 +51,14 @@ const Dashboard = () => {
     } catch {}
     return true;
   });
+  const [batteryOptOk, setBatteryOptOk] = useState(() => {
+    try {
+      if (typeof window !== 'undefined' && window.BharatAndroid?.isBatteryOptimizationIgnored) {
+        return Boolean(window.BharatAndroid.isBatteryOptimizationIgnored());
+      }
+    } catch {}
+    return true;
+  });
 
   useEffect(() => {
     const syncPerm = () => {
@@ -59,6 +67,9 @@ const Dashboard = () => {
           setNotifPermissionOk(Boolean(window.BharatAndroid.areNotificationsEnabled()));
         } else if (typeof window !== 'undefined' && 'Notification' in window) {
           setNotifPermissionOk(Notification.permission === 'granted');
+        }
+        if (typeof window !== 'undefined' && window.BharatAndroid?.isBatteryOptimizationIgnored) {
+          setBatteryOptOk(Boolean(window.BharatAndroid.isBatteryOptimizationIgnored()));
         }
       } catch {}
     };
@@ -69,6 +80,12 @@ const Dashboard = () => {
       document.removeEventListener('visibilitychange', syncPerm);
     };
   }, []);
+
+  const handleOpenBatterySettings = () => {
+    try {
+      window.BharatAndroid?.openBatterySettings?.();
+    } catch {}
+  };
 
   const handleEnableNotifications = async () => {
     try {
@@ -252,34 +269,44 @@ const Dashboard = () => {
       {/* Loud Order Alert Permission & Sound Test Strip */}
       <div
         className={`p-3.5 sm:p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-          notifPermissionOk
-            ? 'bg-emerald-50/70 border-emerald-200'
-            : 'bg-rose-50 border-rose-200'
+          !notifPermissionOk
+            ? 'bg-rose-50 border-rose-200'
+            : !batteryOptOk
+              ? 'bg-amber-50 border-amber-200'
+              : 'bg-emerald-50/70 border-emerald-200'
         }`}
       >
         <div className="flex items-center gap-3">
           <div
             className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-              notifPermissionOk ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white animate-pulse'
+              !notifPermissionOk
+                ? 'bg-rose-600 text-white animate-pulse'
+                : !batteryOptOk
+                  ? 'bg-amber-500 text-slate-950'
+                  : 'bg-emerald-600 text-white'
             }`}
           >
             <Bell className="w-5 h-5" />
           </div>
           <div>
             <p className="text-xs font-black text-slate-900">
-              {notifPermissionOk
-                ? 'Loud Order Alert Active (Open, Locked & Background)'
-                : 'Allow Notification Permission for Loud Order Alerts!'}
+              {!notifPermissionOk
+                ? 'Allow Notification Permission for Loud Order Alerts!'
+                : !batteryOptOk
+                  ? 'Set Battery to Unrestricted for Closed & Reboot Alarms'
+                  : 'Loud Order Alert Active (Open, Locked, Closed & After Reboot)'}
             </p>
             <p className="text-[11px] text-slate-600">
-              {notifPermissionOk
-                ? 'New orders trigger a loud multi-beep alarm & notification bar alert.'
-                : 'Tap Enable Alerts so customer orders ring loudly even when phone is locked.'}
+              {!notifPermissionOk
+                ? 'Tap Enable Alerts so customer orders ring loudly even when phone is locked.'
+                : !batteryOptOk
+                  ? 'Tap Battery Settings -> select BharatBasket Seller -> Unrestricted so alarm rings even after closing app or phone restart.'
+                  : 'Background order monitor service & loud multi-beep alarm are ready 24/7.'}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
           {!notifPermissionOk && (
             <button
               type="button"
@@ -287,6 +314,15 @@ const Dashboard = () => {
               className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer"
             >
               Enable Alerts
+            </button>
+          )}
+          {notifPermissionOk && !batteryOptOk && (
+            <button
+              type="button"
+              onClick={handleOpenBatterySettings}
+              className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black cursor-pointer"
+            >
+              Battery Settings
             </button>
           )}
           <button

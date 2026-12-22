@@ -26,6 +26,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
@@ -47,6 +48,7 @@ import org.json.JSONObject;
 public final class SellerNotificationHelper {
 
     public static final String CHANNEL_ID = "bharatbasket_seller_orders_v1";
+    public static final String MONITOR_CHANNEL_ID = "bharatbasket_seller_monitor_v1";
     private static final String PREFS_NAME = "bb_seller_notif_prefs";
     private static final String KEY_SEEN_ORDER_IDS = "seen_order_ids";
     private static final String KEY_SELLER_TOKEN = "seller_token";
@@ -54,7 +56,9 @@ public final class SellerNotificationHelper {
     private static final String KEY_SESSION_START_MS = "seller_session_start_ms";
     private static final String ORDERS_ENDPOINT = "https://bharat-backend-ccd0.onrender.com/api/seller/orders?status=placed";
 
+    private static final Object FETCH_LOCK = new Object();
     private static MediaPlayer activePlayer = null;
+    private static PowerManager.WakeLock activeWakeLock = null;
     private static final Handler mainHandler = new Handler(Looper.getMainLooper());
     private static final Runnable stopAlarmRunnable = SellerNotificationHelper::stopLoudOrderAlarm;
 
@@ -118,6 +122,49 @@ public final class SellerNotificationHelper {
                 channel.setSound(soundUri, audioAttrs);
                 manager.createNotificationChannel(channel);
             }
+            if (manager.getNotificationChannel(MONITOR_CHANNEL_ID) == null) {
+                NotificationChannel monitorChannel = new NotificationChannel(
+                        MONITOR_CHANNEL_ID,
+                        "Live Order Listener (Background)",
+                        NotificationManager.IMPORTANCE_LOW
+                );
+                monitorChannel.setDescription("Keeps BharatBasket Seller listening for new orders even when closed or locked.");
+                monitorChannel.setSound(null, null);
+                monitorChannel.enableVibration(false);
+                monitorChannel.setShowBadge(false);
+                manager.createNotificationChannel(monitorChannel);
+            }
+        }
+    }
+
+    public static void startMonitorService(Context context) {
+        if (context == null || !hasSellerSession(context)) return;
+        Context appContext = context.getApplicationContext();
+        ensureChannel(appContext);
+        try {
+            Intent serviceIntent = new Intent(appContext, SellerOrderMonitorService.class);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                appContext.startForegroundService(serviceIntent);
+            } else {
+                appContext.startService(serviceIntent);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    public static void stopMonitorService(Context context) {
+        if (context == null) return;
+        try {
+            context.getApplicationContext().stopService(new Intent(context.getApplicationContext(), SellerOrderMonitorService.class));
+        } catch (Exception ignored) {}
+    }
+
+    public static boolean isBatteryOptimizationIgnored(Context context) {
+        if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
+        try {
+            PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            return pm == null || pm.isIgnoringBatteryOptimizations(context.getPackageName());
+        } catch (Exception ignored) {
+            return true;
         }
     }
 
@@ -189,6 +236,16 @@ public final class SellerNotificationHelper {
 
     public static void playLoudOrderAlarm(final Context context) {
         if (context == null) return;
+        try {
+            PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                if (activeWakeLock == null) {
+                    activeWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bharatbasket:order_alarm_lock");
+                    activeWakeLock.setReferenceCounted(false);
+                }
+                activeWakeLock.acquire(10000L);
+            }
+        } catch (Exception ignored) {}
         mainHandler.post(() -> {
             stopLoudOrderAlarmInternal();
             try {
@@ -247,6 +304,11 @@ public final class SellerNotificationHelper {
             } catch (Exception ignored) {}
             activePlayer = null;
         }
+        try {
+            if (activeWakeLock != null && activeWakeLock.isHeld()) {
+                activeWakeLock.release();
+            }
+        } catch (Exception ignored) {}
     }
 
     public static void stopLoudOrderAlarm() {
@@ -387,74 +449,76 @@ public final class SellerNotificationHelper {
 
     public static boolean fetchAndAlertNewOrdersSync(Context context, int connectTimeoutMs, int readTimeoutMs) {
         if (context == null) return false;
-        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        String token = prefs.getString(KEY_SELLER_TOKEN, "");
-        if (token == null || token.trim().isEmpty()) {
-            return true;
-        }
-        long sessionStartMs = prefs.getLong(KEY_SESSION_START_MS, 0L);
-        long cutoffMs = sessionStartMs > 0
-                ? (sessionStartMs - 120000L)
-                : (System.currentTimeMillis() - 2L * 60L * 60L * 1000L);
-
-        ensureChannel(context);
-
-        HttpURLConnection conn = null;
-        try {
-            URL url = new URL(ORDERS_ENDPOINT);
-            conn = (HttpURLConnection) url.openConnection();
-            conn.setRequestMethod("GET");
-            conn.setConnectTimeout(connectTimeoutMs);
-            conn.setReadTimeout(readTimeoutMs);
-            conn.setRequestProperty("Authorization", "Bearer " + token.trim());
-            conn.setRequestProperty("User-Agent", "BharatBasket-Seller-Android-Worker");
-
-            int code = conn.getResponseCode();
-            if (code >= 200 && code < 300) {
-                StringBuilder sb = new StringBuilder();
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        sb.append(line);
-                    }
-                }
-
-                JSONObject json = new JSONObject(sb.toString());
-                JSONArray arr = json.optJSONArray("orders");
-                if (arr != null && arr.length() > 0) {
-                    boolean alertedThisCycle = false;
-                    for (int i = 0; i < arr.length(); i++) {
-                        JSONObject o = arr.optJSONObject(i);
-                        if (o == null) continue;
-                        String id = o.optString("_id", "");
-                        if (id.isEmpty() || hasSeenOrder(context, id)) continue;
-
-                        long createdAtMs = o.optLong("createdAtMs", 0L);
-                        if (createdAtMs > 0 && createdAtMs < cutoffMs) {
-                            markOrderSeen(context, id);
-                            continue;
-                        }
-
-                        if (!alertedThisCycle) {
-                            String orderNum = o.optString("orderNumber", "NEW");
-                            JSONObject custObj = o.optJSONObject("customer");
-                            String custName = custObj != null ? custObj.optString("name", "Customer") : "Customer";
-                            String totalAmt = String.valueOf(o.opt("totalAmount"));
-                            int itemsCount = o.optInt("itemsCount", 1);
-                            showOrderAlertNotification(context, id, orderNum, custName, totalAmt, itemsCount, false);
-                            alertedThisCycle = true;
-                        } else {
-                            markOrderSeen(context, id);
-                        }
-                    }
-                }
+        synchronized (FETCH_LOCK) {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String token = prefs.getString(KEY_SELLER_TOKEN, "");
+            if (token == null || token.trim().isEmpty()) {
                 return true;
             }
-            return code == 401 || code == 403;
-        } catch (Exception ignored) {
-            return false;
-        } finally {
-            if (conn != null) conn.disconnect();
+            long sessionStartMs = prefs.getLong(KEY_SESSION_START_MS, 0L);
+            long cutoffMs = sessionStartMs > 0
+                    ? (sessionStartMs - 120000L)
+                    : (System.currentTimeMillis() - 2L * 60L * 60L * 1000L);
+
+            ensureChannel(context);
+
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL(ORDERS_ENDPOINT);
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("GET");
+                conn.setConnectTimeout(connectTimeoutMs);
+                conn.setReadTimeout(readTimeoutMs);
+                conn.setRequestProperty("Authorization", "Bearer " + token.trim());
+                conn.setRequestProperty("User-Agent", "BharatBasket-Seller-Android-Worker");
+
+                int code = conn.getResponseCode();
+                if (code >= 200 && code < 300) {
+                    StringBuilder sb = new StringBuilder();
+                    try (BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()))) {
+                        String line;
+                        while ((line = reader.readLine()) != null) {
+                            sb.append(line);
+                        }
+                    }
+
+                    JSONObject json = new JSONObject(sb.toString());
+                    JSONArray arr = json.optJSONArray("orders");
+                    if (arr != null && arr.length() > 0) {
+                        boolean alertedThisCycle = false;
+                        for (int i = 0; i < arr.length(); i++) {
+                            JSONObject o = arr.optJSONObject(i);
+                            if (o == null) continue;
+                            String id = o.optString("_id", "");
+                            if (id.isEmpty() || hasSeenOrder(context, id)) continue;
+
+                            long createdAtMs = o.optLong("createdAtMs", 0L);
+                            if (createdAtMs > 0 && createdAtMs < cutoffMs) {
+                                markOrderSeen(context, id);
+                                continue;
+                            }
+
+                            if (!alertedThisCycle) {
+                                String orderNum = o.optString("orderNumber", "NEW");
+                                JSONObject custObj = o.optJSONObject("customer");
+                                String custName = custObj != null ? custObj.optString("name", "Customer") : "Customer";
+                                String totalAmt = String.valueOf(o.opt("totalAmount"));
+                                int itemsCount = o.optInt("itemsCount", 1);
+                                showOrderAlertNotification(context, id, orderNum, custName, totalAmt, itemsCount, false);
+                                alertedThisCycle = true;
+                            } else {
+                                markOrderSeen(context, id);
+                            }
+                        }
+                    }
+                    return true;
+                }
+                return code == 401 || code == 403;
+            } catch (Exception ignored) {
+                return false;
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
         }
     }
 }

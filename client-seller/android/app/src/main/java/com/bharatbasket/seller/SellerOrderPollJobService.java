@@ -9,6 +9,7 @@ public class SellerOrderPollJobService extends JobService {
     public boolean onStartJob(final JobParameters params) {
         new Thread(() -> {
             try {
+                SellerNotificationHelper.startMonitorService(getApplicationContext());
                 SellerNotificationHelper.fetchAndAlertNewOrdersSync(getApplicationContext());
             } finally {
                 jobFinished(params, false);

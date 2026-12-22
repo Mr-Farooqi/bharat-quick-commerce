@@ -19,6 +19,7 @@ public class SellerOrderAlarmReceiver extends BroadcastReceiver {
             return;
         }
 
+        SellerNotificationHelper.startMonitorService(appContext);
         final PendingResult pendingResult = goAsync();
         new Thread(() -> {
             try {

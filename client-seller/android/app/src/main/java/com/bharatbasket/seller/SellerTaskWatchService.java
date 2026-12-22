@@ -21,9 +21,12 @@ public class SellerTaskWatchService extends Service {
     public void onTaskRemoved(Intent rootIntent) {
         Context appContext = getApplicationContext();
         SellerNotificationHelper.ensureChannel(appContext);
-        SellerNotificationHelper.scheduleBackgroundJob(appContext);
-        SellerNotificationHelper.scheduleImmediateJob(appContext);
-        SellerNotificationHelper.scheduleQuickAlarm(appContext, 10000L);
+        if (SellerNotificationHelper.hasSellerSession(appContext)) {
+            SellerNotificationHelper.startMonitorService(appContext);
+            SellerNotificationHelper.scheduleBackgroundJob(appContext);
+            SellerNotificationHelper.scheduleImmediateJob(appContext);
+            SellerNotificationHelper.scheduleQuickAlarm(appContext, 6000L);
+        }
         stopSelf();
         super.onTaskRemoved(rootIntent);
     }
