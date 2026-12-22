@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { io } from 'socket.io-client';
 import api from '../api';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import {
   ShoppingBag,
@@ -12,50 +14,116 @@ import {
   CheckCircle2,
   AlertCircle,
   RefreshCw,
-  Receipt
+  Receipt,
+  Package,
+  Bike,
+  Check
 } from 'lucide-react';
-
-const STATUS_META = {
-  placed: {
-    label: 'Placed',
-    badge: 'bg-blue-50 text-blue-700 border-blue-200',
-    dot: 'bg-blue-500',
-  },
-  confirmed: {
-    label: 'Confirmed',
-    badge: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-    dot: 'bg-indigo-500',
-  },
-  packing: {
-    label: 'Packing',
-    badge: 'bg-amber-50 text-amber-800 border-amber-200',
-    dot: 'bg-amber-500',
-  },
-  ready_for_pickup: {
-    label: 'Ready for Pickup',
-    badge: 'bg-cyan-50 text-cyan-800 border-cyan-200',
-    dot: 'bg-cyan-500',
-  },
-  out_for_delivery: {
-    label: 'Out for Delivery',
-    badge: 'bg-purple-50 text-purple-700 border-purple-200',
-    dot: 'bg-purple-500',
-  },
-  delivered: {
-    label: 'Delivered',
-    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    dot: 'bg-emerald-500',
-  },
-  cancelled: {
-    label: 'Cancelled',
-    badge: 'bg-rose-50 text-rose-700 border-rose-200',
-    dot: 'bg-rose-500',
-  },
-};
 
 const ACTIVE_STATUSES = new Set(['placed', 'confirmed', 'packing', 'ready_for_pickup', 'out_for_delivery']);
 
+const MILESTONES = [
+  { key: 'placed', label: 'Placed' },
+  { key: 'packing', label: 'Packing' },
+  { key: 'ready', label: 'Ready' },
+  { key: 'onway', label: 'On Way' },
+  { key: 'delivered', label: 'Delivered' },
+];
+
+function getOrderProgressMeta(ord, nowMs) {
+  const status = String(ord?.status || 'placed');
+  const createdMs = ord?.createdAt ? new Date(ord.createdAt).getTime() : nowMs;
+  const elapsedMins = Math.max(0, Math.floor((nowMs - createdMs) / 60000));
+
+  if (status === 'cancelled') {
+    return {
+      isCancelled: true,
+      isDelivered: false,
+      stepIdx: 0,
+      percent: 100,
+      locationText: 'Ye order cancel kar diya gaya hai',
+      etaText: 'Cancelled',
+      barClass: 'bg-rose-500',
+      etaClass: 'bg-rose-50 text-rose-700 border-rose-200',
+    };
+  }
+
+  if (status === 'delivered') {
+    return {
+      isCancelled: false,
+      isDelivered: true,
+      stepIdx: 4,
+      percent: 100,
+      locationText: 'Order safely aapke address par deliver ho gaya hai',
+      etaText: 'Delivered',
+      barClass: 'bg-gradient-to-r from-emerald-500 to-[#0c831f]',
+      etaClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    };
+  }
+
+  if (status === 'out_for_delivery') {
+    const etaMin = Math.max(3, Math.min(8, 8 - Math.floor(elapsedMins / 3)));
+    return {
+      isCancelled: false,
+      isDelivered: false,
+      stepIdx: 3,
+      percent: 84,
+      locationText:
+        ord?.deliveryMode === 'self'
+          ? 'Store staff aapka order lekar raste me hai'
+          : 'Delivery partner aapke doorstep ke raste me hai',
+      etaText: `${etaMin} mins me delivery`,
+      barClass: 'bg-gradient-to-r from-emerald-500 via-teal-500 to-purple-600',
+      etaClass: 'bg-purple-50 text-purple-800 border-purple-200',
+    };
+  }
+
+  if (status === 'ready_for_pickup') {
+    const etaMin = Math.max(5, Math.min(10, 10 - Math.floor(elapsedMins / 2)));
+    return {
+      isCancelled: false,
+      isDelivered: false,
+      stepIdx: 2,
+      percent: 64,
+      locationText: 'Order pack hokar dispatch ke liye bilkul ready hai',
+      etaText: `${etaMin} mins me delivery`,
+      barClass: 'bg-gradient-to-r from-amber-400 via-emerald-500 to-cyan-600',
+      etaClass: 'bg-cyan-50 text-cyan-800 border-cyan-200',
+    };
+  }
+
+  if (status === 'packing') {
+    const etaMin = Math.max(7, Math.min(12, 12 - Math.floor(elapsedMins / 2)));
+    return {
+      isCancelled: false,
+      isDelivered: false,
+      stepIdx: 1,
+      percent: 42,
+      locationText: 'Store par aapka samaan pack ho raha hai',
+      etaText: `${etaMin} mins me delivery`,
+      barClass: 'bg-gradient-to-r from-amber-400 to-emerald-500',
+      etaClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    };
+  }
+
+  const etaMin = Math.max(9, Math.min(15, 15 - Math.floor(elapsedMins / 2)));
+  return {
+    isCancelled: false,
+    isDelivered: false,
+    stepIdx: 0,
+    percent: status === 'confirmed' ? 24 : 18,
+    locationText:
+      status === 'confirmed'
+        ? 'Store ne order accept kar liya hai, packing shuru hone wali hai'
+        : 'Order store par pahunch gaya hai, confirmation pending hai',
+    etaText: `${etaMin} mins me delivery`,
+    barClass: 'bg-gradient-to-r from-blue-500 to-emerald-500',
+    etaClass: 'bg-blue-50 text-blue-700 border-blue-200',
+  };
+}
+
 const MyOrders = ({ onBack, onTrackOrder, refreshKey = 0 }) => {
+  const { user } = useAuth();
   const { cartItems, activeShop: cartActiveShop, mergeOrderIntoCart } = useCart();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -64,6 +132,7 @@ const MyOrders = ({ onBack, onTrackOrder, refreshKey = 0 }) => {
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'active' | 'delivered'
   const [repeatingOrderId, setRepeatingOrderId] = useState(null);
   const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', text: string }
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const fetchOrders = async (isManualRefresh = false) => {
     if (isManualRefresh) setRefreshing(true);
@@ -81,7 +150,42 @@ const MyOrders = ({ onBack, onTrackOrder, refreshKey = 0 }) => {
 
   useEffect(() => {
     fetchOrders();
+    const pollTimer = setInterval(() => {
+      fetchOrders(false);
+    }, 8000);
+    const clockTimer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 30000);
+    return () => {
+      clearInterval(pollTimer);
+      clearInterval(clockTimer);
+    };
   }, [refreshKey]);
+
+  useEffect(() => {
+    if (!user?._id) return;
+    const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
+    const socket = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
+    socket.on('connect', () => {
+      socket.emit('joinCustomer', user._id);
+      orders
+        .filter((o) => ACTIVE_STATUSES.has(o.status))
+        .forEach((o) => socket.emit('joinOrder', o._id));
+    });
+    socket.on('orderStatusUpdated', (data) => {
+      if (!data?.orderId) return;
+      setOrders((prev) =>
+        prev.map((o) =>
+          String(o._id) === String(data.orderId)
+            ? { ...o, status: data.status || o.status, deliveryPartner: data.deliveryPartner || o.deliveryPartner }
+            : o
+        )
+      );
+    });
+    return () => {
+      socket.disconnect();
+    };
+  }, [user?._id, orders.length]);
 
   const counts = useMemo(() => {
     let active = 0;
@@ -330,11 +434,7 @@ const MyOrders = ({ onBack, onTrackOrder, refreshKey = 0 }) => {
       ) : (
         <div className="space-y-3.5">
           {orderedList.map((ord, idx) => {
-            const meta = STATUS_META[ord.status] || {
-              label: String(ord.status || 'Placed').replace(/_/g, ' '),
-              badge: 'bg-slate-100 text-slate-700 border-slate-200',
-              dot: 'bg-slate-400',
-            };
+            const progress = getOrderProgressMeta(ord, nowMs);
             const seqNumber = idx + 1;
             const totalQty = (ord.items || []).reduce((acc, it) => acc + Number(it.quantity || 1), 0);
             const isRepeating = repeatingOrderId === ord._id;
@@ -344,7 +444,7 @@ const MyOrders = ({ onBack, onTrackOrder, refreshKey = 0 }) => {
                 key={ord._id}
                 className="bg-white rounded-3xl border border-slate-200/90 overflow-hidden shadow-[0_2px_12px_rgba(15,23,42,0.04)] hover:shadow-[0_10px_24px_rgba(15,23,42,0.08)] transition-all"
               >
-                {/* Top Card Header: Sequence # + Order Number + Status + Date */}
+                {/* Top Card Header: Sequence # + Order Number + Date (Status pill removed) */}
                 <div className="px-4 sm:px-5 pt-4 pb-3 bg-slate-50/70 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
@@ -354,17 +454,9 @@ const MyOrders = ({ onBack, onTrackOrder, refreshKey = 0 }) => {
                       #{seqNumber}
                     </span>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-black text-slate-900 text-xs sm:text-sm tracking-tight">
-                          {ord.orderNumber}
-                        </span>
-                        <span
-                          className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-extrabold uppercase border ${meta.badge}`}
-                        >
-                          <span className={`w-1.5 h-1.5 rounded-full ${meta.dot}`} />
-                          <span>{meta.label}</span>
-                        </span>
-                      </div>
+                      <span className="font-black text-slate-900 text-xs sm:text-sm tracking-tight block">
+                        {ord.orderNumber}
+                      </span>
                       <p className="text-[11px] text-slate-500 font-medium flex items-center gap-1 mt-0.5">
                         <Clock className="w-3 h-3 text-slate-400 shrink-0" />
                         <span>
@@ -395,6 +487,84 @@ const MyOrders = ({ onBack, onTrackOrder, refreshKey = 0 }) => {
                       </span>
                     )}
                   </div>
+                </div>
+
+                {/* Live Delivery Progress Bar & ETA Strip */}
+                <div className="px-4 sm:px-5 py-3.5 bg-gradient-to-b from-slate-50/50 to-white border-b border-slate-100 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                          progress.isCancelled
+                            ? 'bg-rose-500'
+                            : progress.isDelivered
+                              ? 'bg-emerald-500'
+                              : 'bg-emerald-500 animate-pulse'
+                        }`}
+                      />
+                      <p className="text-xs font-extrabold text-slate-900 leading-snug">
+                        {progress.locationText}
+                      </p>
+                    </div>
+
+                    <span
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black border shrink-0 ${progress.etaClass}`}
+                    >
+                      {progress.isDelivered ? (
+                        <CheckCircle2 className="w-3 h-3" />
+                      ) : progress.isCancelled ? (
+                        <AlertCircle className="w-3 h-3" />
+                      ) : (
+                        <Bike className="w-3 h-3" />
+                      )}
+                      <span>{progress.etaText}</span>
+                    </span>
+                  </div>
+
+                  {/* Animated Progress Track */}
+                  {!progress.isCancelled && (
+                    <div className="space-y-1.5">
+                      <div className="w-full h-2.5 rounded-full bg-slate-200/80 overflow-hidden">
+                        <div
+                          style={{ width: `${progress.percent}%` }}
+                          className={`h-full rounded-full transition-all duration-500 ${progress.barClass} ${
+                            !progress.isDelivered ? 'animate-pulse' : ''
+                          }`}
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-5 gap-1 pt-0.5">
+                        {MILESTONES.map((ms, mIdx) => {
+                          const done = progress.isDelivered || mIdx < progress.stepIdx;
+                          const current = !progress.isDelivered && mIdx === progress.stepIdx;
+                          return (
+                            <div key={ms.key} className="flex flex-col items-center text-center">
+                              <span
+                                className={`w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-black transition-all ${
+                                  done
+                                    ? 'bg-[#0c831f] text-white'
+                                    : current
+                                      ? 'bg-amber-400 text-slate-950 ring-2 ring-amber-300/60'
+                                      : 'bg-slate-200 text-slate-400'
+                                }`}
+                              >
+                                {done ? <Check className="w-2.5 h-2.5 stroke-[3]" /> : mIdx + 1}
+                              </span>
+                              <span
+                                className={`text-[9px] mt-0.5 leading-tight truncate max-w-full ${
+                                  done || current
+                                    ? 'font-extrabold text-slate-800'
+                                    : 'font-semibold text-slate-400'
+                                }`}
+                              >
+                                {ms.label}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Items List Strip */}

@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Clock,
   Package,
+  PackageCheck,
   Bike,
   Sparkles,
   MapPin,
@@ -13,10 +14,11 @@ import {
 } from 'lucide-react';
 
 const steps = [
-  { key: 'placed', label: 'Order Placed', desc: 'Received by dark store', icon: Clock },
+  { key: 'placed', label: 'Order Placed', desc: 'Received by store', icon: Clock },
   { key: 'confirmed', label: 'Confirmed', desc: 'Store accepted order', icon: CheckCircle2 },
-  { key: 'packing', label: 'Packing Items', desc: 'Store staff preparing eco-friendly bag', icon: Package },
-  { key: 'out_for_delivery', label: 'Out for Delivery', desc: 'Rider on the way in 10-15 mins', icon: Bike },
+  { key: 'packing', label: 'Packing Items', desc: 'Store staff packing your items', icon: Package },
+  { key: 'ready_for_pickup', label: 'Ready to Dispatch', desc: 'Packed & ready for delivery', icon: PackageCheck },
+  { key: 'out_for_delivery', label: 'Out for Delivery', desc: 'On the way to your address', icon: Bike },
   { key: 'delivered', label: 'Delivered', desc: 'Delivered safely at your door', icon: Sparkles },
 ];
 
@@ -49,7 +51,18 @@ const OrderTrackingModal = ({ order, onClose }) => {
 
   if (!currentOrder) return null;
 
-  const currentStepIndex = steps.findIndex((s) => s.key === currentOrder.status);
+  const rawIdx = steps.findIndex((s) => s.key === currentOrder.status);
+  const currentStepIndex = rawIdx >= 0 ? rawIdx : 0;
+  const progressPercent = Math.round(((currentStepIndex + 1) / steps.length) * 100);
+  const etaMinsMap = {
+    placed: '12–15 mins',
+    confirmed: '10–14 mins',
+    packing: '8–12 mins',
+    ready_for_pickup: '6–10 mins',
+    out_for_delivery: '3–7 mins',
+    delivered: 'Delivered',
+  };
+  const etaDisplay = etaMinsMap[currentOrder.status] || '10–15 mins';
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
@@ -66,7 +79,7 @@ const OrderTrackingModal = ({ order, onClose }) => {
         <div className="flex items-center gap-2 mb-1">
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
           <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600">
-            Live Quick-Delivery Tracking
+            Live Quick-Delivery Tracking • ETA: {etaDisplay}
           </span>
         </div>
         <h3 className="text-xl font-black text-slate-900 tracking-tight">
@@ -75,6 +88,20 @@ const OrderTrackingModal = ({ order, onClose }) => {
         <p className="text-xs text-slate-500 mt-0.5">
           Delivering from <strong className="text-slate-700">{currentOrder.shop?.name || 'Local Dark Store'}</strong>
         </p>
+
+        {/* Top Progress Bar */}
+        <div className="mt-4 space-y-1.5">
+          <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-700">
+            <span>Delivery Progress</span>
+            <span className="text-emerald-700">{progressPercent}%</span>
+          </div>
+          <div className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+            <div
+              style={{ width: `${progressPercent}%` }}
+              className="h-full rounded-full bg-gradient-to-r from-amber-400 via-emerald-500 to-[#0c831f] transition-all duration-500"
+            />
+          </div>
+        </div>
 
         {/* Live Stepper */}
         <div className="my-6 p-5 rounded-2xl bg-slate-50 border border-slate-200/80">
