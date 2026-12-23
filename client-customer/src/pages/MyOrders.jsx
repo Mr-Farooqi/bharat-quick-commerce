@@ -3,6 +3,7 @@ import { io } from 'socket.io-client';
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import DeliveryRoadTracker from '../components/DeliveryRoadTracker';
 import {
   ShoppingBag,
   ArrowLeft,
@@ -15,20 +16,10 @@ import {
   AlertCircle,
   RefreshCw,
   Receipt,
-  Package,
-  Bike,
-  Check
+  Bike
 } from 'lucide-react';
 
 const ACTIVE_STATUSES = new Set(['placed', 'confirmed', 'packing', 'ready_for_pickup', 'out_for_delivery']);
-
-const MILESTONES = [
-  { key: 'placed', label: 'Placed' },
-  { key: 'packing', label: 'Packing' },
-  { key: 'ready', label: 'Ready' },
-  { key: 'onway', label: 'On Way' },
-  { key: 'delivered', label: 'Delivered' },
-];
 
 function getOrderProgressMeta(ord, nowMs) {
   const status = String(ord?.status || 'placed');
@@ -67,13 +58,12 @@ function getOrderProgressMeta(ord, nowMs) {
       isCancelled: false,
       isDelivered: false,
       stepIdx: 3,
-      percent: 84,
+      percent: 80,
       locationText:
         ord?.deliveryMode === 'self'
           ? 'Store staff aapka order lekar raste me hai'
           : 'Delivery partner aapke doorstep ke raste me hai',
       etaText: `${etaMin} mins me delivery`,
-      barClass: 'bg-gradient-to-r from-emerald-500 via-teal-500 to-purple-600',
       etaClass: 'bg-purple-50 text-purple-800 border-purple-200',
     };
   }
@@ -84,10 +74,9 @@ function getOrderProgressMeta(ord, nowMs) {
       isCancelled: false,
       isDelivered: false,
       stepIdx: 2,
-      percent: 64,
+      percent: 58,
       locationText: 'Order pack hokar dispatch ke liye bilkul ready hai',
       etaText: `${etaMin} mins me delivery`,
-      barClass: 'bg-gradient-to-r from-amber-400 via-emerald-500 to-cyan-600',
       etaClass: 'bg-cyan-50 text-cyan-800 border-cyan-200',
     };
   }
@@ -98,10 +87,9 @@ function getOrderProgressMeta(ord, nowMs) {
       isCancelled: false,
       isDelivered: false,
       stepIdx: 1,
-      percent: 42,
+      percent: 38,
       locationText: 'Store par aapka samaan pack ho raha hai',
       etaText: `${etaMin} mins me delivery`,
-      barClass: 'bg-gradient-to-r from-amber-400 to-emerald-500',
       etaClass: 'bg-amber-50 text-amber-800 border-amber-200',
     };
   }
@@ -111,13 +99,12 @@ function getOrderProgressMeta(ord, nowMs) {
     isCancelled: false,
     isDelivered: false,
     stepIdx: 0,
-    percent: status === 'confirmed' ? 24 : 18,
+    percent: status === 'confirmed' ? 18 : 10,
     locationText:
       status === 'confirmed'
         ? 'Store ne order accept kar liya hai, packing shuru hone wali hai'
         : 'Order store par pahunch gaya hai, confirmation pending hai',
     etaText: `${etaMin} mins me delivery`,
-    barClass: 'bg-gradient-to-r from-blue-500 to-emerald-500',
     etaClass: 'bg-blue-50 text-blue-700 border-blue-200',
   };
 }
@@ -521,49 +508,14 @@ const MyOrders = ({ onBack, onTrackOrder, refreshKey = 0 }) => {
                     </span>
                   </div>
 
-                  {/* Animated Progress Track */}
+                  {/* Slim Road + Moving Bike Tracker */}
                   {!progress.isCancelled && (
-                    <div className="space-y-1.5">
-                      <div className="w-full h-2.5 rounded-full bg-slate-200/80 overflow-hidden">
-                        <div
-                          style={{ width: `${progress.percent}%` }}
-                          className={`h-full rounded-full transition-all duration-500 ${progress.barClass} ${
-                            !progress.isDelivered ? 'animate-pulse' : ''
-                          }`}
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-5 gap-1 pt-0.5">
-                        {MILESTONES.map((ms, mIdx) => {
-                          const done = progress.isDelivered || mIdx < progress.stepIdx;
-                          const current = !progress.isDelivered && mIdx === progress.stepIdx;
-                          return (
-                            <div key={ms.key} className="flex flex-col items-center text-center">
-                              <span
-                                className={`w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-black transition-all ${
-                                  done
-                                    ? 'bg-[#0c831f] text-white'
-                                    : current
-                                      ? 'bg-amber-400 text-slate-950 ring-2 ring-amber-300/60'
-                                      : 'bg-slate-200 text-slate-400'
-                                }`}
-                              >
-                                {done ? <Check className="w-2.5 h-2.5 stroke-[3]" /> : mIdx + 1}
-                              </span>
-                              <span
-                                className={`text-[9px] mt-0.5 leading-tight truncate max-w-full ${
-                                  done || current
-                                    ? 'font-extrabold text-slate-800'
-                                    : 'font-semibold text-slate-400'
-                                }`}
-                              >
-                                {ms.label}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
+                    <DeliveryRoadTracker
+                      percent={progress.percent}
+                      stepIdx={progress.stepIdx}
+                      isDelivered={progress.isDelivered}
+                      showMilestones
+                    />
                   )}
                 </div>
 

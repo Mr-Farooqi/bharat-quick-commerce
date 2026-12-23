@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
+import DeliveryRoadTracker from './DeliveryRoadTracker';
 import {
   CheckCircle2,
   Clock,
@@ -89,18 +90,14 @@ const OrderTrackingModal = ({ order, onClose }) => {
           Delivering from <strong className="text-slate-700">{currentOrder.shop?.name || 'Local Dark Store'}</strong>
         </p>
 
-        {/* Top Progress Bar */}
-        <div className="mt-4 space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-700">
-            <span>Delivery Progress</span>
-            <span className="text-emerald-700">{progressPercent}%</span>
-          </div>
-          <div className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
-            <div
-              style={{ width: `${progressPercent}%` }}
-              className="h-full rounded-full bg-gradient-to-r from-amber-400 via-emerald-500 to-[#0c831f] transition-all duration-500"
-            />
-          </div>
+        {/* Top Slim Road + Moving Bike Progress */}
+        <div className="mt-4">
+          <DeliveryRoadTracker
+            percent={progressPercent}
+            stepIdx={currentStepIndex}
+            isDelivered={currentOrder.status === 'delivered'}
+            showMilestones={false}
+          />
         </div>
 
         {/* Live Stepper */}
