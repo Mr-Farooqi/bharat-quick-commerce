@@ -92,7 +92,7 @@ const AdminApp = () => {
   ];
 
   return (
-    <div className="flex min-h-screen bg-[#F1F5F9]">
+    <div className="flex h-[100dvh] overflow-hidden bg-[#F4F6FA]">
       <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -100,13 +100,13 @@ const AdminApp = () => {
         setMobileMenuOpen={setMobileMenuOpen}
         supportUnread={supportUnread}
       />
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
         <Navbar
           title={currentMeta.title}
           subtitle={currentMeta.subtitle}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
-        <main className="flex-1 overflow-y-auto pb-20 md:pb-8">
+        <main className="flex-1 overflow-y-auto overscroll-y-contain pb-24 md:pb-8">
           {activeTab === 'dashboard' && <Dashboard setActiveTab={setActiveTab} />}
           {activeTab === 'shops' && <Shops />}
           {activeTab === 'categories' && <Categories />}
@@ -119,8 +119,11 @@ const AdminApp = () => {
           {activeTab === 'app_updates' && <AppUpdates />}
         </main>
 
-        {/* Bottom Navigation for Mobile Phones */}
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0B0F19]/95 backdrop-blur-xl border-t border-white/10 px-2 py-1.5 flex items-center justify-around shadow-2xl">
+        {/* Bottom Floating Dock for Mobile Phones */}
+        <nav
+          aria-label="Admin Mobile Navigation"
+          className="md:hidden fixed bottom-2.5 inset-x-2.5 z-40 bg-[#0B0F19]/95 backdrop-blur-xl border border-white/10 rounded-2xl px-1.5 py-1.5 flex items-center justify-around shadow-[0_14px_34px_rgba(15,23,42,0.38)]"
+        >
           {mobileNavItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -129,15 +132,19 @@ const AdminApp = () => {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-xl transition-all cursor-pointer ${
-                  isActive ? 'text-amber-400 font-extrabold bg-white/10' : 'text-slate-400 font-semibold'
+                className={`relative flex-1 flex flex-col items-center gap-0.5 py-1.5 px-1.5 rounded-xl transition-all cursor-pointer active:scale-95 ${
+                  isActive
+                    ? 'bg-gradient-to-b from-amber-400 to-yellow-400 text-slate-950 font-black shadow-md shadow-amber-400/20'
+                    : 'text-slate-400 hover:text-white font-semibold'
                 }`}
               >
-                <Icon className="w-4 h-4" />
-                <span className="text-[10px]">
-                  {item.label}
-                  {item.badge > 0 ? ` (${item.badge})` : ''}
-                </span>
+                {item.badge > 0 && (
+                  <span className="absolute top-0.5 right-2 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 border border-[#0B0F19] text-white text-[9px] font-black flex items-center justify-center">
+                    {item.badge > 9 ? '9+' : item.badge}
+                  </span>
+                )}
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="text-[10px] leading-tight truncate max-w-full">{item.label}</span>
               </button>
             );
           })}

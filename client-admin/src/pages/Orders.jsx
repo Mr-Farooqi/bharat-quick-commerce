@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api';
-import { ShoppingBag, Search, Clock, CheckCircle, Package, MapPin, Phone, Eye } from 'lucide-react';
+import { ShoppingBag, Search, Eye, X, Store, Phone } from 'lucide-react';
 
 const Orders = () => {
   const [orders, setOrders] = useState([]);
@@ -39,41 +39,52 @@ const Orders = () => {
     placed: 'bg-blue-50 text-blue-700 border-blue-200',
     confirmed: 'bg-indigo-50 text-indigo-700 border-indigo-200',
     packing: 'bg-amber-50 text-amber-700 border-amber-200',
+    ready_for_pickup: 'bg-cyan-50 text-cyan-800 border-cyan-200',
     out_for_delivery: 'bg-purple-50 text-purple-700 border-purple-200',
     delivered: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     cancelled: 'bg-rose-50 text-rose-700 border-rose-200',
   };
 
   return (
-    <div className="p-3 sm:p-6 md:p-8 space-y-4 sm:space-y-6">
+    <div className="p-3.5 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-4 sm:space-y-5">
       {/* Header, Filter and Search */}
-      <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-4">
+      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-4">
         <div>
           <h2 className="text-base font-extrabold text-slate-900">Platform Orders Monitor</h2>
           <p className="text-xs text-slate-500 mt-0.5">Real-time quick-commerce orders across all dark stores</p>
         </div>
 
-        <div className="relative w-full md:w-64">
+        <div className="relative w-full md:w-72">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Search order ID, user, shop..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-yellow-400"
+            className="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:bg-white focus:border-amber-400"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </div>
 
       {/* Status filter tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2">
-        {['all', 'placed', 'confirmed', 'packing', 'out_for_delivery', 'delivered', 'cancelled'].map((st) => (
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        {['all', 'placed', 'confirmed', 'packing', 'ready_for_pickup', 'out_for_delivery', 'delivered', 'cancelled'].map((st) => (
           <button
             key={st}
+            type="button"
             onClick={() => setFilter(st)}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold capitalize whitespace-nowrap transition-colors ${
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold capitalize whitespace-nowrap transition-colors cursor-pointer ${
               filter === st
-                ? 'bg-slate-900 text-yellow-400 shadow-sm'
+                ? 'bg-slate-900 text-amber-400 shadow-xs'
                 : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80'
             }`}
           >
@@ -82,10 +93,10 @@ const Orders = () => {
         ))}
       </div>
 
-      {/* Orders Table */}
+      {/* Orders Mobile Cards + Desktop Table */}
       {loading ? (
         <div className="p-12 flex justify-center">
-          <div className="w-8 h-8 border-4 border-yellow-400 border-t-transparent rounded-full animate-spin" />
+          <div className="w-8 h-8 border-4 border-amber-400 border-t-transparent rounded-full animate-spin" />
         </div>
       ) : filteredOrders.length === 0 ? (
         <div className="bg-white rounded-3xl p-12 text-center border border-slate-200/80">
@@ -94,61 +105,136 @@ const Orders = () => {
           <p className="text-xs text-slate-400 mt-1">Orders placed by customers will stream live here.</p>
         </div>
       ) : (
-        <div className="bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200/80 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                <tr>
-                  <th className="py-3.5 px-6">Order ID</th>
-                  <th className="py-3.5 px-4">Timestamp</th>
-                  <th className="py-3.5 px-4">Customer</th>
-                  <th className="py-3.5 px-4">Merchant Store</th>
-                  <th className="py-3.5 px-4">Items</th>
-                  <th className="py-3.5 px-4">Total Amount</th>
-                  <th className="py-3.5 px-4">Payment</th>
-                  <th className="py-3.5 px-4">Status</th>
-                  <th className="py-3.5 px-6 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 font-medium">
-                {filteredOrders.map((ord) => (
-                  <tr key={ord._id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3.5 px-6 font-extrabold text-slate-900">{ord.orderNumber}</td>
-                    <td className="py-3.5 px-4 text-slate-500 text-[11px]">
-                      {new Date(ord.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <div className="font-bold text-slate-900">{ord.customer?.name}</div>
-                      <div className="text-[10px] text-slate-400">{ord.customer?.phone}</div>
-                    </td>
-                    <td className="py-3.5 px-4 font-semibold text-slate-700">{ord.shop?.name}</td>
-                    <td className="py-3.5 px-4 text-slate-600 font-bold">{ord.items?.length || 0} items</td>
-                    <td className="py-3.5 px-4 font-black text-slate-900">₹{ord.totalAmount}</td>
-                    <td className="py-3.5 px-4">
-                      <span className="text-[10px] px-2 py-0.5 rounded font-extrabold uppercase bg-slate-100 text-slate-700">
-                        {ord.paymentMethod} • {ord.paymentStatus}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span className={`text-[10px] px-2.5 py-1 rounded-full font-bold uppercase border ${statusColors[ord.status] || 'bg-slate-100'}`}>
-                        {ord.status.replace(/_/g, ' ')}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-6 text-right">
-                      <button
-                        onClick={() => setSelectedOrder(ord)}
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-                        title="View Order Details"
+        <>
+          {/* Mobile & Tablet Cards */}
+          <div className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {filteredOrders.map((ord) => (
+              <div
+                key={ord._id}
+                className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="font-black text-sm text-slate-900">{ord.orderNumber}</span>
+                    <p className="text-[11px] text-slate-400 font-medium mt-0.5">
+                      {new Date(ord.createdAt).toLocaleString([], {
+                        day: '2-digit',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </p>
+                  </div>
+                  <span
+                    className={`text-[10px] px-2.5 py-1 rounded-full font-black uppercase border ${
+                      statusColors[ord.status] || 'bg-slate-100 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    {ord.status.replace(/_/g, ' ')}
+                  </span>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-slate-900 truncate">
+                      {ord.customer?.name || 'Customer'}
+                    </span>
+                    {ord.customer?.phone && (
+                      <a
+                        href={`tel:${ord.customer.phone}`}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 shrink-0"
                       >
-                        <Eye className="w-4 h-4" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                        <Phone className="w-3 h-3" />
+                        <span>{ord.customer.phone}</span>
+                      </a>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-500 flex items-center gap-1 truncate">
+                    <Store className="w-3 h-3 text-slate-400 shrink-0" />
+                    <span>{ord.shop?.name || 'Store'}</span>
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <div>
+                    <span className="font-black text-sm text-emerald-700 tabular-nums">
+                      ₹{ord.totalAmount}
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-bold ml-2 uppercase">
+                      {ord.items?.length || 0} items • {ord.paymentMethod}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOrder(ord)}
+                    className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Details</span>
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
-        </div>
+
+          {/* Desktop Table */}
+          <div className="hidden lg:block bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-xs">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200/80 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                  <tr>
+                    <th className="py-3.5 px-6">Order ID</th>
+                    <th className="py-3.5 px-4">Timestamp</th>
+                    <th className="py-3.5 px-4">Customer</th>
+                    <th className="py-3.5 px-4">Merchant Store</th>
+                    <th className="py-3.5 px-4">Items</th>
+                    <th className="py-3.5 px-4">Total Amount</th>
+                    <th className="py-3.5 px-4">Payment</th>
+                    <th className="py-3.5 px-4">Status</th>
+                    <th className="py-3.5 px-6 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 font-medium">
+                  {filteredOrders.map((ord) => (
+                    <tr key={ord._id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-3.5 px-6 font-extrabold text-slate-900">{ord.orderNumber}</td>
+                      <td className="py-3.5 px-4 text-slate-500 text-[11px]">
+                        {new Date(ord.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="font-bold text-slate-900">{ord.customer?.name}</div>
+                        <div className="text-[10px] text-slate-400">{ord.customer?.phone}</div>
+                      </td>
+                      <td className="py-3.5 px-4 font-semibold text-slate-700">{ord.shop?.name}</td>
+                      <td className="py-3.5 px-4 text-slate-600 font-bold">{ord.items?.length || 0} items</td>
+                      <td className="py-3.5 px-4 font-black text-slate-900 tabular-nums">₹{ord.totalAmount}</td>
+                      <td className="py-3.5 px-4">
+                        <span className="text-[10px] px-2 py-0.5 rounded font-extrabold uppercase bg-slate-100 text-slate-700">
+                          {ord.paymentMethod} • {ord.paymentStatus}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span className={`text-[10px] px-2.5 py-1 rounded-full font-bold uppercase border ${statusColors[ord.status] || 'bg-slate-100'}`}>
+                          {ord.status.replace(/_/g, ' ')}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-6 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedOrder(ord)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                          title="View Order Details"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
       )}
 
       {/* Order Details Modal */}

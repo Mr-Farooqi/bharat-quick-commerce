@@ -73,21 +73,22 @@ const Shops = () => {
   );
 
   return (
-    <div className="p-3 sm:p-6 md:p-8 space-y-4 sm:space-y-6">
+    <div className="p-3.5 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-4 sm:space-y-5">
       {/* Top Filter and Search bar */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-sm">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
+      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0">
           {['all', 'pending', 'approved'].map((tab) => (
             <button
               key={tab}
+              type="button"
               onClick={() => setFilter(tab)}
-              className={`px-3 sm:px-4 py-2 rounded-xl text-xs font-bold capitalize whitespace-nowrap transition-all ${
+              className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-extrabold capitalize whitespace-nowrap transition-all cursor-pointer ${
                 filter === tab
-                  ? 'bg-yellow-400 text-slate-950 shadow-sm'
+                  ? 'bg-slate-900 text-amber-400 shadow-xs'
                   : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
-              {tab === 'pending' ? 'Pending Approval ⏳' : tab}
+              {tab === 'pending' ? 'Pending Approval' : tab}
             </button>
           ))}
         </div>
@@ -99,7 +100,7 @@ const Shops = () => {
             placeholder="Search store name, city, email..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-yellow-400 transition-colors"
+            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:bg-white focus:border-amber-400 transition-colors"
           />
         </div>
       </div>
@@ -107,7 +108,7 @@ const Shops = () => {
       {/* Shops Grid */}
       {loading ? (
         <div className="p-12 flex justify-center">
-          <div className="w-8 h-8 border-4 border-yellow-400 border-t-transparent rounded-full animate-spin" />
+          <div className="w-8 h-8 border-4 border-amber-400 border-t-transparent rounded-full animate-spin" />
         </div>
       ) : filteredShops.length === 0 ? (
         <div className="bg-white rounded-3xl p-12 text-center border border-slate-200/80">
@@ -116,20 +117,22 @@ const Shops = () => {
           <p className="text-xs text-slate-400 mt-1">Try switching tabs or searching another keyword.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
           {filteredShops.map((shop) => (
             <div
               key={shop._id}
-              className="bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+              className="bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
             >
               <div>
                 {/* Shop Banner Header */}
-                <div className="h-32 bg-slate-100 relative overflow-hidden">
-                  <img
-                    src={shop.bannerImage}
-                    alt={shop.name}
-                    className="w-full h-full object-cover"
-                  />
+                <div className="h-32 bg-gradient-to-br from-slate-900 via-emerald-950 to-emerald-800 relative overflow-hidden">
+                  {shop.bannerImage && (
+                    <img
+                      src={shop.bannerImage}
+                      alt={shop.name}
+                      className="w-full h-full object-cover"
+                    />
+                  )}
                   <div className="absolute top-3 right-3 flex items-center gap-2">
                     {shop.isApproved ? (
                       <span className="px-3 py-1 rounded-full text-[10px] font-extrabold bg-emerald-500 text-white shadow-sm flex items-center gap-1">
@@ -144,8 +147,8 @@ const Shops = () => {
                 </div>
 
                 {/* Shop Info */}
-                <div className="p-6">
-                  <h3 className="font-extrabold text-base text-slate-900 tracking-tight">{shop.name}</h3>
+                <div className="p-5">
+                  <h3 className="font-extrabold text-base text-slate-900 tracking-tight truncate">{shop.name}</h3>
                   <p className="text-xs text-slate-500 mt-1 line-clamp-2">{shop.description}</p>
 
                   <div className="mt-4 space-y-2 text-xs text-slate-600">
@@ -159,7 +162,7 @@ const Shops = () => {
                     </div>
                     <div className="flex items-center gap-2 text-slate-500">
                       <Store className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                      <span>Owner: {shop.owner?.name} ({shop.owner?.email})</span>
+                      <span className="truncate">Owner: {shop.owner?.name} ({shop.owner?.email})</span>
                     </div>
                   </div>
 
@@ -169,8 +172,9 @@ const Shops = () => {
                       <span className="ml-1.5 font-extrabold text-slate-900">{shop.commissionPercent || 10}%</span>
                     </div>
                     <button
+                      type="button"
                       onClick={() => handleCommissionChange(shop._id, shop.commissionPercent)}
-                      className="text-[11px] text-yellow-600 font-bold hover:underline"
+                      className="text-[11px] text-amber-600 font-extrabold hover:underline cursor-pointer"
                     >
                       Edit %
                     </button>
@@ -182,18 +186,20 @@ const Shops = () => {
               <div className="p-4 bg-slate-50/80 border-t border-slate-100 flex items-center gap-2">
                 {!shop.isApproved ? (
                   <button
+                    type="button"
                     disabled={updatingId === shop._id}
                     onClick={() => handleUpdateStatus(shop._id, true)}
-                    className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shadow-sm disabled:opacity-50"
+                    className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shadow-xs cursor-pointer disabled:opacity-50"
                   >
                     <Check className="w-4 h-4" />
                     <span>Approve Merchant</span>
                   </button>
                 ) : (
                   <button
+                    type="button"
                     disabled={updatingId === shop._id}
                     onClick={() => handleUpdateStatus(shop._id, false)}
-                    className="flex-1 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+                    className="flex-1 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                   >
                     <XCircle className="w-4 h-4" />
                     <span>Suspend / Revoke</span>

@@ -60,81 +60,86 @@ const Sidebar = ({ activeTab, setActiveTab, mobileMenuOpen, setMobileMenuOpen, s
   };
 
   const sidebarContent = (
-    <div className="flex flex-col justify-between h-full bg-[#0B0F19]">
-      <div>
-        {/* Brand Header */}
-        <div className="px-5 py-5 border-b border-white/10 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-1 rounded-xl bg-white/5 border border-white/10 shadow-inner">
-              <img
-                src="/logo.webp"
-                alt="BharatBasket"
-                className="w-9 h-9 rounded-lg object-contain"
-              />
+    <div className="flex flex-col h-full bg-[#0B0F19]">
+      {/* Brand Header */}
+      <div className="px-5 py-4.5 border-b border-white/10 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-3">
+          <div className="p-1 rounded-xl bg-white/5 border border-white/10 shadow-inner">
+            <img
+              src="/logo.webp"
+              alt="BharatBasket"
+              className="w-9 h-9 rounded-lg object-contain"
+            />
+          </div>
+          <div>
+            <div className="font-extrabold text-base tracking-tight text-white leading-none">
+              Bharat<span className="text-amber-400 font-black">Basket</span>
             </div>
-            <div>
-              <div className="font-extrabold text-base tracking-tight text-white leading-none">
-                Bharat<span className="text-amber-400 font-black">Basket</span>
-              </div>
-              <div className="text-[10px] font-bold tracking-widest text-emerald-400 uppercase flex items-center gap-1 mt-1">
-                <ShieldCheck className="w-3 h-3" />
-                <span>Admin Console</span>
-              </div>
+            <div className="text-[10px] font-bold tracking-widest text-emerald-400 uppercase flex items-center gap-1 mt-1">
+              <ShieldCheck className="w-3 h-3" />
+              <span>Admin Console</span>
             </div>
           </div>
-          {setMobileMenuOpen && (
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(false)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 md:hidden cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          )}
         </div>
-
-        {/* Grouped Navigation */}
-        <nav className="p-3.5 space-y-5 overflow-y-auto">
-          {MENU_GROUPS.map((group) => (
-            <div key={group.title} className="space-y-1">
-              <div className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-slate-500 uppercase">
-                {group.title}
-              </div>
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleSelectTab(item.id)}
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] transition-all duration-150 cursor-pointer ${
-                      isActive
-                        ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-extrabold shadow-lg shadow-amber-400/15'
-                        : 'text-slate-300 font-semibold hover:bg-white/[0.06] hover:text-white'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-slate-950 stroke-[2.25]' : 'text-slate-400'}`} />
-                      <span className="truncate">{item.label}</span>
-                    </div>
-                    {item.pill && !isActive ? (
-                      <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-md bg-white/10 text-amber-300">
-                        {item.pill}
-                      </span>
-                    ) : (
-                      isActive && <ChevronRight className="w-4 h-4 text-slate-950 shrink-0" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </nav>
+        {setMobileMenuOpen && (
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 md:hidden cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        )}
       </div>
 
+      {/* Grouped Navigation */}
+      <nav className="flex-1 p-3.5 space-y-5 overflow-y-auto no-scrollbar">
+        {MENU_GROUPS.map((group) => (
+          <div key={group.title} className="space-y-1">
+            <div className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-slate-500 uppercase">
+              {group.title}
+            </div>
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              const hasUnreadAlert = item.id === 'support' && supportUnread > 0;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectTab(item.id)}
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] transition-all duration-150 cursor-pointer ${
+                    isActive
+                      ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-extrabold shadow-lg shadow-amber-400/15'
+                      : 'text-slate-300 font-semibold hover:bg-white/[0.06] hover:text-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-slate-950 stroke-[2.25]' : 'text-slate-400'}`} />
+                    <span className="truncate">{item.label}</span>
+                  </div>
+                  {item.pill && !isActive ? (
+                    <span
+                      className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-md ${
+                        hasUnreadAlert
+                          ? 'bg-rose-500 text-white animate-pulse'
+                          : 'bg-white/10 text-amber-300'
+                      }`}
+                    >
+                      {item.pill}
+                    </span>
+                  ) : (
+                    isActive && <ChevronRight className="w-4 h-4 text-slate-950 shrink-0" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+
       {/* Admin Profile Footer */}
-      <div className="p-3.5 border-t border-white/10">
+      <div className="p-3.5 border-t border-white/10 shrink-0">
         <div className="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-white/[0.04] border border-white/[0.07]">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="relative shrink-0">
@@ -164,7 +169,7 @@ const Sidebar = ({ activeTab, setActiveTab, mobileMenuOpen, setMobileMenuOpen, s
   return (
     <>
       {/* Desktop Persistent Sidebar */}
-      <aside className="hidden md:flex w-64 bg-[#0B0F19] text-white min-h-screen flex-col justify-between border-r border-slate-800/80 shrink-0 sticky top-0 h-screen">
+      <aside className="hidden md:flex w-64 bg-[#0B0F19] text-white h-full flex-col justify-between border-r border-slate-800/80 shrink-0">
         {sidebarContent}
       </aside>
 

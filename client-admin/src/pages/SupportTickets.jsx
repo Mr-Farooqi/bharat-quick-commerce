@@ -15,7 +15,8 @@ import {
   Clock,
   RefreshCw,
   Smartphone,
-  AlertCircle
+  AlertCircle,
+  ArrowLeft
 } from 'lucide-react';
 
 const STATUS_BADGE = {
@@ -47,6 +48,7 @@ const SupportTickets = ({ onUnreadCountChange = () => {} }) => {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState(null);
+  const [mobileShowChat, setMobileShowChat] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'open' | 'answered' | 'resolved'
   const [replyText, setReplyText] = useState('');
@@ -242,10 +244,14 @@ const SupportTickets = ({ onUnreadCountChange = () => {} }) => {
   const displayPincode = shopInfo.address?.pincode || snap.pincode || '';
 
   return (
-    <div className="p-4 sm:p-6 max-w-7xl mx-auto">
-      <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[75vh]">
-        {/* Left Pane: Ticket List */}
-        <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col bg-slate-50/50">
+    <div className="p-3.5 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+      <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[75vh]">
+        {/* Left Pane: Ticket List (hidden on mobile when chat is active) */}
+        <div
+          className={`lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-200 flex-col bg-slate-50/50 ${
+            mobileShowChat ? 'hidden lg:flex' : 'flex'
+          }`}
+        >
           <div className="p-4 border-b border-slate-200 bg-white space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -324,7 +330,10 @@ const SupportTickets = ({ onUnreadCountChange = () => {} }) => {
                   <button
                     key={t._id}
                     type="button"
-                    onClick={() => setSelectedId(t._id)}
+                    onClick={() => {
+                      setSelectedId(t._id);
+                      setMobileShowChat(true);
+                    }}
                     className={`w-full p-3.5 text-left transition-all cursor-pointer flex items-start justify-between gap-2 ${
                       isSelected ? 'bg-violet-50/90 border-l-4 border-l-violet-600' : 'hover:bg-white'
                     }`}
@@ -373,7 +382,24 @@ const SupportTickets = ({ onUnreadCountChange = () => {} }) => {
         </div>
 
         {/* Right Pane: Full Customer Details + Live Chat */}
-        <div className="lg:col-span-8 flex flex-col bg-white">
+        <div
+          className={`lg:col-span-8 flex-col bg-white ${
+            mobileShowChat ? 'flex' : 'hidden lg:flex'
+          }`}
+        >
+          {mobileShowChat && (
+            <div className="lg:hidden px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setMobileShowChat(false)}
+                className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-400 cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>All Support Tickets</span>
+              </button>
+              <span className="text-[11px] text-slate-300 font-semibold truncate">{displayName}</span>
+            </div>
+          )}
           {!activeTicket ? (
             <div className="flex-1 flex flex-col items-center justify-center p-10 text-center text-slate-400">
               <Headphones className="w-12 h-12 mb-3 opacity-35" />

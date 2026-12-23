@@ -103,7 +103,7 @@ const Notifications = () => {
   };
 
   return (
-    <div className="p-4 sm:p-6 max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <div className="p-3.5 sm:p-6 lg:p-8 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5">
       {/* Left: Compose Broadcast */}
       <div className="lg:col-span-7 space-y-4">
         <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-sm space-y-4">

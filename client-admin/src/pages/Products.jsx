@@ -77,9 +77,9 @@ const Products = () => {
   });
 
   return (
-    <div className="p-3 sm:p-6 md:p-8 space-y-4 sm:space-y-6">
+    <div className="p-3.5 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-4 sm:space-y-5">
       {/* Top Header & Search */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
         <div>
           <h2 className="text-base font-extrabold text-slate-900">Master Product Catalog</h2>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -87,8 +87,9 @@ const Products = () => {
           </p>
         </div>
         <button
+          type="button"
           onClick={() => setShowModal(true)}
-          className="w-full sm:w-auto justify-center px-4 py-2.5 bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-bold rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all"
+          className="w-full sm:w-auto justify-center px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold rounded-xl text-xs flex items-center gap-2 shadow-xs transition-all cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>Add Master Product</span>
@@ -96,12 +97,13 @@ const Products = () => {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-sm">
-        <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-1 md:pb-0">
+      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar w-full md:w-auto pb-1 md:pb-0">
           <button
+            type="button"
             onClick={() => setSelectedCat('all')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
-              selectedCat === 'all' ? 'bg-yellow-400 text-slate-950' : 'text-slate-600 hover:bg-slate-100'
+            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+              selectedCat === 'all' ? 'bg-slate-900 text-amber-400' : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
             All Categories
@@ -109,9 +111,10 @@ const Products = () => {
           {categories.map((c) => (
             <button
               key={c._id}
+              type="button"
               onClick={() => setSelectedCat(c._id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
-                selectedCat === c._id ? 'bg-yellow-400 text-slate-950' : 'text-slate-600 hover:bg-slate-100'
+              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+                selectedCat === c._id ? 'bg-slate-900 text-amber-400' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
               {c.name}

@@ -10,19 +10,20 @@ const Navbar = ({ title, subtitle, onOpenMobileMenu }) => {
   const sellerHref = isLocal ? 'http://localhost:3001' : 'https://bharat-seller.vercel.app';
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl px-4 sm:px-6 lg:px-8 py-3 sm:py-3.5 flex items-center justify-between gap-3">
-      <div className="flex items-center gap-3 min-w-0">
+    <header className="shrink-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur-xl px-3.5 sm:px-6 lg:px-8 py-3 sm:py-3.5 flex items-center justify-between gap-2.5 shadow-2xs">
+      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
         <button
           type="button"
           onClick={onOpenMobileMenu}
-          className="p-2 -ml-1.5 text-slate-600 hover:text-slate-950 rounded-xl md:hidden cursor-pointer hover:bg-slate-100 transition-colors"
+          className="p-2 -ml-1 text-slate-700 hover:text-slate-950 rounded-xl md:hidden cursor-pointer hover:bg-slate-100 transition-colors shrink-0"
           title="Open Menu"
+          aria-label="Open navigation menu"
         >
           <Menu className="w-5 h-5" />
         </button>
 
         <div className="min-w-0">
-          <h1 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight truncate">
+          <h1 className="text-sm sm:text-lg font-black text-slate-900 tracking-tight truncate">
             {title}
           </h1>
           {subtitle && (
@@ -55,9 +56,10 @@ const Navbar = ({ title, subtitle, onOpenMobileMenu }) => {
           </a>
         </div>
 
-        <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-3 py-1.5 rounded-full">
-          <Radio className="w-3.5 h-3.5 animate-pulse" />
-          <span>Live Connected</span>
+        <div className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 sm:px-3 py-1.5 rounded-full">
+          <Radio className="w-3.5 h-3.5 animate-pulse shrink-0" />
+          <span className="sm:hidden">Live</span>
+          <span className="hidden sm:inline">Live Connected</span>
         </div>
       </div>
     </header>
