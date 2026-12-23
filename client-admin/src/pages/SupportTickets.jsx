@@ -30,6 +30,19 @@ const QUICK_SOLUTIONS = [
   'Aapka order dispatch ho chuka hai aur kuch hi minutes mein aapke doorstep par pahunch jayega.',
 ];
 
+function formatAddressValue(addr) {
+  if (!addr) return '';
+  if (typeof addr === 'string') {
+    return addr === '[object Object]' ? '' : addr;
+  }
+  if (typeof addr === 'object') {
+    return [addr.fullAddress, addr.street, addr.city, addr.state]
+      .filter((v) => typeof v === 'string' && v.trim())
+      .join(', ');
+  }
+  return '';
+}
+
 const SupportTickets = ({ onUnreadCountChange = () => {} }) => {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -219,12 +232,14 @@ const SupportTickets = ({ onUnreadCountChange = () => {} }) => {
   const displayName = cust.name || snap.name || (isSellerTicket ? 'Seller Partner' : 'Guest Customer');
   const displayEmail = cust.email || snap.email || 'Not provided';
   const displayPhone = cust.phone || shopInfo.phone || snap.phone || 'Not provided';
-  const defaultAddr =
-    shopInfo.address ||
+  const shopAddrStr = formatAddressValue(shopInfo.address);
+  const custAddrStr =
     cust.addresses?.find((a) => a.isDefault)?.fullAddress ||
     cust.addresses?.[0]?.fullAddress ||
-    snap.address ||
-    'Address not shared';
+    '';
+  const snapAddrStr = formatAddressValue(snap.address);
+  const defaultAddr = shopAddrStr || custAddrStr || snapAddrStr || 'Address not shared';
+  const displayPincode = shopInfo.address?.pincode || snap.pincode || '';
 
   return (
     <div className="p-4 sm:p-6 max-w-7xl mx-auto">
@@ -471,7 +486,7 @@ const SupportTickets = ({ onUnreadCountChange = () => {} }) => {
                         {isSellerTicket ? 'Store Address' : 'Delivery Location'}
                       </span>
                       <span className="font-bold text-slate-800 truncate block">
-                        {defaultAddr} {shopInfo.pincode || snap.pincode ? `(${shopInfo.pincode || snap.pincode})` : ''}
+                        {defaultAddr} {displayPincode ? `(${displayPincode})` : ''}
                       </span>
                     </div>
                   </div>

@@ -267,13 +267,20 @@ exports.sendSellerSupportMessage = async (req, res, next) => {
     });
 
     const sellerName = String(req.user?.name || shop?.name || 'Seller Partner').trim();
+    const shopAddrObj = shop?.address;
+    const formattedShopAddr =
+      typeof shopAddrObj === 'string'
+        ? shopAddrObj
+        : [shopAddrObj?.street, shopAddrObj?.city, shopAddrObj?.state]
+            .filter(Boolean)
+            .join(', ');
     const snapshot = {
       name: sellerName,
       email: String(req.user?.email || '').trim(),
       phone: String(req.user?.phone || shop?.phone || '').trim(),
-      address: String(shop?.address || '').trim(),
-      city: String(shop?.city || '').trim(),
-      pincode: String(shop?.pincode || '').trim(),
+      address: String(formattedShopAddr || '').trim(),
+      city: String(shopAddrObj?.city || shop?.city || '').trim(),
+      pincode: String(shopAddrObj?.pincode || shop?.pincode || '').trim(),
       activeShopName: String(shop?.name || '').trim(),
       shopName: String(shop?.name || '').trim(),
       userRole: 'seller',
