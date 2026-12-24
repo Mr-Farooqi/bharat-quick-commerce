@@ -20,6 +20,10 @@ const OtpVerificationSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
     },
+    encryptedPassword: {
+      type: String,
+      default: '',
+    },
     otpHash: {
       type: String,
       required: true,

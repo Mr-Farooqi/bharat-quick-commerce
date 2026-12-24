@@ -3,7 +3,7 @@ const User = require('../models/User');
 const Shop = require('../models/Shop');
 const OtpVerification = require('../models/OtpVerification');
 const generateToken = require('../utils/generateToken');
-const { sendOtpEmail } = require('../utils/sendOtpEmail');
+const { sendOtpEmail, encryptSecret, decryptSecret } = require('../utils/sendOtpEmail');
 
 const OTP_SECRET = process.env.JWT_SECRET || 'super_secret_jwt_key_blinkit_production_2026_secure';
 
@@ -381,6 +381,7 @@ exports.requestCustomerSignupEmailOtp = async (req, res, next) => {
     const last10 = normalizePhoneLast10(req.body?.phone);
     const cleanName = String(req.body?.name || '').trim();
     const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
+    const rawPassword = String(req.body?.password || '').trim();
 
     if (!last10) {
       return res.status(400).json({ success: false, message: 'Valid 10-digit mobile number is required.' });
@@ -390,6 +391,9 @@ exports.requestCustomerSignupEmailOtp = async (req, res, next) => {
     }
     if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) {
       return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
+    }
+    if (rawPassword && rawPassword.length < 6) {
+      return res.status(400).json({ success: false, message: 'Password must be at least 6 characters.' });
     }
 
     const existingByEmail = await User.findOne({ email: cleanEmail });
@@ -418,10 +422,13 @@ exports.requestCustomerSignupEmailOtp = async (req, res, next) => {
       const otp = generateSixDigitOtp();
       existingByEmail.name = cleanName || existingByEmail.name;
       existingByEmail.phone = last10;
+      if (rawPassword) {
+        existingByEmail.password = rawPassword;
+      }
       existingByEmail.loginOtpHash = hashOtp(last10, otp);
       existingByEmail.loginOtpExpires = new Date(Date.now() + 10 * 60 * 1000);
       existingByEmail.loginOtpAttempts = 0;
-      await existingByEmail.save({ validateBeforeSave: false });
+      await existingByEmail.save({ validateBeforeSave: !rawPassword ? false : true });
 
       let mailResult;
       try {
@@ -462,6 +469,7 @@ exports.requestCustomerSignupEmailOtp = async (req, res, next) => {
         phone: last10,
         name: cleanName,
         email: cleanEmail,
+        encryptedPassword: rawPassword ? encryptSecret(rawPassword) : '',
         otpHash: hashOtp(last10, otp),
         attempts: 0,
         expiresAt: new Date(Date.now() + 10 * 60 * 1000),
@@ -585,10 +593,14 @@ exports.verifyCustomerEmailOtp = async (req, res, next) => {
         });
       }
 
+      const plainPassword =
+        (pending.encryptedPassword && decryptSecret(pending.encryptedPassword)) ||
+        crypto.randomBytes(16).toString('hex');
+
       user = await User.create({
         name: pending.name,
         email: pending.email,
-        password: crypto.randomBytes(16).toString('hex'),
+        password: plainPassword,
         phone: last10,
         role: 'customer',
       });

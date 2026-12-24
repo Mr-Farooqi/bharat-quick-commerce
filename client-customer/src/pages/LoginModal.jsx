@@ -6,6 +6,10 @@ import {
   ShieldCheck,
   Mail,
   User,
+  Phone,
+  Lock,
+  Eye,
+  EyeOff,
   AlertCircle
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -65,6 +69,8 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [maskedEmail, setMaskedEmail] = useState('');
   const [maskedPhone, setMaskedPhone] = useState('');
   const [isNewSignup, setIsNewSignup] = useState(false);
@@ -80,6 +86,8 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
     if (!isOpen) {
       setStep('phone');
       setError('');
+      setPassword('');
+      setShowPassword(false);
       setOtpDigits(['', '', '', '', '', '']);
       setLoading(false);
     }
@@ -137,8 +145,16 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
       setError('Please enter your full name.');
       return;
     }
+    if (cleanDigits.length !== 10) {
+      setError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
       setError('Please enter a valid email address to receive your OTP.');
+      return;
+    }
+    if (!password || password.length < 6) {
+      setError('Please create a password with at least 6 characters.');
       return;
     }
     setError('');
@@ -148,7 +164,9 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
         phone: cleanDigits,
         name: name.trim(),
         email: email.trim().toLowerCase(),
+        password,
       });
+      setIsNewSignup(true);
       setMaskedEmail(res.maskedEmail || email.trim());
       setMaskedPhone(res.maskedPhone || `+91 ${cleanDigits.slice(0, 2)}******${cleanDigits.slice(-2)}`);
       setOtpDigits(['', '', '', '', '', '']);
@@ -232,6 +250,7 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
           phone: cleanDigits,
           name: name.trim(),
           email: email.trim().toLowerCase(),
+          password,
         });
       } else {
         await requestCustomerEmailOtp(cleanDigits);
@@ -358,6 +377,20 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
                 </form>
 
                 <div className="pt-0.5 text-center space-y-2">
+                  <p className="text-xs text-emerald-100/90 font-semibold">
+                    New to BharatBasket?{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError('');
+                        setIsNewSignup(true);
+                        setStep('signup_details');
+                      }}
+                      className="text-[#C8FA32] underline font-black hover:text-white cursor-pointer"
+                    >
+                      Register Now
+                    </button>
+                  </p>
                   <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-100">
                     <ShieldCheck className="w-4 h-4 text-[#B4F72E]" />
                     <span>Safe &amp; Secure Email OTP Login</span>
@@ -373,10 +406,10 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
           </>
         )}
 
-        {/* ================= SCREEN 1B: NEW USER DETAILS (Name + Email for OTP) ================= */}
+        {/* ================= SCREEN 1B: REGISTER (Create Your Account) ================= */}
         {step === 'signup_details' && (
           <>
-            <div className="relative pt-4 sm:pt-5 px-5 flex flex-col items-center">
+            <div className="relative pt-3.5 sm:pt-4 px-5 flex flex-col items-center">
               <div className="w-full flex items-center justify-between">
                 <button
                   type="button"
@@ -385,7 +418,7 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
                     setStep('phone');
                   }}
                   className="p-2 -ml-2 rounded-full hover:bg-white/60 text-[#06371B] cursor-pointer"
-                  aria-label="Back"
+                  aria-label="Back to Login"
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </button>
@@ -398,29 +431,31 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
                 </button>
               </div>
 
-              <div className="mt-0.5 mb-2">
+              <div className="-mt-3 mb-1">
                 <BrandWordmark config={config} />
               </div>
 
-              <div className="w-full max-w-[220px] -mb-4 relative z-0 flex justify-center">
+              <div className="w-full max-w-[235px] -mb-6 relative z-0 flex justify-center">
                 <img
-                  src="/login-rider-scooter.jpg"
-                  alt="BharatBasket Sign Up"
-                  className="w-full h-44 object-cover object-top rounded-3xl mix-blend-multiply"
+                  src="/register-mascot.jpg"
+                  alt="Create Your BharatBasket Account"
+                  className="w-full h-44 sm:h-48 object-cover object-top rounded-3xl mix-blend-multiply"
                 />
               </div>
             </div>
 
             <div className="relative z-10 mt-auto">
-              <svg viewBox="0 0 390 30" className="w-full h-6 block -mb-[1px]" preserveAspectRatio="none">
-                <path d="M0,16 C110,-6 250,30 390,8 L390,30 L0,30 Z" fill="#06371B" />
+              <svg viewBox="0 0 390 34" className="w-full h-6 sm:h-7 block -mb-[1px]" preserveAspectRatio="none">
+                <path d="M0,18 C110,-6 250,34 390,10 L390,34 L0,34 Z" fill="#06371B" />
               </svg>
 
-              <div className="bg-[#06371B] px-6 pt-1 pb-6 text-white space-y-3.5">
-                <div className="text-center">
-                  <h2 className="text-xl font-black italic text-[#C8FA32]">Create Your Account</h2>
-                  <p className="text-[11px] text-emerald-100/85 mt-1">
-                    Linking mobile <strong className="text-white">+91 {cleanDigits}</strong> — OTP will be sent to your email
+              <div className="bg-[#06371B] px-5 sm:px-6 pt-0.5 pb-6 text-white space-y-3">
+                <div className="text-center space-y-1">
+                  <h2 className="text-[22px] sm:text-[24px] font-black italic tracking-tight text-white">
+                    Create Your Account
+                  </h2>
+                  <p className="text-[11px] text-emerald-100/85 leading-snug max-w-[260px] mx-auto">
+                    Join BharatBasket and start shopping fresh groceries at your doorstep.
                   </p>
                 </div>
 
@@ -432,8 +467,9 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
                 )}
 
                 <form onSubmit={handleSignupSendOtp} className="space-y-2.5">
-                  <div className="bg-white rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5">
-                    <User className="w-4 h-4 text-slate-400 shrink-0" />
+                  {/* 1. Full Name */}
+                  <div className="bg-white rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-md">
+                    <User className="w-4 h-4 text-[#14532D] shrink-0" />
                     <input
                       type="text"
                       required
@@ -442,13 +478,36 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
                         setError('');
                         setName(e.target.value);
                       }}
-                      placeholder="Enter your full name"
-                      className="w-full bg-transparent text-sm font-bold text-slate-900 placeholder-slate-400 focus:outline-none"
+                      placeholder="Full Name"
+                      className="w-full bg-transparent text-xs sm:text-sm font-bold text-slate-900 placeholder-slate-400 focus:outline-none"
                     />
                   </div>
 
-                  <div className="bg-white rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5">
-                    <Mail className="w-4 h-4 text-slate-400 shrink-0" />
+                  {/* 2. Mobile Number (+91) */}
+                  <div className="bg-white rounded-2xl px-3.5 py-2.5 flex items-center gap-2 shadow-md">
+                    <div className="flex items-center gap-1 pr-2 border-r border-slate-200 shrink-0">
+                      <Phone className="w-3.5 h-3.5 text-[#14532D] shrink-0" />
+                      <span className="text-xs sm:text-sm font-black text-slate-900">+91</span>
+                      <ChevronDown className="w-3 h-3 text-slate-500" />
+                    </div>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      required
+                      value={phone}
+                      onChange={(e) => {
+                        setError('');
+                        setPhone(e.target.value.replace(/\D/g, '').slice(0, 10));
+                      }}
+                      placeholder="Mobile Number"
+                      className="w-full bg-transparent text-xs sm:text-sm font-bold text-slate-900 placeholder-slate-400 focus:outline-none tracking-wide"
+                    />
+                  </div>
+
+                  {/* 3. Email Address (Required for OTP verification) */}
+                  <div className="bg-white rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-md">
+                    <Mail className="w-4 h-4 text-[#14532D] shrink-0" />
                     <input
                       type="email"
                       required
@@ -457,20 +516,60 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
                         setError('');
                         setEmail(e.target.value);
                       }}
-                      placeholder="Enter email for OTP (e.g. you@gmail.com)"
-                      className="w-full bg-transparent text-sm font-bold text-slate-900 placeholder-slate-400 focus:outline-none"
+                      placeholder="Email Address (for OTP verification)"
+                      className="w-full bg-transparent text-xs sm:text-sm font-bold text-slate-900 placeholder-slate-400 focus:outline-none"
                     />
+                  </div>
+
+                  {/* 4. Create Password */}
+                  <div className="bg-white rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-md">
+                    <Lock className="w-4 h-4 text-[#14532D] shrink-0" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      minLength={6}
+                      value={password}
+                      onChange={(e) => {
+                        setError('');
+                        setPassword(e.target.value);
+                      }}
+                      placeholder="Create Password"
+                      className="w-full bg-transparent text-xs sm:text-sm font-bold text-slate-900 placeholder-slate-400 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="text-slate-400 hover:text-slate-700 shrink-0 cursor-pointer"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
                   </div>
 
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full py-3.5 rounded-2xl bg-[#B4F72E] hover:bg-[#a6ea20] text-[#052E16] font-black text-sm shadow-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 mt-1"
+                    className="w-full py-3 rounded-2xl bg-[#B4F72E] hover:bg-[#a6ea20] active:scale-[0.99] text-[#052E16] font-black text-sm shadow-[0_8px_22px_rgba(180,247,46,0.28)] flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 mt-1"
                   >
-                    <span>{loading ? 'Sending Email OTP...' : 'Send OTP to Email'}</span>
+                    <span>{loading ? 'Sending OTP to Email...' : 'Register Now'}</span>
                     {!loading && <ArrowRight className="w-4 h-4 stroke-[2.5]" />}
                   </button>
                 </form>
+
+                <p className="text-center text-xs text-emerald-100/90 font-semibold pt-0.5">
+                  Already have an account?{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError('');
+                      setIsNewSignup(false);
+                      setStep('phone');
+                    }}
+                    className="text-[#C8FA32] underline font-black hover:text-white cursor-pointer"
+                  >
+                    Login
+                  </button>
+                </p>
               </div>
             </div>
           </>
@@ -581,7 +680,7 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
                   disabled={loading}
                   className="w-full py-3.5 rounded-2xl bg-[#B4F72E] hover:bg-[#a6ea20] active:scale-[0.99] text-[#052E16] font-black text-sm shadow-[0_8px_22px_rgba(180,247,46,0.35)] transition-all cursor-pointer disabled:opacity-60"
                 >
-                  {loading ? 'Verifying OTP...' : 'Verify & Continue'}
+                  {loading ? 'Verifying OTP...' : isNewSignup ? 'Verify & Register' : 'Verify & Continue'}
                 </button>
               </form>
             </div>

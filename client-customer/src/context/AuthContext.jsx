@@ -129,8 +129,8 @@ export const AuthProvider = ({ children }) => {
     return res.data;
   };
 
-  const requestCustomerSignupEmailOtp = async ({ phone, name, email }) => {
-    const res = await api.post('/auth/customer-otp/register-request', { phone, name, email });
+  const requestCustomerSignupEmailOtp = async ({ phone, name, email, password }) => {
+    const res = await api.post('/auth/customer-otp/register-request', { phone, name, email, password });
     return res.data;
   };
 
