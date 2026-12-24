@@ -213,7 +213,7 @@ const BottomNavigation = ({
         <div className="flex items-center gap-2 max-w-full">
           {/* Main Rounded White Pill */}
           {hasAnyMainVisible && (
-            <div className="pointer-events-auto bg-white/95 backdrop-blur-md rounded-full p-1 sm:p-1.5 shadow-[0_10px_28px_rgba(6,55,27,0.16)] border border-[#CCE8D0] flex items-center gap-0.5 sm:gap-1">
+            <div className="pointer-events-auto bg-white/95 backdrop-blur-md rounded-full p-1 sm:p-1.5 shadow-[0_12px_34px_rgba(6,55,27,0.14)] border border-[#06371B]/10 flex items-center gap-0.5 sm:gap-1">
               {/* 1. Home */}
               {homeCfg.visible && (
                 <button
@@ -312,13 +312,13 @@ const BottomNavigation = ({
             </div>
           )}
 
-          {/* Floating Right Emerald-Lime Customer Support Circle */}
+          {/* Floating Right Satin Botanical Emerald Support Circle */}
           {supportCfg.visible && (
             <button
               type="button"
               onClick={() => triggerLockedOrRun(supportCfg, () => setShowSupportModal(true))}
               aria-label={supportCfg.label}
-              className="relative pointer-events-auto w-[62px] h-[62px] sm:w-[70px] sm:h-[70px] rounded-full bg-gradient-to-br from-[#06371B] via-[#0B4619] to-[#14532D] text-[#B4F72E] border-[3px] border-[#B4F72E] shadow-[0_8px_24px_rgba(6,55,27,0.42)] flex flex-col items-center justify-center shrink-0 cursor-pointer hover:scale-105 active:scale-95 transition-transform px-1"
+              className="relative pointer-events-auto w-[62px] h-[62px] sm:w-[70px] sm:h-[70px] rounded-full bg-gradient-to-br from-[#06371B] via-[#0B4D26] to-[#136133] text-white border-[2.5px] border-white ring-1 ring-[#06371B]/15 shadow-[0_10px_26px_rgba(6,55,27,0.36)] flex flex-col items-center justify-center shrink-0 cursor-pointer hover:scale-105 active:scale-95 transition-transform px-1"
             >
               {(supportCfg.badgeText || supportCfg.status !== 'active') ? (
                 <span
@@ -363,16 +363,16 @@ const BottomNavigation = ({
             className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
             onClick={() => setShowCategoriesSheet(false)}
           />
-          <div className="relative z-10 w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl border border-[#CCE8D0] max-h-[80dvh] overflow-y-auto space-y-4">
+          <div className="relative z-10 w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl border border-[#06371B]/10 max-h-[80dvh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-black text-[#06371B]">Browse Categories</h3>
-                <p className="text-xs text-[#14532D]/70">Pick a category to filter products instantly</p>
+                <p className="text-xs text-[#4A6151]">Pick a category to filter products instantly</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowCategoriesSheet(false)}
-                className="p-2 rounded-full bg-[#E8F7EA] hover:bg-[#D5EBD9] text-[#06371B] cursor-pointer"
+                className="p-2 rounded-full bg-[#F2F6F3] hover:bg-[#E4EDE6] text-[#06371B] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

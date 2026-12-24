@@ -269,12 +269,12 @@ const CustomerAppContent = () => {
   return (
     <div
       className="min-h-[100dvh] flex flex-col justify-between"
-      style={{ backgroundColor: config?.pageBackground || '#F2FAF4' }}
+      style={{ backgroundColor: config?.pageBackground || '#F8FAF7' }}
     >
       <div>
         {config?.announcementEnabled && config?.announcementText && (
           <div
-            className="px-4 py-2 text-center text-xs font-extrabold text-[#B4F72E] tracking-wide"
+            className="px-4 py-2 text-center text-xs font-extrabold text-[#D9F99D] tracking-wide"
             style={{ backgroundColor: config.announcementBg || '#06371B' }}
           >
             {config.announcementText}
@@ -334,7 +334,7 @@ const CustomerAppContent = () => {
       </div>
 
       {/* Footer */}
-      <footer className="bg-[#E8F7EA]/70 border-t border-[#D2EAD6] py-6 text-center text-xs text-[#14532D]/80 space-y-1.5">
+      <footer className="bg-white/85 border-t border-[#06371B]/[0.08] py-7 text-center text-xs text-[#4A6151] space-y-1.5">
         <div className="font-extrabold text-sm text-[#06371B] flex items-center justify-center gap-2">
           <img
             src={config?.logoUrl || '/logo.webp'}
@@ -343,7 +343,7 @@ const CustomerAppContent = () => {
           />
           <span>{config?.footerTagline || 'BharatBasket - 10-Minute Quick Commerce'}</span>
         </div>
-        <p className="text-[11px] text-[#14532D]/65 font-medium">
+        <p className="text-[11px] text-[#4A6151]/75 font-medium">
           {config?.footerCopyright || '© 2027 BharatBasket • Adil. All rights reserved.'}
         </p>
       </footer>
@@ -465,14 +465,14 @@ class StoreErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-[100dvh] bg-[#F2FAF4] flex items-center justify-center p-6 text-center">
-          <div className="max-w-sm w-full bg-white rounded-3xl p-6 border border-[#D2EAD6] shadow-lg space-y-3">
+        <div className="min-h-[100dvh] bg-[#F8FAF7] flex items-center justify-center p-6 text-center">
+          <div className="max-w-sm w-full bg-white rounded-3xl p-6 border border-[#06371B]/10 shadow-lg space-y-3">
             <h2 className="text-base font-black text-[#06371B]">Something went wrong</h2>
-            <p className="text-xs text-slate-500">Tap below to refresh the storefront.</p>
+            <p className="text-xs text-[#4A6151]">Tap below to refresh the storefront.</p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="px-5 py-2.5 rounded-xl bg-[#B4F72E] hover:bg-[#a6ea20] text-[#052E16] text-xs font-black cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#06371B] to-[#0D522B] text-[#D9F99D] text-xs font-black cursor-pointer shadow-sm"
             >
               Reload Storefront
             </button>

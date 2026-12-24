@@ -45,7 +45,7 @@ export const DEFAULT_CUSTOMER_CONFIG = {
       ctaText: '',
     },
   ],
-  pageBackground: '#F2FAF4',
+  pageBackground: '#F8FAF7',
   primaryAccent: '#06371B',
   headerSkyMode: 'auto',
   headerSkySchedule: {
@@ -175,8 +175,8 @@ const mergeCustomerConfig = (incoming) => {
     ...DEFAULT_CUSTOMER_CONFIG,
     ...incoming,
     pageBackground:
-      !incoming.pageBackground || incoming.pageBackground === '#F4F6FB'
-        ? '#F2FAF4'
+      !incoming.pageBackground || incoming.pageBackground === '#F4F6FB' || incoming.pageBackground === '#F2FAF4'
+        ? '#F8FAF7'
         : incoming.pageBackground,
     headerSkySchedule: {
       ...DEFAULT_CUSTOMER_CONFIG.headerSkySchedule,

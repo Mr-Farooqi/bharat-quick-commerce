@@ -311,13 +311,13 @@ const MyOrders = ({ onBack, onTrackOrder, refreshKey = 0 }) => {
           <button
             type="button"
             onClick={onBack}
-            className="p-2.5 rounded-2xl bg-white border border-[#CCE8D0] hover:bg-[#E8F7EA] shadow-2xs transition-colors cursor-pointer shrink-0"
+            className="p-2.5 rounded-2xl bg-white border border-[#06371B]/12 hover:bg-[#F4F7F4] shadow-2xs transition-colors cursor-pointer shrink-0"
             aria-label="Back to home"
           >
             <ArrowLeft className="w-4 h-4 text-[#06371B]" />
           </button>
           <div className="min-w-0">
-            <h2 className="text-lg sm:text-xl font-black text-[#06371B] tracking-tight truncate">
+            <h2 className="text-lg sm:text-xl font-black text-[#0B2917] tracking-tight truncate">
               Order Again &amp; History
             </h2>
             <p className="text-[11px] sm:text-xs text-slate-500 font-medium truncate">

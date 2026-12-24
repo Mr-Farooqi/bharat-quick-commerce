@@ -149,9 +149,9 @@ const Profile = ({
   const savedAddresses = Array.isArray(user?.addresses) ? user.addresses : [];
 
   return (
-    <div className="min-h-[82dvh] bg-[#F2FAF4]">
+    <div className="min-h-[82dvh] bg-[#F8FAF7]">
       {/* Dark Emerald Profile Top Bar + Hero */}
-      <div className="bg-gradient-to-br from-[#06371B] via-[#0B4619] to-[#14532D] text-white px-4 sm:px-6 pt-4 pb-10">
+      <div className="bg-gradient-to-br from-[#052E16] via-[#06371B] to-[#0E532B] text-white px-4 sm:px-6 pt-4 pb-10">
         <div className="max-w-3xl mx-auto space-y-5">
           <div className="flex items-center justify-between gap-3">
             <button
@@ -172,7 +172,7 @@ const Profile = ({
           {user ? (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-4 min-w-0">
-                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-gradient-to-br from-[#B4F72E] to-[#84CC16] text-[#052E16] font-black text-2xl sm:text-3xl flex items-center justify-center shadow-xl border-2 border-white/30 shrink-0">
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-gradient-to-br from-[#D9F99D] to-[#A3E635] text-[#06371B] font-black text-2xl sm:text-3xl flex items-center justify-center shadow-xl border-2 border-white/40 shrink-0">
                   {user.name?.[0]?.toUpperCase() || <User className="w-8 h-8" />}
                 </div>
                 <div className="min-w-0">
@@ -223,7 +223,7 @@ const Profile = ({
               <button
                 type="button"
                 onClick={onOpenLogin}
-                className="px-5 py-3 rounded-2xl bg-[#B4F72E] hover:bg-[#a6ea20] text-[#052E16] font-black text-xs flex items-center justify-center gap-2 shadow-lg cursor-pointer shrink-0"
+                className="px-5 py-3 rounded-2xl bg-[#D9F99D] hover:bg-[#BEF264] text-[#06371B] font-black text-xs flex items-center justify-center gap-2 shadow-lg cursor-pointer shrink-0"
               >
                 <LogIn className="w-4 h-4" />
                 <span>Login / Sign Up</span>

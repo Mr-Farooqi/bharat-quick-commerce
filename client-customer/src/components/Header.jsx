@@ -68,28 +68,28 @@ function resolveSkyKey(mode = 'auto', schedule = DEFAULT_SKY_SCHEDULE) {
 
 const SKY_THEMES = {
   morning: {
-    gradient: 'linear-gradient(180deg, #EAB308 0%, #FACC15 44%, #FDE047 76%, #FEF08A 94%, rgba(242,250,244,0.95) 100%)',
+    gradient: 'linear-gradient(180deg, #EAB308 0%, #FACC15 44%, #FDE047 76%, #FEF08A 94%, rgba(248,250,247,0.98) 100%)',
     statusBarHex: '#EAB308',
     darkStatusIcons: true,
     isDarkBg: false,
     skylineFill: 'rgba(133, 77, 14, 0.14)',
   },
   afternoon: {
-    gradient: 'linear-gradient(180deg, #C2410C 0%, #EA580C 44%, #F97316 74%, #FDBA74 94%, rgba(242,250,244,0.95) 100%)',
+    gradient: 'linear-gradient(180deg, #C2410C 0%, #EA580C 44%, #F97316 74%, #FDBA74 94%, rgba(248,250,247,0.98) 100%)',
     statusBarHex: '#C2410C',
     darkStatusIcons: false,
     isDarkBg: true,
     skylineFill: 'rgba(124, 45, 18, 0.20)',
   },
   evening: {
-    gradient: 'linear-gradient(180deg, #FB923C 0%, #FDBA74 46%, #FED7AA 76%, #FFEDD5 94%, rgba(242,250,244,0.95) 100%)',
+    gradient: 'linear-gradient(180deg, #FB923C 0%, #FDBA74 46%, #FED7AA 76%, #FFEDD5 94%, rgba(248,250,247,0.98) 100%)',
     statusBarHex: '#FB923C',
     darkStatusIcons: true,
     isDarkBg: false,
     skylineFill: 'rgba(154, 52, 18, 0.14)',
   },
   night: {
-    gradient: 'linear-gradient(180deg, #10141c 0%, #232833 42%, #525965 72%, #9aa1ac 92%, rgba(242,250,244,0.95) 100%)',
+    gradient: 'linear-gradient(180deg, #10141c 0%, #232833 42%, #525965 72%, #9aa1ac 92%, rgba(248,250,247,0.98) 100%)',
     statusBarHex: '#10141C',
     darkStatusIcons: false,
     isDarkBg: true,
@@ -470,10 +470,10 @@ const Header = ({
                   type="button"
                   onClick={onOpenProfile}
                   aria-label="Open User Profile"
-                  className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-[#B4F72E]/85 bg-[#06371B] hover:bg-[#0A4D27] text-[#B4F72E] font-black flex items-center justify-center shadow-lg transition-all cursor-pointer active:scale-95"
+                  className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-white/85 ring-1 ring-[#06371B]/20 bg-gradient-to-br from-[#06371B] to-[#0D522B] hover:brightness-110 text-[#D9F99D] font-black flex items-center justify-center shadow-[0_6px_16px_rgba(6,55,27,0.28)] transition-all cursor-pointer active:scale-95"
                   title={`${user.name} • Open Profile`}
                 >
-                  <span className="text-sm font-black text-[#B4F72E]">
+                  <span className="text-sm font-black text-[#D9F99D]">
                     {user.name?.[0]?.toUpperCase() || <User className="w-5 h-5" />}
                   </span>
                 </button>
@@ -482,10 +482,10 @@ const Header = ({
                   type="button"
                   onClick={onOpenProfile}
                   aria-label="Open Profile / Login"
-                  className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-[#B4F72E]/75 bg-[#06371B] hover:bg-[#0A4D27] text-white flex items-center justify-center shadow-lg transition-all cursor-pointer active:scale-95"
+                  className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-white/80 ring-1 ring-[#06371B]/20 bg-gradient-to-br from-[#06371B] to-[#0D522B] hover:brightness-110 text-[#D9F99D] flex items-center justify-center shadow-[0_6px_16px_rgba(6,55,27,0.28)] transition-all cursor-pointer active:scale-95"
                   title="Open Profile"
                 >
-                  <User className="w-5 h-5 text-[#B4F72E]" />
+                  <User className="w-5 h-5 text-[#D9F99D]" />
                 </button>
               )}
             </div>
@@ -494,7 +494,7 @@ const Header = ({
 
         {/* Full-Width Rounded White Search Bar with Voice Mic */}
         <div className="mt-3.5">
-          <div className="w-full bg-white rounded-2xl shadow-[0_6px_20px_rgba(6,55,27,0.1)] border border-[#D5EBD9] focus-within:border-[#16A34A] focus-within:ring-2 focus-within:ring-[#B4F72E]/40 flex items-center px-3.5 py-2.5 sm:py-3 gap-2.5 transition-all">
+          <div className="w-full bg-white/95 rounded-2xl shadow-[0_8px_24px_rgba(6,55,27,0.10)] border border-[#06371B]/10 focus-within:border-[#0D522B] focus-within:ring-2 focus-within:ring-[#06371B]/10 flex items-center px-3.5 py-2.5 sm:py-3 gap-2.5 transition-all">
             <Search className="w-5 h-5 text-[#06371B] stroke-[2.25] shrink-0" />
             <input
               ref={inputRef}

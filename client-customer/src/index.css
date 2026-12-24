@@ -6,8 +6,8 @@ html, body {
   margin: 0;
   padding: 0;
   font-family: 'Plus Jakarta Sans', sans-serif;
-  background-color: #F2FAF4;
-  color: #052E16;
+  background-color: #F8FAF7;
+  color: #0B2917;
   /* Prevent touch zoom without creating broken nested scroll containers on Android WebView */
   touch-action: pan-x pan-y;
   -webkit-tap-highlight-color: transparent;
@@ -25,7 +25,7 @@ body {
 
 #root {
   min-height: 100%;
-  background-color: #F2FAF4;
+  background-color: #F8FAF7;
 }
 
 /* Prevent auto-zooming on iOS Safari when tapping inputs */
@@ -43,20 +43,20 @@ body {
   scrollbar-width: none;
 }
 
-/* Mint-Emerald Scrollbar */
+/* Luxury Botanical Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #E8F7EA;
+  background: #F4F7F4;
 }
 ::-webkit-scrollbar-thumb {
-  background: #86C596;
+  background: #B8CBB9;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #16A34A;
+  background: #06371B;
 }
 
 @keyframes bbBikeRide {

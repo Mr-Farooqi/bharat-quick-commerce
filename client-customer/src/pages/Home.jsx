@@ -342,8 +342,8 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
                   >
                     <div className="space-y-2 max-w-lg z-10">
                       {hasBadge && (
-                        <span className="px-3 py-1 rounded-full bg-[#06371B] text-[#B4F72E] font-extrabold text-[10px] tracking-wider uppercase inline-flex items-center gap-1.5 shadow-sm border border-[#B4F72E]/30">
-                          <Sparkles className="w-3 h-3 text-[#B4F72E]" />
+                        <span className="px-3 py-1 rounded-full bg-[#052E16]/90 text-[#D9F99D] font-extrabold text-[10px] tracking-wider uppercase inline-flex items-center gap-1.5 shadow-sm border border-white/15">
+                          <Sparkles className="w-3 h-3 text-[#D9F99D]" />
                           <span>{banner.badge}</span>
                         </span>
                       )}
@@ -550,13 +550,13 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
                               const el = document.getElementById('customer-products-grid');
                               if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
                             }}
-                            className="bg-[#E8F7EA] hover:bg-[#DCF3DF] rounded-2xl p-2 sm:p-2.5 flex flex-col items-center text-center transition-all cursor-pointer active:scale-[0.98] border border-[#CCE8D0]"
+                            className="bg-white hover:bg-[#FAFDFB] rounded-2xl p-2 sm:p-2.5 flex flex-col items-center text-center transition-all duration-200 cursor-pointer active:scale-[0.98] border border-[#06371B]/[0.08] shadow-[0_2px_10px_rgba(6,55,27,0.04)] hover:shadow-[0_8px_18px_rgba(6,55,27,0.08)]"
                           >
-                            <div className="w-full grid grid-cols-2 gap-1.5">
+                            <div className="w-full grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F4F7F4]">
                               {imgs.map((src, sIdx) => (
                                 <div
                                   key={sIdx}
-                                  className="aspect-square rounded-xl bg-white overflow-hidden flex items-center justify-center shadow-[0_1px_2px_rgba(6,55,27,0.06)]"
+                                  className="aspect-square rounded-lg bg-white overflow-hidden flex items-center justify-center shadow-[0_1px_2px_rgba(6,55,27,0.05)]"
                                 >
                                   {src ? (
                                     <img
@@ -567,19 +567,19 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
                                       className="w-full h-full object-cover"
                                     />
                                   ) : (
-                                    <ShoppingBag className="w-4 h-4 text-[#86C596]" />
+                                    <ShoppingBag className="w-4 h-4 text-[#9BB5A2]" />
                                   )}
                                 </div>
                               ))}
                             </div>
 
                             {pillText && (
-                              <span className="-mt-2.5 relative z-10 px-2.5 py-0.5 rounded-full bg-[#06371B] border border-[#B4F72E]/50 shadow-xs text-[10px] font-extrabold text-[#B4F72E] whitespace-nowrap">
+                              <span className="-mt-2.5 relative z-10 px-2.5 py-0.5 rounded-full bg-white border border-[#06371B]/12 shadow-xs text-[10px] font-extrabold text-[#06371B] whitespace-nowrap">
                                 {pillText}
                               </span>
                             )}
 
-                            <span className="mt-1.5 px-0.5 text-[11px] sm:text-xs font-extrabold text-[#06371B] leading-tight line-clamp-2 min-h-[28px] flex items-center justify-center">
+                            <span className="mt-1.5 px-0.5 text-[11px] sm:text-xs font-extrabold text-[#0B2917] leading-tight line-clamp-2 min-h-[28px] flex items-center justify-center">
                               {item.title}
                             </span>
                           </button>
@@ -593,17 +593,17 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
             <div id="customer-products-grid">
               <div className="flex flex-wrap items-center justify-between gap-2.5 mb-4">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#06371B] to-[#16A34A] shrink-0" />
+                  <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#06371B] to-[#15803D] shrink-0" />
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="font-black text-base sm:text-lg text-[#06371B] tracking-tight capitalize">
+                      <h3 className="font-black text-base sm:text-lg text-[#0B2917] tracking-tight capitalize">
                         {activeCategory === 'all'
                           ? (config?.showBestsellersSection === false
                               ? String(config?.productsSectionTitle || '').trim() || 'Bestsellers'
                               : 'Fresh Picks For You')
                           : activeCategory.replace(/-/g, ' ')}
                       </h3>
-                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#E8F7EA] text-[#06371B] border border-[#CCE8D0]">
+                      <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-white text-[#06371B] border border-[#06371B]/12 shadow-2xs">
                         {filteredProducts.length} {filteredProducts.length === 1 ? 'item' : 'items'}
                       </span>
                     </div>
@@ -634,10 +634,10 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
                   <button
                     type="button"
                     onClick={() => setDealsOnly((prev) => !prev)}
-                    className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition-all cursor-pointer inline-flex items-center gap-1 ${
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition-all cursor-pointer inline-flex items-center gap-1 shadow-2xs ${
                       dealsOnly
-                        ? 'bg-[#06371B] text-[#B4F72E] border-[#06371B] shadow-xs'
-                        : 'bg-white text-[#06371B] border-[#CCE8D0] hover:bg-[#E8F7EA]'
+                        ? 'bg-gradient-to-r from-[#06371B] to-[#0D522B] text-[#D9F99D] border-[#06371B]'
+                        : 'bg-white text-[#0B2917] border-[#06371B]/12 hover:border-[#06371B]/30 hover:bg-[#F4F7F4]'
                     }`}
                   >
                     <Sparkles className="w-3 h-3" />
@@ -648,7 +648,7 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
                     <button
                       type="button"
                       onClick={() => setActiveCategory('all')}
-                      className="text-[11px] font-extrabold text-[#06371B] bg-[#B4F72E] hover:bg-[#a6ea20] px-3 py-1.5 rounded-xl border border-[#8FD114] cursor-pointer"
+                      className="text-[11px] font-extrabold text-[#D9F99D] bg-gradient-to-r from-[#06371B] to-[#0D522B] hover:brightness-110 px-3 py-1.5 rounded-xl shadow-xs cursor-pointer"
                     >
                       View All
                     </button>
