@@ -3,20 +3,19 @@ import {
   Search,
   User,
   ChevronDown,
-  Clock,
-  LogOut,
-  ShoppingBag,
+  MapPin,
   Store,
   Star,
   Check,
   Mic,
-  X
+  X,
+  Bell,
+  Headphones,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLocation } from '../context/LocationContext';
 import { useShop } from '../context/ShopContext';
 import { useConfig } from '../context/ConfigContext';
-import CategoryBar from './CategoryBar';
 
 const DEFAULT_SKY_SCHEDULE = {
   morningStart: '05:00',
@@ -34,16 +33,9 @@ function parseTimeToMinutes(hhmm, fallback) {
   return fbMatch ? Number(fbMatch[1]) * 60 + Number(fbMatch[2]) : 0;
 }
 
-/**
- * Resolves the active time-of-day key based on device local time + Admin schedule (or Admin override).
- * Default schedule:
- * - Morning   (05:00 - 11:59): Yellowish sky
- * - Afternoon (12:00 - 16:59): Orange sky
- * - Evening   (17:00 - 19:59): Light Orange sky
- * - Night     (20:00 - 04:59): Dark Gray sky
- */
-function resolveSkyKey(mode = 'auto', schedule = DEFAULT_SKY_SCHEDULE) {
-  if (mode && ['morning', 'afternoon', 'evening', 'night'].includes(mode)) {
+function resolveSkyKey(mode = 'mint', schedule = DEFAULT_SKY_SCHEDULE) {
+  if (!mode || mode === 'mint') return 'mint';
+  if (['morning', 'afternoon', 'evening', 'night'].includes(mode)) {
     return mode;
   }
   const merged = { ...DEFAULT_SKY_SCHEDULE, ...(schedule || {}) };
@@ -67,33 +59,35 @@ function resolveSkyKey(mode = 'auto', schedule = DEFAULT_SKY_SCHEDULE) {
 }
 
 const SKY_THEMES = {
+  mint: {
+    gradient: 'linear-gradient(180deg, #E3F9E7 0%, #EFFCF2 65%, #F8FAF7 100%)',
+    statusBarHex: '#E3F9E7',
+    darkStatusIcons: true,
+    isDarkBg: false,
+  },
   morning: {
-    gradient: 'linear-gradient(180deg, #EAB308 0%, #FACC15 44%, #FDE047 76%, #FEF08A 94%, rgba(248,250,247,0.98) 100%)',
+    gradient: 'linear-gradient(180deg, #EAB308 0%, #FACC15 44%, #FEF08A 92%, #F8FAF7 100%)',
     statusBarHex: '#EAB308',
     darkStatusIcons: true,
     isDarkBg: false,
-    skylineFill: 'rgba(133, 77, 14, 0.14)',
   },
   afternoon: {
-    gradient: 'linear-gradient(180deg, #C2410C 0%, #EA580C 44%, #F97316 74%, #FDBA74 94%, rgba(248,250,247,0.98) 100%)',
+    gradient: 'linear-gradient(180deg, #C2410C 0%, #EA580C 44%, #FDBA74 92%, #F8FAF7 100%)',
     statusBarHex: '#C2410C',
     darkStatusIcons: false,
     isDarkBg: true,
-    skylineFill: 'rgba(124, 45, 18, 0.20)',
   },
   evening: {
-    gradient: 'linear-gradient(180deg, #FB923C 0%, #FDBA74 46%, #FED7AA 76%, #FFEDD5 94%, rgba(248,250,247,0.98) 100%)',
+    gradient: 'linear-gradient(180deg, #FB923C 0%, #FDBA74 52%, #FFEDD5 92%, #F8FAF7 100%)',
     statusBarHex: '#FB923C',
     darkStatusIcons: true,
     isDarkBg: false,
-    skylineFill: 'rgba(154, 52, 18, 0.14)',
   },
   night: {
-    gradient: 'linear-gradient(180deg, #10141c 0%, #232833 42%, #525965 72%, #9aa1ac 92%, rgba(248,250,247,0.98) 100%)',
+    gradient: 'linear-gradient(180deg, #10141c 0%, #232833 48%, #64748b 90%, #F8FAF7 100%)',
     statusBarHex: '#10141C',
     darkStatusIcons: false,
     isDarkBg: true,
-    skylineFill: 'rgba(15, 23, 42, 0.22)',
   },
 };
 
@@ -101,10 +95,9 @@ const Header = ({
   search,
   setSearch,
   onOpenProfile,
-  showCategories = false,
-  categories = [],
-  activeCategory = 'all',
-  setActiveCategory = () => {},
+  onOpenSupport,
+  unreadSupportCount = 0,
+  notificationCount = 0,
 }) => {
   const { user } = useAuth();
   const { location, setShowLocationModal } = useLocation();
@@ -114,30 +107,27 @@ const Header = ({
   const [showShopDropdown, setShowShopDropdown] = useState(false);
   const [listening, setListening] = useState(false);
   const [skyKey, setSkyKey] = useState(() =>
-    resolveSkyKey(config?.headerSkyMode, config?.headerSkySchedule)
+    resolveSkyKey(config?.headerSkyMode || 'mint', config?.headerSkySchedule)
   );
   const inputRef = useRef(null);
 
-  // Sync sky theme immediately on Admin override/schedule change or every 15s on device clock change
   useEffect(() => {
-    setSkyKey(resolveSkyKey(config?.headerSkyMode, config?.headerSkySchedule));
+    setSkyKey(resolveSkyKey(config?.headerSkyMode || 'mint', config?.headerSkySchedule));
+    if (config?.headerSkyMode !== 'auto') return;
     const timer = setInterval(() => {
       setSkyKey(resolveSkyKey(config?.headerSkyMode, config?.headerSkySchedule));
     }, 15000);
     return () => clearInterval(timer);
   }, [config?.headerSkyMode, config?.headerSkySchedule]);
 
-  const theme = SKY_THEMES[skyKey] || SKY_THEMES.night;
+  const theme = SKY_THEMES[skyKey] || SKY_THEMES.mint;
 
-  // Keep native Android status bar color matched to the active sky theme
   useEffect(() => {
     try {
       if (typeof window !== 'undefined' && window.BharatAndroid?.setStatusBarTheme) {
         window.BharatAndroid.setStatusBarTheme(theme.statusBarHex, theme.darkStatusIcons);
       }
-    } catch {
-      // ignore on web
-    }
+    } catch {}
   }, [theme.statusBarHex, theme.darkStatusIcons]);
 
   const handleVoiceSearch = () => {
@@ -168,387 +158,323 @@ const Header = ({
 
   const displayAddress = location.gali
     ? `${location.gali}, ${location.area || location.city}`
-    : [location.title, location.city].filter(Boolean).join(', ');
+    : [location.title, location.city].filter(Boolean).join(' - ') || 'Select Location';
 
-  const textPrimary = theme.isDarkBg ? 'text-white' : 'text-slate-950';
-  const textMuted = theme.isDarkBg ? 'text-white/95' : 'text-slate-900/90';
-  const pillSurface = theme.isDarkBg
-    ? 'bg-black/45 hover:bg-black/65 border-white/20 text-white'
-    : 'bg-white/65 hover:bg-white/85 border-slate-900/15 text-slate-900';
+  const brandPrefix = config.brandPrefix || 'Bharat';
+  const brandSuffix = config.brandSuffix || 'Basket';
 
   return (
     <header
       className="relative z-40 overflow-visible transition-colors duration-300"
       style={{ background: theme.gradient }}
     >
-      {/* Dynamic Time-of-Day Sky SVG (Sun/Moon, Clouds/Stars, City Skyline) */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <svg
-          className="w-full h-full opacity-65"
-          viewBox="0 0 400 210"
-          preserveAspectRatio="xMidYMid slice"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          {skyKey === 'night' && (
-            <>
-              <circle cx="328" cy="48" r="14" fill="rgba(226, 232, 240, 0.35)" />
-              <circle cx="328" cy="48" r="22" fill="rgba(226, 232, 240, 0.08)" />
-              <circle cx="62" cy="18" r="1.1" fill="#ffffff" opacity="0.7" />
-              <circle cx="145" cy="28" r="1.4" fill="#ffffff" opacity="0.8" />
-              <circle cx="222" cy="14" r="1.2" fill="#ffffff" opacity="0.75" />
-              <circle cx="285" cy="36" r="1" fill="#ffffff" opacity="0.6" />
-              <circle cx="368" cy="24" r="1.3" fill="#ffffff" opacity="0.85" />
-              <circle cx="95" cy="52" r="0.9" fill="#ffffff" opacity="0.5" />
-              <circle cx="195" cy="44" r="1" fill="#ffffff" opacity="0.6" />
-            </>
-          )}
-
-          {skyKey === 'morning' && (
-            <>
-              {/* Bright Morning Rising Sun & Soft Glow */}
-              <circle cx="324" cy="52" r="16" fill="rgba(255, 255, 255, 0.65)" />
-              <circle cx="324" cy="52" r="28" fill="rgba(255, 255, 255, 0.22)" />
-              <circle cx="324" cy="52" r="40" fill="rgba(255, 255, 255, 0.09)" />
-              {/* Soft Morning Clouds */}
-              <ellipse cx="115" cy="44" rx="28" ry="8" fill="rgba(255, 255, 255, 0.32)" />
-              <ellipse cx="235" cy="32" rx="22" ry="6" fill="rgba(255, 255, 255, 0.26)" />
-            </>
-          )}
-
-          {skyKey === 'afternoon' && (
-            <>
-              {/* High Radiant Afternoon Sun & Soft Clouds */}
-              <circle cx="320" cy="38" r="15" fill="rgba(254, 240, 138, 0.55)" />
-              <circle cx="320" cy="38" r="26" fill="rgba(254, 240, 138, 0.18)" />
-              <ellipse cx="135" cy="38" rx="30" ry="8" fill="rgba(255, 255, 255, 0.22)" />
-              <ellipse cx="255" cy="58" rx="24" ry="7" fill="rgba(255, 255, 255, 0.18)" />
-            </>
-          )}
-
-          {skyKey === 'evening' && (
-            <>
-              {/* Warm Sunset Orb Near Horizon */}
-              <circle cx="325" cy="78" r="18" fill="rgba(255, 255, 255, 0.55)" />
-              <circle cx="325" cy="78" r="32" fill="rgba(255, 237, 213, 0.28)" />
-              <ellipse cx="120" cy="48" rx="32" ry="7" fill="rgba(255, 255, 255, 0.25)" />
-              {/* Evening Birds Silhouette */}
-              <path d="M240 42 Q245 36 250 42 Q255 36 260 42" stroke="rgba(124, 45, 18, 0.35)" strokeWidth="1.4" fill="none" />
-              <path d="M268 33 Q272 28 276 33 Q280 28 284 33" stroke="rgba(124, 45, 18, 0.3)" strokeWidth="1.2" fill="none" />
-            </>
-          )}
-
-          {/* City Skyline Silhouette */}
-          <path
-            d="M0 165 L0 128 L22 128 L22 115 L44 115 L44 134 L62 134 L62 106 L88 106 L88 130 L114 130 L114 112 L138 112 L138 136 L165 136 L165 100 L195 100 L195 132 L224 132 L224 114 L254 114 L254 138 L282 138 L282 104 L310 104 L310 128 L336 128 L336 112 L364 112 L364 130 L400 130 L400 165 Z"
-            fill={theme.skylineFill}
-          />
-        </svg>
-      </div>
-
-      <div className="relative max-w-7xl mx-auto px-3.5 sm:px-6 pt-3.5 sm:pt-4 pb-2">
-        {/* Top Row: Brand "BharatBasket in" + Store Switcher */}
+      <div className="relative max-w-7xl mx-auto px-3.5 sm:px-6 pt-3 sm:pt-4 pb-2.5 space-y-2.5">
+        {/* ROW 1: Brand Wordmark + Store Picker + Support + Bell */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 select-none">
             <img
               src={config.logoUrl || '/logo.webp'}
-              alt={`${config.brandPrefix}${config.brandSuffix}`}
-              className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg object-contain shadow-md"
+              alt={`${brandPrefix}${brandSuffix}`}
+              className="w-8 h-8 rounded-xl object-contain shadow-xs"
             />
-            <span className={`text-sm sm:text-base font-extrabold tracking-tight ${textPrimary}`}>
-              {config.brandPrefix}
-              {config.brandSuffix} <span className="font-bold opacity-90">in</span>
+            <span className="text-[20px] sm:text-[22px] font-black italic tracking-tight leading-none">
+              <span className={theme.isDarkBg ? 'text-white' : 'text-[#0B4619]'}>
+                {brandPrefix}
+              </span>
+              <span className="text-[#F97316]">{brandSuffix}</span>
             </span>
           </div>
 
-          {/* Right: Compact Store Selector Pill */}
-          {config.showStoreSelector !== false && (
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setShowShopDropdown(!showShopDropdown)}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold backdrop-blur-sm transition-all cursor-pointer ${pillSurface}`}
-                title={`Browse partner stores within ${radiusKm}km`}
-              >
-                <Store className={`w-3 h-3 shrink-0 ${theme.isDarkBg ? 'text-emerald-400' : 'text-emerald-700'}`} />
-                <span className="truncate max-w-[115px] sm:max-w-[180px]">
-                  {activeShop ? activeShop.name : `All Stores (${shops.length})`}
-                </span>
-                <span
-                  className={`text-[9px] font-black px-1 rounded ${
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            {/* Compact Store Picker Pill */}
+            {config.showStoreSelector !== false && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowShopDropdown((v) => !v)}
+                  className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full border text-[11px] font-extrabold transition-all cursor-pointer ${
                     theme.isDarkBg
-                      ? 'bg-emerald-500/25 text-emerald-300'
-                      : 'bg-emerald-700/15 text-emerald-900'
+                      ? 'bg-black/35 border-white/20 text-white'
+                      : 'bg-white/90 hover:bg-white border-[#06371B]/10 text-[#06371B] shadow-2xs'
                   }`}
+                  title={`Browse partner stores within ${radiusKm}km`}
                 >
-                  &le;{radiusKm}km
-                </span>
-                <ChevronDown className="w-3 h-3 opacity-80 shrink-0" />
-              </button>
+                  <Store className="w-3.5 h-3.5 text-[#16A34A] shrink-0" />
+                  <span className="truncate max-w-[85px] sm:max-w-[150px]">
+                    {activeShop ? activeShop.name : `${shops.length} Stores`}
+                  </span>
+                  <ChevronDown className="w-3 h-3 opacity-70 shrink-0" />
+                </button>
 
-              {showShopDropdown && (
-                <>
-                  <div
-                    className="fixed inset-0 z-40"
-                    onClick={() => setShowShopDropdown(false)}
-                  />
-                  <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-3xl shadow-2xl border border-slate-200 p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
-                    <div className="p-2 border-b border-slate-100 flex items-center justify-between">
-                      <div>
-                        <h4 className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                          <Store className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Stores Delivering to You (&le; {radiusKm}km)</span>
-                        </h4>
-                        <p className="text-[10px] text-slate-500 font-medium">
-                          {activeShop
-                            ? 'Showing selected store • Switch or view all stores'
-                            : 'Showing all nearby stores • Pick 1 store to filter'}
-                        </p>
-                      </div>
-                      <span className="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
-                        {shops.length} Found
-                      </span>
-                    </div>
-
-                    <div className="max-h-72 overflow-y-auto space-y-1.5 py-2">
-                      {shops.length === 0 ? (
-                        <div className="py-6 text-center text-slate-400">
-                          <Store className="w-8 h-8 mx-auto mb-1 opacity-50" />
-                          <p className="text-xs font-bold">No stores found within {radiusKm}km</p>
+                {showShopDropdown && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-40"
+                      onClick={() => setShowShopDropdown(false)}
+                    />
+                    <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-3xl shadow-2xl border border-[#06371B]/10 p-3 z-50">
+                      <div className="p-2 border-b border-slate-100 flex items-center justify-between">
+                        <div>
+                          <h4 className="text-xs font-black text-[#06371B] flex items-center gap-1.5">
+                            <Store className="w-3.5 h-3.5 text-[#16A34A]" />
+                            <span>Stores Within {radiusKm}km</span>
+                          </h4>
+                          <p className="text-[10px] text-slate-500 font-medium">
+                            {activeShop ? 'Showing selected store' : 'Showing all nearby stores'}
+                          </p>
                         </div>
-                      ) : (
-                        <>
-                          <div
-                            onClick={() => {
-                              selectShop(null);
-                              setShowShopDropdown(false);
-                            }}
-                            className={`p-2.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-2.5 text-left ${
-                              !activeShop
-                                ? 'bg-emerald-50/90 border-emerald-500 ring-1 ring-emerald-500'
-                                : 'bg-white hover:bg-slate-50 border-slate-200/80 hover:border-emerald-300'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div
-                                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 font-bold ${
-                                  !activeShop
-                                    ? 'bg-emerald-600 text-white'
-                                    : 'bg-emerald-50 text-emerald-700'
-                                }`}
-                              >
-                                <Store className="w-4 h-4" />
-                              </div>
-                              <div className="min-w-0">
-                                <p className="text-xs font-extrabold text-slate-900 truncate">
-                                  Default • All Stores ({shops.length})
-                                </p>
-                                <p className="text-[10px] text-slate-500 font-medium truncate">
-                                  Show products from every nearby store
-                                </p>
-                              </div>
-                            </div>
-                            <span
-                              className={`text-[10px] font-black px-2 py-0.5 rounded-lg shrink-0 ${
-                                !activeShop
-                                  ? 'bg-emerald-600 text-white'
-                                  : 'bg-slate-100 text-slate-700'
-                              }`}
-                            >
-                              {!activeShop ? 'Active' : 'Default'}
-                            </span>
-                          </div>
+                        <span className="text-[10px] font-black bg-[#E9F9EC] text-[#06371B] px-2 py-0.5 rounded-full">
+                          {shops.length} Found
+                        </span>
+                      </div>
 
-                          {shops.map((shop) => {
-                          const isSelected = activeShop?._id === shop._id;
-                          return (
+                      <div className="max-h-72 overflow-y-auto space-y-1.5 py-2">
+                        {shops.length === 0 ? (
+                          <div className="py-6 text-center text-slate-400">
+                            <Store className="w-8 h-8 mx-auto mb-1 opacity-50" />
+                            <p className="text-xs font-bold">No stores found within {radiusKm}km</p>
+                          </div>
+                        ) : (
+                          <>
                             <div
-                              key={shop._id}
                               onClick={() => {
-                                selectShop(shop);
+                                selectShop(null);
                                 setShowShopDropdown(false);
                               }}
                               className={`p-2.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-2.5 text-left ${
-                                isSelected
-                                  ? 'bg-emerald-50/90 border-emerald-500 ring-1 ring-emerald-500'
-                                  : 'bg-white hover:bg-slate-50 border-slate-200/80 hover:border-emerald-300'
+                                !activeShop
+                                  ? 'bg-[#E9F9EC] border-[#16A34A] ring-1 ring-[#16A34A]'
+                                  : 'bg-white hover:bg-slate-50 border-slate-200/80'
                               }`}
                             >
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <div
                                   className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 font-bold ${
-                                    isSelected
-                                      ? 'bg-emerald-600 text-white'
-                                      : 'bg-slate-100 text-slate-700'
+                                    !activeShop ? 'bg-[#16A34A] text-white' : 'bg-[#E9F9EC] text-[#16A34A]'
                                   }`}
                                 >
                                   <Store className="w-4 h-4" />
                                 </div>
                                 <div className="min-w-0">
-                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                    <p className="text-xs font-extrabold text-slate-900 truncate">
-                                      {shop.name}
-                                    </p>
-                                    {shop.rating && (
-                                      <span className="text-[9px] font-bold px-1.5 rounded bg-amber-100 text-amber-900 flex items-center gap-0.5">
-                                        <Star className="w-2 h-2 fill-amber-500 text-amber-500" />
-                                        {shop.rating}
+                                  <p className="text-xs font-extrabold text-slate-900 truncate">
+                                    Default • All Stores ({shops.length})
+                                  </p>
+                                  <p className="text-[10px] text-slate-500 font-medium truncate">
+                                    Show products from every nearby store
+                                  </p>
+                                </div>
+                              </div>
+                              <span
+                                className={`text-[10px] font-black px-2 py-0.5 rounded-lg shrink-0 ${
+                                  !activeShop ? 'bg-[#16A34A] text-white' : 'bg-slate-100 text-slate-700'
+                                }`}
+                              >
+                                {!activeShop ? 'Active' : 'Default'}
+                              </span>
+                            </div>
+
+                            {shops.map((shop) => {
+                              const isSelected = activeShop?._id === shop._id;
+                              return (
+                                <div
+                                  key={shop._id}
+                                  onClick={() => {
+                                    selectShop(shop);
+                                    setShowShopDropdown(false);
+                                  }}
+                                  className={`p-2.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-2.5 text-left ${
+                                    isSelected
+                                      ? 'bg-[#E9F9EC] border-[#16A34A] ring-1 ring-[#16A34A]'
+                                      : 'bg-white hover:bg-slate-50 border-slate-200/80'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <div
+                                      className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 font-bold ${
+                                        isSelected ? 'bg-[#16A34A] text-white' : 'bg-slate-100 text-slate-700'
+                                      }`}
+                                    >
+                                      <Store className="w-4 h-4" />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <p className="text-xs font-extrabold text-slate-900 truncate">
+                                          {shop.name}
+                                        </p>
+                                        {shop.rating && (
+                                          <span className="text-[9px] font-bold px-1.5 rounded bg-amber-100 text-amber-900 flex items-center gap-0.5">
+                                            <Star className="w-2 h-2 fill-amber-500 text-amber-500" />
+                                            {shop.rating}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <p className="text-[10px] text-slate-500 font-medium truncate">
+                                        {shop.address?.street}, {shop.address?.city}
+                                      </p>
+                                      <div className="flex items-center gap-2 text-[10px] text-slate-400 mt-0.5">
+                                        {shop.distanceKm && (
+                                          <span className="text-[#16A34A] font-bold">📍 {shop.distanceKm} km</span>
+                                        )}
+                                        <span>• ⚡ {shop.deliveryTime || '10-15 mins'}</span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="shrink-0">
+                                    {isSelected ? (
+                                      <span className="px-2 py-0.5 rounded-md bg-[#16A34A] text-white text-[10px] font-black flex items-center gap-1">
+                                        <Check className="w-3 h-3" />
+                                        <span>Active</span>
+                                      </span>
+                                    ) : (
+                                      <span className="text-[10px] font-bold text-[#16A34A] bg-[#E9F9EC] px-2 py-0.5 rounded-md">
+                                        Select
                                       </span>
                                     )}
                                   </div>
-                                  <p className="text-[10px] text-slate-500 font-medium truncate">
-                                    {shop.address?.street}, {shop.address?.city}
-                                  </p>
-                                  <div className="flex items-center gap-2 text-[10px] text-slate-400 mt-0.5">
-                                    {shop.distanceKm && (
-                                      <span className="text-blue-600 font-bold">📍 {shop.distanceKm} km</span>
-                                    )}
-                                    <span>• ⚡ {shop.deliveryTime || '10-15 mins'}</span>
-                                  </div>
                                 </div>
-                              </div>
-
-                              <div className="shrink-0">
-                                {isSelected ? (
-                                  <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-black flex items-center gap-1">
-                                    <Check className="w-3 h-3" />
-                                    <span>Active</span>
-                                  </span>
-                                ) : (
-                                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md hover:bg-emerald-100">
-                                    Select
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                        </>
-                      )}
+                              );
+                            })}
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-        </div>
+                  </>
+                )}
+              </div>
+            )}
 
-        {/* Middle Row: Big Delivery Minutes + 24/7 Pill + User Avatar */}
-        <div className="mt-1 flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className={`text-2xl sm:text-3xl font-black tracking-tight leading-none ${textPrimary}`}>
-                {config.deliveryAvgMins || '10'} minutes
-              </h1>
-              <span
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-extrabold shadow-xs ${
-                  theme.isDarkBg
-                    ? 'bg-amber-950/65 border-amber-500/35 text-amber-300'
-                    : 'bg-slate-900/15 border-slate-900/20 text-slate-950'
-                }`}
-              >
-                <Clock className={`w-3 h-3 ${theme.isDarkBg ? 'text-amber-400' : 'text-slate-900'}`} />
-                <span>24/7</span>
-              </span>
-            </div>
-
-            {/* Address Row (Clickable for Location Modal) */}
-            <button
-              type="button"
-              onClick={() => setShowLocationModal(true)}
-              className={`mt-1 flex items-center gap-1 text-left text-xs sm:text-sm font-medium transition-colors max-w-full cursor-pointer group ${textMuted}`}
-            >
-              <span className="truncate max-w-[260px] sm:max-w-md">{displayAddress}</span>
-              <ChevronDown className="w-4 h-4 shrink-0 group-hover:translate-y-0.5 transition-transform" />
-            </button>
-          </div>
-
-          {/* Circular User Profile Button (Opens full User Profile page) */}
-          {config.showLoginButton !== false && (
-            <div className="relative shrink-0">
-              {user ? (
-                <button
-                  type="button"
-                  onClick={onOpenProfile}
-                  aria-label="Open User Profile"
-                  className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-white/85 ring-1 ring-[#06371B]/20 bg-gradient-to-br from-[#06371B] to-[#0D522B] hover:brightness-110 text-[#D9F99D] font-black flex items-center justify-center shadow-[0_6px_16px_rgba(6,55,27,0.28)] transition-all cursor-pointer active:scale-95"
-                  title={`${user.name} • Open Profile`}
-                >
-                  <span className="text-sm font-black text-[#D9F99D]">
-                    {user.name?.[0]?.toUpperCase() || <User className="w-5 h-5" />}
-                  </span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onOpenProfile}
-                  aria-label="Open Profile / Login"
-                  className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-white/80 ring-1 ring-[#06371B]/20 bg-gradient-to-br from-[#06371B] to-[#0D522B] hover:brightness-110 text-[#D9F99D] flex items-center justify-center shadow-[0_6px_16px_rgba(6,55,27,0.28)] transition-all cursor-pointer active:scale-95"
-                  title="Open Profile"
-                >
-                  <User className="w-5 h-5 text-[#D9F99D]" />
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Full-Width Rounded White Search Bar with Voice Mic */}
-        <div className="mt-3.5">
-          <div className="w-full bg-white/95 rounded-2xl shadow-[0_8px_24px_rgba(6,55,27,0.10)] border border-[#06371B]/10 focus-within:border-[#0D522B] focus-within:ring-2 focus-within:ring-[#06371B]/10 flex items-center px-3.5 py-2.5 sm:py-3 gap-2.5 transition-all">
-            <Search className="w-5 h-5 text-[#06371B] stroke-[2.25] shrink-0" />
-            <input
-              ref={inputRef}
-              type="text"
-              enterKeyHint="search"
-              autoComplete="off"
-              placeholder={config.searchPlaceholder || 'Search "milk", "lays", "onions"...'}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.currentTarget.blur();
-                  const el = document.getElementById('customer-products-grid');
-                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }
-              }}
-              className="flex-1 min-w-0 bg-transparent text-sm text-slate-900 font-medium placeholder-slate-500 focus:outline-none"
-            />
-            {search && (
+            {/* Support Icon Button */}
+            {onOpenSupport && (
               <button
                 type="button"
-                onClick={() => setSearch('')}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
-                aria-label="Clear search"
+                onClick={onOpenSupport}
+                aria-label="Customer Support"
+                className={`relative p-2 rounded-full transition-colors cursor-pointer ${
+                  theme.isDarkBg
+                    ? 'text-white hover:bg-white/15'
+                    : 'text-[#0B2917] hover:bg-white/80'
+                }`}
               >
-                <X className="w-4 h-4" />
+                <Headphones className="w-5 h-5 stroke-[2]" />
+                {unreadSupportCount > 0 && (
+                  <span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white" />
+                )}
               </button>
             )}
-            <div className="h-5 w-px bg-slate-200 shrink-0" />
+
+            {/* Notification Bell */}
             <button
               type="button"
-              onClick={handleVoiceSearch}
-              aria-label="Voice search"
-              className={`p-1 rounded-full transition-colors cursor-pointer shrink-0 ${
-                listening
-                  ? 'text-rose-600 bg-rose-50 animate-pulse'
-                  : 'text-slate-700 hover:text-slate-950'
+              onClick={onOpenProfile}
+              aria-label="Notifications & Updates"
+              className={`relative p-2 rounded-full transition-colors cursor-pointer ${
+                theme.isDarkBg
+                  ? 'text-white hover:bg-white/15'
+                  : 'text-[#0B2917] hover:bg-white/80'
               }`}
             >
-              <Mic className="w-4 h-4 stroke-[2.25]" />
+              <Bell className="w-5 h-5 stroke-[2]" />
+              {notificationCount > 0 ? (
+                <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-white">
+                  {notificationCount > 9 ? '9+' : notificationCount}
+                </span>
+              ) : (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-1 ring-white" />
+              )}
             </button>
           </div>
         </div>
-      </div>
 
-      {/* Transparent Category Bar extending the Header Sky Time Theme */}
-      {showCategories && config.showCategoriesBar !== false && (
-        <CategoryBar
-          transparent
-          categories={categories}
-          activeCategory={activeCategory}
-          setActiveCategory={setActiveCategory}
-        />
-      )}
+        {/* ROW 2: Delivery Address White Pill + Circular Mascot/User Avatar */}
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setShowLocationModal(true)}
+            className="flex-1 min-w-0 bg-white rounded-full px-3 py-1.5 border border-[#06371B]/[0.08] shadow-[0_2px_8px_rgba(6,55,27,0.05)] flex items-center gap-2.5 text-left cursor-pointer hover:border-[#16A34A]/40 transition-all"
+          >
+            <span className="w-7 h-7 rounded-full bg-[#E9F9EC] flex items-center justify-center shrink-0">
+              <MapPin className="w-4 h-4 text-[#16A34A] fill-[#16A34A]/20" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <span className="block text-[10px] font-semibold text-slate-500 leading-none">
+                Delivery to
+              </span>
+              <div className="flex items-center gap-1 mt-0.5">
+                <span className="text-xs sm:text-[13px] font-extrabold text-[#0B2917] truncate">
+                  {displayAddress}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+              </div>
+            </div>
+          </button>
+
+          {config.showLoginButton !== false && (
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              aria-label="Open User Profile"
+              className="w-10 h-10 rounded-full border-2 border-[#A7F3D0] bg-[#DCFCE7] overflow-hidden flex items-center justify-center shadow-xs shrink-0 cursor-pointer active:scale-95 transition-transform"
+              title={user ? `${user.name} • Profile` : 'Login / Profile'}
+            >
+              {user ? (
+                <span className="text-sm font-black text-[#06371B]">
+                  {user.name?.[0]?.toUpperCase() || <User className="w-5 h-5" />}
+                </span>
+              ) : (
+                <img
+                  src="/register-mascot.jpg"
+                  alt="Profile"
+                  className="w-full h-full object-cover object-top"
+                />
+              )}
+            </button>
+          )}
+        </div>
+
+        {/* ROW 3: Full-Width Clean Search Bar */}
+        <div className="w-full bg-white rounded-2xl shadow-[0_3px_12px_rgba(6,55,27,0.06)] border border-[#06371B]/[0.08] focus-within:border-[#16A34A] focus-within:ring-2 focus-within:ring-[#16A34A]/15 flex items-center px-3.5 py-2.5 gap-2.5 transition-all">
+          <Search className="w-4 h-4 sm:w-5 sm:h-5 text-slate-500 stroke-[2.2] shrink-0" />
+          <input
+            ref={inputRef}
+            type="text"
+            enterKeyHint="search"
+            autoComplete="off"
+            placeholder={
+              config.searchPlaceholder || 'Search for groceries, fruits, vegetables...'
+            }
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.currentTarget.blur();
+                const el = document.getElementById('customer-products-grid');
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }
+            }}
+            className="flex-1 min-w-0 bg-transparent text-[13px] sm:text-sm text-[#0B2917] font-medium placeholder-slate-400 focus:outline-none"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="p-1 rounded-full text-slate-400 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
+              aria-label="Clear search"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleVoiceSearch}
+            aria-label="Voice search"
+            className={`p-1 rounded-full transition-colors cursor-pointer shrink-0 ${
+              listening ? 'text-rose-600 bg-rose-50 animate-pulse' : 'text-slate-500 hover:text-[#16A34A]'
+            }`}
+          >
+            <Mic className="w-4 h-4 stroke-[2.2]" />
+          </button>
+        </div>
+      </div>
     </header>
   );
 };

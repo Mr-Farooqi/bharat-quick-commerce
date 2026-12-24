@@ -18,8 +18,8 @@ export const DEFAULT_CUSTOMER_CONFIG = {
   announcementBg: '#06371B',
   showBanner: true,
   bannerTheme: 'emerald',
-  bannerBadge: 'Superfast 5km Hyperlocal Delivery',
-  bannerTitle: 'Fresh Daily Groceries & Milk in 10-15 Minutes!',
+  bannerBadge: 'Daily Essentials',
+  bannerTitle: 'Fresh Groceries in 10–30 Minutes',
   bannerSubtitle: 'Dispatched from verified partner stores within 5 km of your location.',
   deliveryAvgMins: '10',
   promoBanners: [
@@ -27,27 +27,27 @@ export const DEFAULT_CUSTOMER_CONFIG = {
       id: 'banner-1',
       active: true,
       bannerType: 'card',
-      imageUrl: '',
+      imageUrl: '/hero-emerald-banner.jpg',
       imageFit: 'cover',
       theme: 'custom',
-      customBgColor: '#06371B',
-      customBgColorEnd: '#0F5132',
+      customBgColor: '#063B1A',
+      customBgColorEnd: '#18863C',
       bgOpacity: 100,
       customTextColor: 'light',
-      badge: 'Superfast 5km Hyperlocal Delivery',
-      title: 'Fresh Daily Groceries & Milk in 10-15 Minutes!',
-      subtitle: 'Dispatched from verified partner stores within 5 km of your location.',
+      badge: 'Daily Essentials',
+      title: 'Fresh Groceries in 10–30 Minutes',
+      subtitle: 'Dispatched from verified partner stores within 5 km.',
       stat1Value: '10',
       stat1Label: 'Minutes avg',
       stat2Value: '0₹',
       stat2Label: 'Free delivery > ₹199',
-      showStats: true,
-      ctaText: '',
+      showStats: false,
+      ctaText: 'Shop Now',
     },
   ],
   pageBackground: '#F8FAF7',
-  primaryAccent: '#06371B',
-  headerSkyMode: 'auto',
+  primaryAccent: '#16A34A',
+  headerSkyMode: 'mint',
   headerSkySchedule: {
     morningStart: '05:00',
     afternoonStart: '12:00',
@@ -178,6 +178,10 @@ const mergeCustomerConfig = (incoming) => {
       !incoming.pageBackground || incoming.pageBackground === '#F4F6FB' || incoming.pageBackground === '#F2FAF4'
         ? '#F8FAF7'
         : incoming.pageBackground,
+    headerSkyMode:
+      !incoming.headerSkyMode || incoming.headerSkyMode === 'auto'
+        ? 'mint'
+        : incoming.headerSkyMode,
     headerSkySchedule: {
       ...DEFAULT_CUSTOMER_CONFIG.headerSkySchedule,
       ...(incoming.headerSkySchedule && typeof incoming.headerSkySchedule === 'object'

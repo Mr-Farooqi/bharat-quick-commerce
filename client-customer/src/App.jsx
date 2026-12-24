@@ -34,6 +34,7 @@ const LazyFallback = () => (
 const CustomerAppContent = () => {
   const [currentView, setCurrentView] = useState('home'); // home | orders | profile
   const [search, setSearch] = useState('');
+  const [dealsOnly, setDealsOnly] = useState(false);
   const [categories, setCategories] = useState(() => {
     try {
       const cached = localStorage.getItem('bharat_cached_categories_v1');
@@ -286,10 +287,9 @@ const CustomerAppContent = () => {
             search={search}
             setSearch={setSearch}
             onOpenProfile={() => setCurrentView('profile')}
-            showCategories={currentView === 'home'}
-            categories={categories}
-            activeCategory={activeCategory}
-            setActiveCategory={setActiveCategory}
+            onOpenSupport={() => setShowSupportModal(true)}
+            unreadSupportCount={unreadSupportCount}
+            notificationCount={broadcastNotifications.length}
           />
         )}
 
@@ -298,16 +298,20 @@ const CustomerAppContent = () => {
             isKeyboardOpen
               ? 'pb-6'
               : itemCount > 0 && config?.showBottomCartBar !== false
-              ? 'pb-44 sm:pb-48'
-              : 'pb-24 sm:pb-28'
+              ? 'pb-40 sm:pb-44'
+              : 'pb-20 sm:pb-24'
           }
         >
           {currentView === 'home' ? (
             <Home
               search={search}
               setSearch={setSearch}
+              categories={categories}
               activeCategory={activeCategory}
               setActiveCategory={setActiveCategory}
+              dealsOnly={dealsOnly}
+              setDealsOnly={setDealsOnly}
+              onOpenCategoriesSheet={() => setShowCategoriesSheet(true)}
             />
           ) : currentView === 'profile' ? (
             <Suspense fallback={<LazyFallback />}>
@@ -351,27 +355,37 @@ const CustomerAppContent = () => {
       {/* Bottom Floating Cart Bar (Hidden while soft keyboard is open so it never overlaps Search Bar) */}
       {!isKeyboardOpen && config?.showBottomCartBar !== false && <BottomCartBar />}
 
-      {/* Bottom Floating Navigation Pill + Customer Support Circle (Hidden while typing on soft keyboard) */}
+      {/* Bottom Floating Navigation Pill (Clean 5-Tab Bar) */}
       {!isKeyboardOpen && (
         <BottomNavigation
           currentView={currentView}
           activeCategory={activeCategory}
+          dealsOnly={dealsOnly}
           categories={categories}
           onGoHome={() => {
             setCurrentView('home');
             setActiveCategory('all');
+            setDealsOnly(false);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           onSelectCategory={(slug) => {
             setCurrentView('home');
             setActiveCategory(slug);
           }}
+          onToggleDeals={() => {
+            setCurrentView('home');
+            setActiveCategory('all');
+            setDealsOnly((prev) => !prev);
+            setTimeout(() => {
+              const el = document.getElementById('todays-best-deals') || document.getElementById('customer-products-grid');
+              if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 60);
+          }}
           onOpenOrders={() => setCurrentView('orders')}
+          onOpenProfile={() => setCurrentView('profile')}
           onOpenLogin={() => setShowLoginModal(true)}
           showCategoriesSheet={showCategoriesSheet}
           setShowCategoriesSheet={setShowCategoriesSheet}
-          setShowSupportModal={setShowSupportModal}
-          unreadSupportCount={unreadSupportCount}
           onShowNavNotice={setNavStatusNotice}
         />
       )}
