@@ -187,6 +187,35 @@ const CustomerAppConfigSchema = new mongoose.Schema(
     codEnabled: { type: Boolean, default: true },
     onlinePaymentEnabled: { type: Boolean, default: true },
 
+    // Refer & Earn Controls
+    referralEnabled: { type: Boolean, default: true },
+    referralRewardType: {
+      type: String,
+      enum: ['wallet_cash', 'order_discount', 'free_delivery'],
+      default: 'wallet_cash',
+    },
+    referrerRewardAmount: { type: Number, default: 50, min: 0 },
+    refereeRewardAmount: { type: Number, default: 25, min: 0 },
+    referralTrigger: {
+      type: String,
+      enum: ['signup', 'first_order'],
+      default: 'signup',
+    },
+    referralMinOrderAmount: { type: Number, default: 199, min: 0 },
+    maxWalletRedeemPerOrder: { type: Number, default: 100, min: 0 },
+    referralHeadline: {
+      type: String,
+      default: 'Invite Friends & Earn Rewards',
+    },
+    referralDescription: {
+      type: String,
+      default: 'Share your referral code with friends. When they join BharatBasket, both of you earn instant rewards!',
+    },
+    referralShareText: {
+      type: String,
+      default: 'Order fresh groceries in 10 mins on BharatBasket! Use my referral code {CODE} & get {REWARD}.',
+    },
+
     // Mobile & Maintenance Controls
     showAndroidDownloadPopup: { type: Boolean, default: true },
     enforceApkBrowserLock: { type: Boolean, default: true },

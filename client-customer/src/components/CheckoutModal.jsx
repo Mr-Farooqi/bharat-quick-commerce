@@ -14,11 +14,13 @@ import {
   Plus,
   X,
   Clock,
-  ArrowRight
+  ArrowRight,
+  Wallet,
+  Truck
 } from 'lucide-react';
 
 const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
-  const { user, addAddress } = useAuth();
+  const { user, addAddress, refreshUser } = useAuth();
   const { cartItems, itemsList, activeShop, totalAmount, clearCart } = useCart();
   const { location } = useLocation();
   const { config } = useConfig();
@@ -31,6 +33,8 @@ const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
   const [newLabel, setNewLabel] = useState('Home');
   const [newAddress, setNewAddress] = useState('');
   const [paymentMethod, setPaymentMethod] = useState(codEnabled ? 'COD' : 'ONLINE');
+  const [useWallet, setUseWallet] = useState(true);
+  const [useFreeDelivery, setUseFreeDelivery] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -40,6 +44,22 @@ const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
   }, [codEnabled, onlineEnabled]);
 
   if (!isOpen) return null;
+
+  const freeThreshold = Number(config?.freeDeliveryThreshold ?? 199);
+  const configuredDeliveryFee = Number(config?.deliveryFee ?? 15);
+  const baseDeliveryFee = totalAmount > freeThreshold ? 0 : configuredDeliveryFee;
+  const freeDeliveryCredits = Number(user?.freeDeliveryCredits || 0);
+  const canUseFreeDelivery = freeDeliveryCredits > 0 && baseDeliveryFee > 0;
+  const effectiveDeliveryFee = canUseFreeDelivery && useFreeDelivery ? 0 : baseDeliveryFee;
+
+  const walletBalance = Number(user?.walletBalance || 0);
+  const maxRedeemPerOrder = Number(config?.maxWalletRedeemPerOrder ?? 100);
+  const walletCap = maxRedeemPerOrder > 0 ? maxRedeemPerOrder : walletBalance;
+  const maxApplicableWallet = Math.round(
+    Math.min(walletBalance, walletCap, totalAmount + effectiveDeliveryFee)
+  );
+  const appliedWalletDiscount = useWallet && maxApplicableWallet > 0 ? maxApplicableWallet : 0;
+  const finalPayable = Math.max(0, totalAmount + effectiveDeliveryFee - appliedWalletDiscount);
 
   const addresses = user?.addresses?.length > 0 ? user.addresses : [
     {
@@ -94,6 +114,8 @@ const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
           contactPhone: user?.phone || '9876543210',
         },
         paymentMethod: paymentMethod,
+        useWallet: Boolean(useWallet && maxApplicableWallet > 0),
+        useFreeDelivery: Boolean(useFreeDelivery && canUseFreeDelivery),
       };
 
       const res = await api.post('/customer/orders', payload);
@@ -108,6 +130,7 @@ const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
         } catch (e) {}
 
         clearCart();
+        if (refreshUser) refreshUser();
         onClose();
         onOrderPlaced(res.data.order);
       }
@@ -265,11 +288,80 @@ const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
             </div>
           </div>
 
+          {/* Referral / Wallet Benefits Toggle */}
+          {(walletBalance > 0 || canUseFreeDelivery) && (
+            <div className="space-y-2">
+              {walletBalance > 0 && (
+                <label className="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 flex items-center justify-between gap-2 cursor-pointer">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                      <Wallet className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="font-extrabold text-emerald-950 text-xs">
+                        Use Wallet Balance (₹{walletBalance})
+                      </div>
+                      <div className="text-[10px] font-bold text-emerald-700">
+                        Save ₹{maxApplicableWallet} on this order
+                      </div>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={useWallet}
+                    onChange={(e) => setUseWallet(e.target.checked)}
+                    className="w-4 h-4 accent-emerald-600"
+                  />
+                </label>
+              )}
+
+              {canUseFreeDelivery && (
+                <label className="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 flex items-center justify-between gap-2 cursor-pointer">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                      <Truck className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="font-extrabold text-emerald-950 text-xs">
+                        Apply Free Delivery Pass ({freeDeliveryCredits} left)
+                      </div>
+                      <div className="text-[10px] font-bold text-emerald-700">
+                        Save ₹{baseDeliveryFee} delivery charge
+                      </div>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={useFreeDelivery}
+                    onChange={(e) => setUseFreeDelivery(e.target.checked)}
+                    className="w-4 h-4 accent-emerald-600"
+                  />
+                </label>
+              )}
+            </div>
+          )}
+
           {/* Section 3: Summary */}
           <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
             <div className="flex items-center justify-between text-slate-600">
               <span>Items Total ({itemsList.length})</span>
               <span className="font-bold text-slate-800">₹{totalAmount}</span>
+            </div>
+            <div className="flex items-center justify-between text-slate-600">
+              <span>Delivery Fee</span>
+              <span className="font-bold text-emerald-700">
+                {effectiveDeliveryFee === 0 ? 'FREE' : `₹${effectiveDeliveryFee}`}
+              </span>
+            </div>
+            {appliedWalletDiscount > 0 && (
+              <div className="flex items-center justify-between text-emerald-700 font-bold">
+                <span>Wallet Reward Applied</span>
+                <span>-₹{appliedWalletDiscount}</span>
+              </div>
+            )}
+            <div className="flex items-center justify-between text-slate-900 font-black pt-1 border-t border-slate-200/80">
+              <span>Payable Total</span>
+              <span>₹{finalPayable}</span>
             </div>
             <div className="flex items-center justify-between text-slate-600">
               <span>Estimated Delivery</span>
@@ -289,7 +381,7 @@ const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
               <span className="inline-block w-5 h-5 border-2 border-[#D9F99D] border-t-transparent rounded-full animate-spin" />
             ) : (
               <>
-                <span>Place Order • ₹{totalAmount}</span>
+                <span>Place Order • ₹{finalPayable}</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}

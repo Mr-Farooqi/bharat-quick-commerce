@@ -2,7 +2,13 @@ const Shop = require('../models/Shop');
 const ShopProduct = require('../models/ShopProduct');
 const Category = require('../models/Category');
 const Order = require('../models/Order');
+const User = require('../models/User');
 const { getOrCreateCustomerConfig } = require('./customerConfigController');
+const {
+  ensureUserReferralCode,
+  linkReferralForCustomer,
+  processFirstOrderReferralReward,
+} = require('../utils/referralHelper');
 
 // Helper for distance calculation in kilometers (Haversine formula)
 function getDistanceFromLatLonInKm(lat1, lon1, lat2, lon2) {
@@ -239,7 +245,7 @@ exports.getCategories = async (req, res, next) => {
 // @access  Private (Customer only)
 exports.placeOrder = async (req, res, next) => {
   try {
-    const { shopId, items, deliveryAddress, paymentMethod } = req.body;
+    const { shopId, items, deliveryAddress, paymentMethod, useWallet, useFreeDelivery } = req.body;
 
     if (!items || items.length === 0) {
       return res.status(400).json({ success: false, message: 'Cart items cannot be empty' });
@@ -311,8 +317,31 @@ exports.placeOrder = async (req, res, next) => {
 
     const freeThreshold = Number(liveConfig?.freeDeliveryThreshold ?? 199);
     const fee = Number(liveConfig?.deliveryFee ?? 15);
-    const deliveryFee = subtotal > freeThreshold ? 0 : fee;
-    const totalAmount = subtotal + deliveryFee;
+    let deliveryFee = subtotal > freeThreshold ? 0 : fee;
+    let referralFreeDeliveryApplied = false;
+    let walletDiscount = 0;
+
+    const customerDoc = await User.findById(req.user.id);
+    if (customerDoc) {
+      if (useFreeDelivery && deliveryFee > 0 && (customerDoc.freeDeliveryCredits || 0) > 0) {
+        deliveryFee = 0;
+        referralFreeDeliveryApplied = true;
+        customerDoc.freeDeliveryCredits = Math.max(0, (customerDoc.freeDeliveryCredits || 0) - 1);
+      }
+
+      if (useWallet && (customerDoc.walletBalance || 0) > 0) {
+        const maxPerOrder = Math.max(0, Number(liveConfig?.maxWalletRedeemPerOrder ?? 100) || 0);
+        const cap = maxPerOrder > 0 ? maxPerOrder : customerDoc.walletBalance;
+        const maxPayable = Math.max(0, subtotal + deliveryFee);
+        walletDiscount = Math.min(customerDoc.walletBalance, cap, maxPayable);
+        walletDiscount = Math.round(walletDiscount);
+        if (walletDiscount > 0) {
+          customerDoc.walletBalance = Math.max(0, customerDoc.walletBalance - walletDiscount);
+        }
+      }
+    }
+
+    const totalAmount = Math.max(0, subtotal + deliveryFee - walletDiscount);
 
     const order = await Order.create({
       customer: req.user.id,
@@ -320,6 +349,8 @@ exports.placeOrder = async (req, res, next) => {
       items: orderItems,
       subtotal,
       deliveryFee,
+      walletDiscount,
+      referralFreeDeliveryApplied,
       totalAmount,
       deliveryAddress: {
         label: deliveryAddress.label || 'Home',
@@ -341,6 +372,18 @@ exports.placeOrder = async (req, res, next) => {
         }
       ],
     });
+
+    if (customerDoc && (walletDiscount > 0 || referralFreeDeliveryApplied)) {
+      await customerDoc.save({ validateBeforeSave: false });
+    }
+
+    if (customerDoc) {
+      try {
+        await processFirstOrderReferralReward(customerDoc, subtotal, liveConfig);
+      } catch (refErr) {
+        console.warn('[Referral] First order reward warning:', refErr.message);
+      }
+    }
 
     const populatedOrder = await Order.findById(order._id)
       .populate('customer', 'name email phone')
@@ -425,6 +468,82 @@ exports.getOrderDetails = async (req, res, next) => {
 
     res.json({ success: true, order });
   } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get customer's Refer & Earn profile, stats & referred friends
+// @route   GET /api/customer/referral-info
+// @access  Private (Customer only)
+exports.getCustomerReferralInfo = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'Customer not found' });
+    }
+
+    await ensureUserReferralCode(user);
+
+    const referredUsers = await User.find({ referredBy: user._id })
+      .select('name createdAt referralRewardGranted')
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .lean();
+
+    let referrerName = '';
+    if (user.referredBy) {
+      const refUser = await User.findById(user.referredBy).select('name').lean();
+      referrerName = refUser?.name || 'Friend';
+    }
+
+    res.json({
+      success: true,
+      referral: {
+        referralCode: user.referralCode || '',
+        referralCount: user.referralCount || 0,
+        walletBalance: user.walletBalance || 0,
+        referralEarnings: user.referralEarnings || 0,
+        freeDeliveryCredits: user.freeDeliveryCredits || 0,
+        referredBy: user.referredBy || null,
+        referrerName,
+        referralRewardGranted: Boolean(user.referralRewardGranted),
+        referredUsers: referredUsers.map((u) => ({
+          id: u._id,
+          name: u.name || 'Friend',
+          joinedAt: u.createdAt,
+          rewarded: Boolean(u.referralRewardGranted),
+        })),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Apply a friend's referral code from Customer Profile
+// @route   POST /api/customer/apply-referral
+// @access  Private (Customer only)
+exports.applyReferralCode = async (req, res, next) => {
+  try {
+    const rawCode = String(req.body?.referralCode || '').trim();
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'Customer not found' });
+    }
+
+    const result = await linkReferralForCustomer(user, rawCode, { throwOnInvalid: true });
+
+    res.json({
+      success: true,
+      result,
+      message: result.rewardGranted
+        ? `Referral code applied! You & ${result.referrerName} earned referral rewards.`
+        : `Referral code applied! Complete an order of ₹${result.minOrderAmount || 0}+ to unlock rewards.`,
+    });
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({ success: false, message: error.message });
+    }
     next(error);
   }
 };

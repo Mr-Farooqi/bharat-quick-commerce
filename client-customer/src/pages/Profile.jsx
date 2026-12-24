@@ -31,6 +31,7 @@ import { useCart } from '../context/CartContext';
 import { useConfig } from '../context/ConfigContext';
 import { APP_VERSION_NAME, FALLBACK_APK_URL } from '../config/appVersion';
 import { resolveBottomNavMap, buildNavNoticePayload } from '../utils/navConfig';
+import ReferEarnCard from '../components/ReferEarnCard';
 
 const Profile = ({
   onBack,
@@ -41,7 +42,7 @@ const Profile = ({
   unreadSupportCount = 0,
   notifications = [],
 }) => {
-  const { user, updateProfile, addAddress, deleteAddress, logout } = useAuth();
+  const { user, updateProfile, addAddress, deleteAddress, logout, refreshUser } = useAuth();
   const { location, setShowLocationModal, updateLocation } = useLocation();
   const { shops, activeShop, setShowShopModal } = useShop();
   const { itemCount } = useCart();
@@ -264,6 +265,14 @@ const Profile = ({
             </div>
           </div>
         )}
+
+        {/* Refer & Earn Card */}
+        <ReferEarnCard
+          user={user}
+          config={config}
+          onOpenLogin={onOpenLogin}
+          onRefreshUser={refreshUser}
+        />
 
         {/* Notice Alert */}
         {profileNotice && (

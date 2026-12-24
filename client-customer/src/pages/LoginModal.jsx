@@ -10,7 +10,8 @@ import {
   Lock,
   Eye,
   EyeOff,
-  AlertCircle
+  AlertCircle,
+  Gift
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useConfig } from '../context/ConfigContext';
@@ -70,6 +71,13 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [referralCode, setReferralCode] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('ref')?.toUpperCase() || '';
+    } catch {
+      return '';
+    }
+  });
   const [showPassword, setShowPassword] = useState(false);
   const [maskedEmail, setMaskedEmail] = useState('');
   const [maskedPhone, setMaskedPhone] = useState('');
@@ -165,6 +173,7 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
         name: name.trim(),
         email: email.trim().toLowerCase(),
         password,
+        referralCode: referralCode.trim().toUpperCase(),
       });
       setIsNewSignup(true);
       setMaskedEmail(res.maskedEmail || email.trim());
@@ -251,6 +260,7 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
           name: name.trim(),
           email: email.trim().toLowerCase(),
           password,
+          referralCode: referralCode.trim().toUpperCase(),
         });
       } else {
         await requestCustomerEmailOtp(cleanDigits);
@@ -545,6 +555,23 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
+
+                  {/* 5. Optional Referral Code */}
+                  {config?.referralEnabled !== false && (
+                    <div className="bg-white/95 rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-md">
+                      <Gift className="w-4 h-4 text-[#14532D] shrink-0" />
+                      <input
+                        type="text"
+                        value={referralCode}
+                        onChange={(e) => {
+                          setError('');
+                          setReferralCode(e.target.value.toUpperCase());
+                        }}
+                        placeholder="Referral Code (Optional)"
+                        className="w-full bg-transparent text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-900 placeholder-slate-400 focus:outline-none"
+                      />
+                    </div>
+                  )}
 
                   <button
                     type="submit"

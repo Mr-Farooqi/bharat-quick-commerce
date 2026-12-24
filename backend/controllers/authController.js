@@ -4,6 +4,11 @@ const Shop = require('../models/Shop');
 const OtpVerification = require('../models/OtpVerification');
 const generateToken = require('../utils/generateToken');
 const { sendOtpEmail, encryptSecret, decryptSecret } = require('../utils/sendOtpEmail');
+const {
+  cleanReferralInput,
+  ensureUserReferralCode,
+  linkReferralForCustomer,
+} = require('../utils/referralHelper');
 
 const OTP_SECRET = process.env.JWT_SECRET || 'super_secret_jwt_key_blinkit_production_2026_secure';
 
@@ -45,7 +50,7 @@ function generateSixDigitOtp() {
 // @access  Public
 exports.register = async (req, res, next) => {
   try {
-    const { name, email, password, phone, role, shopName, shopAddress, shopPhone } = req.body;
+    const { name, email, password, phone, role, shopName, shopAddress, shopPhone, referralCode } = req.body;
 
     // Validate email uniqueness
     const userExists = await User.findOne({ email });
@@ -65,6 +70,17 @@ exports.register = async (req, res, next) => {
       phone: cleanPhone,
       role: userRole,
     });
+
+    if (userRole === 'customer') {
+      await ensureUserReferralCode(user);
+      if (referralCode) {
+        try {
+          await linkReferralForCustomer(user, referralCode);
+        } catch (refErr) {
+          console.warn('[Referral] Signup link warning:', refErr.message);
+        }
+      }
+    }
 
     // If registering as a seller, create initial pending shop profile
     let shop = null;
@@ -179,6 +195,9 @@ exports.login = async (req, res, next) => {
 exports.getMe = async (req, res, next) => {
   try {
     const user = await User.findById(req.user.id);
+    if (user && user.role === 'customer' && !user.referralCode) {
+      await ensureUserReferralCode(user);
+    }
     let shop = null;
     if (user.role === 'seller') {
       shop = await Shop.findOne({ owner: user._id });
@@ -382,6 +401,7 @@ exports.requestCustomerSignupEmailOtp = async (req, res, next) => {
     const cleanName = String(req.body?.name || '').trim();
     const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
     const rawPassword = String(req.body?.password || '').trim();
+    const cleanRefCode = cleanReferralInput(req.body?.referralCode);
 
     if (!last10) {
       return res.status(400).json({ success: false, message: 'Valid 10-digit mobile number is required.' });
@@ -470,6 +490,7 @@ exports.requestCustomerSignupEmailOtp = async (req, res, next) => {
         name: cleanName,
         email: cleanEmail,
         encryptedPassword: rawPassword ? encryptSecret(rawPassword) : '',
+        referralCode: cleanRefCode,
         otpHash: hashOtp(last10, otp),
         attempts: 0,
         expiresAt: new Date(Date.now() + 10 * 60 * 1000),
@@ -604,9 +625,18 @@ exports.verifyCustomerEmailOtp = async (req, res, next) => {
         phone: last10,
         role: 'customer',
       });
+      await ensureUserReferralCode(user);
+      if (pending.referralCode) {
+        try {
+          await linkReferralForCustomer(user, pending.referralCode);
+        } catch (refErr) {
+          console.warn('[Referral] OTP verify link warning:', refErr.message);
+        }
+      }
       await OtpVerification.deleteOne({ _id: pending._id });
     }
 
+    await ensureUserReferralCode(user);
     const token = generateToken(user._id, user.role);
     res.json({
       success: true,
@@ -619,6 +649,13 @@ exports.verifyCustomerEmailOtp = async (req, res, next) => {
         phone: user.phone,
         role: user.role,
         addresses: user.addresses || [],
+        referralCode: user.referralCode || '',
+        referredBy: user.referredBy || null,
+        referralCount: user.referralCount || 0,
+        walletBalance: user.walletBalance || 0,
+        referralEarnings: user.referralEarnings || 0,
+        freeDeliveryCredits: user.freeDeliveryCredits || 0,
+        referralRewardGranted: Boolean(user.referralRewardGranted),
       },
       message: 'Verified & logged in successfully!',
     });

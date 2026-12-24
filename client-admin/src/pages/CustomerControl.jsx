@@ -25,7 +25,8 @@ import {
   ShoppingBag,
   Compass,
   Zap,
-  Upload
+  Upload,
+  Gift
 } from 'lucide-react';
 import {
   DEFAULT_SKY_SCHEDULE,
@@ -39,12 +40,14 @@ import BannerCardEditor from '../components/customer-control/BannerCardEditor';
 import BestsellerCardEditor from '../components/customer-control/BestsellerCardEditor';
 import BottomNavControlSection from '../components/customer-control/BottomNavControlSection';
 import LogoUploadSection from '../components/customer-control/LogoUploadSection';
+import ReferralControlSection from '../components/customer-control/ReferralControlSection';
 
 const STUDIO_TABS = [
   { id: 'identity', label: 'Logos & Identity', icon: Palette },
   { id: 'sky', label: 'Sky Header Theme', icon: Sun },
   { id: 'banners', label: 'Banners & Posters', icon: Layers },
   { id: 'bestsellers', label: 'Bestsellers & Deals', icon: Grid },
+  { id: 'referral', label: 'Refer & Earn', icon: Gift },
   { id: 'navigation', label: 'Bottom Navigation', icon: Compass },
   { id: 'toggles', label: 'Offers & Toggles', icon: Eye },
   { id: 'pricing', label: 'Pricing & Delivery', icon: IndianRupee },
@@ -1832,6 +1835,11 @@ const CustomerControl = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* TAB: REFER & EARN CONTROLLER */}
+      {activeSection === 'referral' && (
+        <ReferralControlSection config={config} updateField={updateField} />
       )}
 
       {/* TAB: BOTTOM NAVIGATION CONTROLLER */}

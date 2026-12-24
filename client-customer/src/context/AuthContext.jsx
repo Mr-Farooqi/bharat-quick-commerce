@@ -63,12 +63,13 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const register = async (name, email, password, phone) => {
+  const register = async (name, email, password, phone, referralCode = '') => {
     const res = await api.post('/auth/register', {
       name,
       email,
       password,
       phone,
+      referralCode,
       role: 'customer',
     });
 
@@ -129,8 +130,14 @@ export const AuthProvider = ({ children }) => {
     return res.data;
   };
 
-  const requestCustomerSignupEmailOtp = async ({ phone, name, email, password }) => {
-    const res = await api.post('/auth/customer-otp/register-request', { phone, name, email, password });
+  const requestCustomerSignupEmailOtp = async ({ phone, name, email, password, referralCode = '' }) => {
+    const res = await api.post('/auth/customer-otp/register-request', {
+      phone,
+      name,
+      email,
+      password,
+      referralCode,
+    });
     return res.data;
   };
 
@@ -160,6 +167,7 @@ export const AuthProvider = ({ children }) => {
         addAddress,
         deleteAddress,
         logout,
+        refreshUser: fetchUser,
         loading,
       }}
     >

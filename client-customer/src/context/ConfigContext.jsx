@@ -180,6 +180,18 @@ export const DEFAULT_CUSTOMER_CONFIG = {
   minOrderAmount: 0,
   codEnabled: true,
   onlinePaymentEnabled: true,
+  referralEnabled: true,
+  referralRewardType: 'wallet_cash',
+  referrerRewardAmount: 50,
+  refereeRewardAmount: 25,
+  referralTrigger: 'signup',
+  referralMinOrderAmount: 199,
+  maxWalletRedeemPerOrder: 100,
+  referralHeadline: 'Invite Friends & Earn Rewards',
+  referralDescription:
+    'Share your referral code with friends. When they join BharatBasket, both of you earn instant rewards!',
+  referralShareText:
+    'Order fresh groceries in 10 mins on BharatBasket! Use my referral code {CODE} & get {REWARD}.',
   showAndroidDownloadPopup: true,
   enforceApkBrowserLock: true,
   maintenanceMode: false,

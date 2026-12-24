@@ -24,6 +24,12 @@ const OtpVerificationSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    referralCode: {
+      type: String,
+      uppercase: true,
+      trim: true,
+      default: '',
+    },
     otpHash: {
       type: String,
       required: true,

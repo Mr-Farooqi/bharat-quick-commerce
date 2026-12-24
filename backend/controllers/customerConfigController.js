@@ -260,6 +260,18 @@ const DEFAULT_CONFIG = {
   minOrderAmount: 0,
   codEnabled: true,
   onlinePaymentEnabled: true,
+  referralEnabled: true,
+  referralRewardType: 'wallet_cash',
+  referrerRewardAmount: 50,
+  refereeRewardAmount: 25,
+  referralTrigger: 'signup',
+  referralMinOrderAmount: 199,
+  maxWalletRedeemPerOrder: 100,
+  referralHeadline: 'Invite Friends & Earn Rewards',
+  referralDescription:
+    'Share your referral code with friends. When they join BharatBasket, both of you earn instant rewards!',
+  referralShareText:
+    'Order fresh groceries in 10 mins on BharatBasket! Use my referral code {CODE} & get {REWARD}.',
   showAndroidDownloadPopup: true,
   enforceApkBrowserLock: true,
   maintenanceMode: false,
@@ -533,6 +545,29 @@ exports.updateCustomerConfig = async (req, res, next) => {
           config.bestsellersItems = sanitizedBs;
         } else if (field === 'bottomNavItems' && Array.isArray(req.body[field])) {
           config.bottomNavItems = normalizeBottomNavItems(req.body[field]);
+        } else if (field === 'referralRewardType') {
+          config.referralRewardType = ['wallet_cash', 'order_discount', 'free_delivery'].includes(
+            req.body[field]
+          )
+            ? req.body[field]
+            : 'wallet_cash';
+        } else if (field === 'referralTrigger') {
+          config.referralTrigger = ['signup', 'first_order'].includes(req.body[field])
+            ? req.body[field]
+            : 'signup';
+        } else if (
+          field === 'referrerRewardAmount' ||
+          field === 'refereeRewardAmount' ||
+          field === 'referralMinOrderAmount' ||
+          field === 'maxWalletRedeemPerOrder'
+        ) {
+          config[field] = Math.max(0, Number(req.body[field] ?? 0) || 0);
+        } else if (
+          field === 'referralHeadline' ||
+          field === 'referralDescription' ||
+          field === 'referralShareText'
+        ) {
+          config[field] = String(req.body[field] ?? '').trim().slice(0, 320);
         } else if (field === 'logoUrl' || field === 'sellerLogoUrl' || field === 'flashSaleImageUrl') {
           const val = String(req.body[field] ?? '').trim();
           if (field === 'flashSaleImageUrl') {

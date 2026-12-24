@@ -8,6 +8,8 @@ const {
   placeOrder,
   getCustomerOrders,
   getOrderDetails,
+  getCustomerReferralInfo,
+  applyReferralCode,
 } = require('../controllers/customerController');
 const {
   getPublicCustomerConfig,
@@ -41,5 +43,7 @@ router.post('/support/read', optionalProtect, markCustomerSupportRead);
 router.post('/orders', protect, authorize('customer'), placeOrder);
 router.get('/orders', protect, authorize('customer'), getCustomerOrders);
 router.get('/orders/:id', protect, getOrderDetails);
+router.get('/referral-info', protect, authorize('customer'), getCustomerReferralInfo);
+router.post('/apply-referral', protect, authorize('customer'), applyReferralCode);
 
 module.exports = router;

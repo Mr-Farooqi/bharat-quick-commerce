@@ -59,6 +59,42 @@ const UserSchema = new mongoose.Schema({
     type: Boolean,
     default: true,
   },
+  referralCode: {
+    type: String,
+    unique: true,
+    sparse: true,
+    uppercase: true,
+    trim: true,
+  },
+  referredBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null,
+  },
+  referralCount: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  walletBalance: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  referralEarnings: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  freeDeliveryCredits: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  referralRewardGranted: {
+    type: Boolean,
+    default: false,
+  },
   loginOtpHash: {
     type: String,
     select: false,

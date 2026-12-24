@@ -54,6 +54,14 @@ const OrderSchema = new mongoose.Schema({
     type: Number,
     default: 15, // Nominal quick-commerce delivery fee
   },
+  walletDiscount: {
+    type: Number,
+    default: 0,
+  },
+  referralFreeDeliveryApplied: {
+    type: Boolean,
+    default: false,
+  },
   totalAmount: {
     type: Number,
     required: true,
