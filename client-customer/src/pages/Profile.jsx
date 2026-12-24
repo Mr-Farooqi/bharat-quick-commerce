@@ -48,6 +48,9 @@ const Profile = ({
   const { itemCount } = useCart();
   const { config } = useConfig();
   const navMap = resolveBottomNavMap(config);
+  const ordersNav = navMap.orders || { label: 'Orders', status: 'active' };
+  const supportNav = navMap.support || { label: 'Customer Support', status: 'active' };
+  const specialStoreNav = navMap.specialStore || { label: 'SpecialStore', status: 'active' };
 
   const [orderCount, setOrderCount] = useState(0);
   const [editingProfile, setEditingProfile] = useState(false);
@@ -501,8 +504,8 @@ const Profile = ({
           <button
             type="button"
             onClick={() => {
-              if (navMap.orders.status !== 'active') {
-                onShowNavNotice?.(buildNavNoticePayload(navMap.orders));
+              if (ordersNav.status !== 'active') {
+                onShowNavNotice?.(buildNavNoticePayload(ordersNav));
                 return;
               }
               if (user) onOpenOrders();
@@ -517,17 +520,17 @@ const Profile = ({
               <div>
                 <div className="flex items-center gap-2">
                   <p className="text-xs sm:text-sm font-extrabold text-slate-900">
-                    {navMap.orders.label} &amp; My Orders
+                    {ordersNav.label} &amp; My Orders
                   </p>
-                  {navMap.orders.status !== 'active' && (
+                  {ordersNav.status !== 'active' && (
                     <span
                       className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
-                        navMap.orders.status === 'maintenance'
+                        ordersNav.status === 'maintenance'
                           ? 'bg-rose-100 text-rose-700'
                           : 'bg-violet-100 text-violet-700'
                       }`}
                     >
-                      {navMap.orders.status === 'maintenance' ? 'Maintenance' : 'Coming Soon'}
+                      {ordersNav.status === 'maintenance' ? 'Maintenance' : 'Coming Soon'}
                     </span>
                   )}
                 </div>
@@ -540,8 +543,8 @@ const Profile = ({
           <button
             type="button"
             onClick={() => {
-              if (navMap.support.status !== 'active') {
-                onShowNavNotice?.(buildNavNoticePayload(navMap.support));
+              if (supportNav.status !== 'active') {
+                onShowNavNotice?.(buildNavNoticePayload(supportNav));
                 return;
               }
               onOpenSupport();
@@ -555,17 +558,17 @@ const Profile = ({
               <div>
                 <div className="flex items-center gap-2">
                   <p className="text-xs sm:text-sm font-extrabold text-slate-900">
-                    {navMap.support.label} Chat
+                    {supportNav.label} Chat
                   </p>
-                  {navMap.support.status !== 'active' ? (
+                  {supportNav.status !== 'active' ? (
                     <span
                       className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
-                        navMap.support.status === 'maintenance'
+                        supportNav.status === 'maintenance'
                           ? 'bg-rose-100 text-rose-700'
                           : 'bg-violet-100 text-violet-700'
                       }`}
                     >
-                      {navMap.support.status === 'maintenance' ? 'Maintenance' : 'Coming Soon'}
+                      {supportNav.status === 'maintenance' ? 'Maintenance' : 'Coming Soon'}
                     </span>
                   ) : (
                     unreadSupportCount > 0 && (
@@ -584,8 +587,8 @@ const Profile = ({
           <button
             type="button"
             onClick={() => {
-              if (navMap.specialStore.status !== 'active') {
-                onShowNavNotice?.(buildNavNoticePayload(navMap.specialStore));
+              if (specialStoreNav.status !== 'active') {
+                onShowNavNotice?.(buildNavNoticePayload(specialStoreNav));
                 return;
               }
               setShowShopModal(true);
@@ -599,17 +602,17 @@ const Profile = ({
               <div>
                 <div className="flex items-center gap-2">
                   <p className="text-xs sm:text-sm font-extrabold text-slate-900">
-                    {navMap.specialStore.label} Selection
+                    {specialStoreNav.label} Selection
                   </p>
-                  {navMap.specialStore.status !== 'active' && (
+                  {specialStoreNav.status !== 'active' && (
                     <span
                       className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
-                        navMap.specialStore.status === 'maintenance'
+                        specialStoreNav.status === 'maintenance'
                           ? 'bg-rose-100 text-rose-700'
                           : 'bg-violet-100 text-violet-700'
                       }`}
                     >
-                      {navMap.specialStore.status === 'maintenance' ? 'Maintenance' : 'Coming Soon'}
+                      {specialStoreNav.status === 'maintenance' ? 'Maintenance' : 'Coming Soon'}
                     </span>
                   )}
                 </div>
