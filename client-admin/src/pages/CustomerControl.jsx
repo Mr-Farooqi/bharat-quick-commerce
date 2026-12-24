@@ -44,7 +44,7 @@ const STUDIO_TABS = [
   { id: 'identity', label: 'Logos & Identity', icon: Palette },
   { id: 'sky', label: 'Sky Header Theme', icon: Sun },
   { id: 'banners', label: 'Banners & Posters', icon: Layers },
-  { id: 'bestsellers', label: 'Bestsellers', icon: Grid },
+  { id: 'bestsellers', label: 'Bestsellers & Deals', icon: Grid },
   { id: 'navigation', label: 'Bottom Navigation', icon: Compass },
   { id: 'toggles', label: 'Offers & Toggles', icon: Eye },
   { id: 'pricing', label: 'Pricing & Delivery', icon: IndianRupee },
@@ -462,13 +462,35 @@ const CustomerControl = () => {
     updateField('bestsellersItems', next);
   };
 
+  const importCategoriesToBestsellers = () => {
+    if (!Array.isArray(storeCategories) || storeCategories.length === 0) {
+      setFeedback({ type: 'error', text: 'No store categories found to import.' });
+      return;
+    }
+    const mapped = storeCategories.map((cat, idx) => ({
+      id: `bs-cat-${cat.slug || idx}`,
+      active: true,
+      title: cat.name,
+      moreText: '',
+      categorySlug: cat.slug || 'all',
+      images: [cat.image || '', '', '', ''],
+    }));
+    updateField('bestsellersItems', mapped);
+    updateField('showBestsellersSection', true);
+    if (mapped[0]?.id) setExpandedBestsellerId(mapped[0].id);
+    setFeedback({
+      type: 'success',
+      text: `Imported ${mapped.length} categories into Bestsellers! Click "Save Changes" to publish.`,
+    });
+  };
+
   const addBestsellerCategory = () => {
     const newId = `bs-${Date.now()}`;
     const created = {
       id: newId,
       active: true,
-      title: `New Category #${bestsellersList.length + 1}`,
-      moreText: 'auto',
+      title: `New Card #${bestsellersList.length + 1}`,
+      moreText: '',
       categorySlug: 'all',
       images: ['', '', '', ''],
     };
@@ -1310,84 +1332,111 @@ const CustomerControl = () => {
         </div>
       )}
 
-      {/* TAB 4: BESTSELLERS MULTI-CATEGORY 4-IMAGE SHOWCASE */}
+      {/* TAB 4: BESTSELLERS & TODAY'S BEST DEALS STUDIO */}
       {activeSection === 'bestsellers' && (
         <div className="space-y-5">
-          {/* Enable / Disable & Heading Controls */}
-          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h3 className="text-sm font-black text-slate-900">
-                  Bestsellers Section Control
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Enable or disable the Bestsellers grid anytime and manage multiple 4-image categories.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() =>
-                  updateField('showBestsellersSection', config.showBestsellersSection === false)
-                }
-                className={`px-4 py-2.5 rounded-xl text-xs font-black inline-flex items-center gap-2.5 shrink-0 cursor-pointer transition-all ${
-                  config.showBestsellersSection !== false
-                    ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/20'
-                    : 'bg-slate-200 text-slate-700'
-                }`}
-              >
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    config.showBestsellersSection !== false ? 'bg-white' : 'bg-slate-500'
+          {/* Today's Best Deals + Bestsellers Section Controls */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Today's Best Deals Control */}
+            <div className="bg-white rounded-2xl p-5 border border-[#06371B]/10 shadow-xs space-y-3.5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-black text-[#0B2917]">
+                    Today&apos;s Best Deals Strip
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Horizontal discounted products row with live countdown timer &amp; square + button.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateField('showBestDealsSection', config.showBestDealsSection === false)
+                  }
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-black shrink-0 cursor-pointer ${
+                    config.showBestDealsSection !== false
+                      ? 'bg-[#16A34A] text-white'
+                      : 'bg-slate-200 text-slate-700'
                   }`}
-                />
-                <span>
-                  {config.showBestsellersSection !== false
-                    ? 'ENABLED ON STOREFRONT'
-                    : 'DISABLED (HIDDEN)'}
-                </span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-slate-100">
+                >
+                  {config.showBestDealsSection !== false ? 'ENABLED' : 'HIDDEN'}
+                </button>
+              </div>
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">
-                  Section Title Heading
+                  Deals Section Heading
                 </label>
                 <input
                   type="text"
-                  value={config.productsSectionTitle ?? 'Bestsellers'}
-                  onChange={(e) => updateField('productsSectionTitle', e.target.value)}
-                  placeholder="Bestsellers"
+                  value={config.bestDealsTitle ?? "Today's Best Deals"}
+                  onChange={(e) => updateField('bestDealsTitle', e.target.value)}
+                  placeholder="Today's Best Deals"
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-bold text-slate-900"
                 />
               </div>
-              <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">
-                  Optional Subtitle (leave blank to hide)
-                </label>
-                <input
-                  type="text"
-                  value={config.productsSectionSubtitle ?? ''}
-                  onChange={(e) => updateField('productsSectionSubtitle', e.target.value)}
-                  placeholder="Leave blank for clean Bestsellers look"
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
-                />
+            </div>
+
+            {/* Bestsellers Section Toggle & Heading */}
+            <div className="bg-white rounded-2xl p-5 border border-[#06371B]/10 shadow-xs space-y-3.5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-black text-[#0B2917]">
+                    Bestsellers Showcase Grid
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Optional curated 4-column Mint-White cards matching the new BharatBasket UI.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateField('showBestsellersSection', config.showBestsellersSection === false)
+                  }
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-black shrink-0 cursor-pointer ${
+                    config.showBestsellersSection !== false
+                      ? 'bg-[#16A34A] text-white'
+                      : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {config.showBestsellersSection !== false ? 'ENABLED' : 'HIDDEN'}
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Heading</label>
+                  <input
+                    type="text"
+                    value={config.productsSectionTitle ?? 'Bestsellers'}
+                    onChange={(e) => updateField('productsSectionTitle', e.target.value)}
+                    placeholder="Bestsellers"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Subtitle (Optional)</label>
+                  <input
+                    type="text"
+                    value={config.productsSectionSubtitle ?? ''}
+                    onChange={(e) => updateField('productsSectionSubtitle', e.target.value)}
+                    placeholder="Optional subtitle"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
+                  />
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Live 3-Column Storefront Preview */}
-          <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-3">
+          {/* Live 4-Column Mint-White Storefront Preview */}
+          <div className="bg-[#F8FAF7] rounded-2xl p-5 border border-[#06371B]/10 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">
-                Live Bestsellers Preview (3-Column Grid)
+              <span className="text-[11px] font-black uppercase tracking-wider text-[#06371B]/70">
+                Live Customer App Preview (4-Column Mint-White Cards)
               </span>
               <span
                 className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${
                   config.showBestsellersSection !== false
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    : 'bg-slate-100 text-slate-500'
+                    ? 'bg-[#E9F9EC] text-[#16A34A] border border-[#16A34A]/20'
+                    : 'bg-slate-200 text-slate-600'
                 }`}
               >
                 {config.showBestsellersSection !== false ? 'Visible Live' : 'Currently Hidden'}
@@ -1395,40 +1444,33 @@ const CustomerControl = () => {
             </div>
 
             {config.showBestsellersSection !== false ? (
-              <div className="space-y-3">
-                <h4 className="text-base font-black text-slate-900">
+              <div className="space-y-2.5">
+                <h4 className="text-base font-black text-[#0B2917]">
                   {String(config.productsSectionTitle || '').trim() || 'Bestsellers'}
                 </h4>
-                <div className="grid grid-cols-3 md:grid-cols-6 gap-2.5">
+                <div className="grid grid-cols-4 md:grid-cols-6 gap-2.5">
                   {bestsellersList
                     .filter((item) => item && item.active !== false)
                     .map((item, idx) => {
-                      const imgs = [0, 1, 2, 3].map((slot) => item.images?.[slot] || '');
+                      const cover = item.images?.[0] || item.images?.find(Boolean) || '';
                       return (
                         <div
                           key={item.id || idx}
-                          className="bg-[#F1F5F9] rounded-2xl p-2 flex flex-col items-center text-center border border-slate-200/50"
+                          className="bg-white rounded-2xl p-2 flex flex-col items-center text-center border border-[#06371B]/[0.07] shadow-[0_2px_8px_rgba(6,55,27,0.03)] relative"
                         >
-                          <div className="w-full grid grid-cols-2 gap-1">
-                            {imgs.map((src, sIdx) => (
-                              <div
-                                key={sIdx}
-                                className="aspect-square rounded-lg bg-white overflow-hidden flex items-center justify-center"
-                              >
-                                {src ? (
-                                  <img src={src} alt="" className="w-full h-full object-cover" />
-                                ) : (
-                                  <ShoppingBag className="w-3 h-3 text-slate-300" />
-                                )}
-                              </div>
-                            ))}
+                          <div className="w-full aspect-square rounded-xl bg-[#F4FBF5] overflow-hidden flex items-center justify-center mb-1.5 relative">
+                            {cover ? (
+                              <img src={cover} alt="" className="w-full h-full object-cover" />
+                            ) : (
+                              <ShoppingBag className="w-5 h-5 text-[#16A34A]/50" />
+                            )}
+                            {String(item.moreText || '').trim() && (
+                              <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-[#16A34A] text-white text-[8.5px] font-black shadow-2xs">
+                                {item.moreText === 'auto' ? 'Live' : item.moreText}
+                              </span>
+                            )}
                           </div>
-                          {String(item.moreText || '').trim() && (
-                            <span className="-mt-2 relative z-10 px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[9px] font-extrabold text-slate-600 shadow-2xs">
-                              {item.moreText === 'auto' ? 'Live Count' : item.moreText}
-                            </span>
-                          )}
-                          <span className="mt-1 text-[11px] font-extrabold text-slate-900 leading-tight line-clamp-2">
+                          <span className="text-[10.5px] font-bold text-[#0B2917] leading-tight line-clamp-2 min-h-[26px] flex items-center">
                             {item.title}
                           </span>
                         </div>
@@ -1437,8 +1479,8 @@ const CustomerControl = () => {
                 </div>
               </div>
             ) : (
-              <div className="py-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
-                Bestsellers section is disabled. Turn ON the toggle above to show it on Customer App.
+              <div className="py-6 text-center text-xs text-slate-500 border border-dashed border-slate-300 bg-white rounded-xl">
+                Bestsellers Showcase is hidden. Turn ON the toggle above to show curated cards on Customer App.
               </div>
             )}
           </div>
@@ -1446,21 +1488,31 @@ const CustomerControl = () => {
           {/* Add Category Header */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-black text-slate-900">
-                Bestseller Categories ({bestsellersList.length})
+              <h3 className="text-sm font-black text-[#0B2917]">
+                Bestseller Cards ({bestsellersList.length})
               </h3>
               <p className="text-xs text-slate-500">
-                Add categories and upload 4 custom product images per card.
+                Single crisp cover image per card — matches the new Customer App UI.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={addBestsellerCategory}
-              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add Bestseller Category</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={importCategoriesToBestsellers}
+                className="px-3.5 py-2 rounded-xl bg-[#E9F9EC] hover:bg-emerald-100 text-[#06371B] border border-emerald-300 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#16A34A]" />
+                <span>Sync From Categories</span>
+              </button>
+              <button
+                type="button"
+                onClick={addBestsellerCategory}
+                className="px-4 py-2 rounded-xl bg-[#06371B] hover:bg-[#0A4D27] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Bestseller Card</span>
+              </button>
+            </div>
           </div>
 
           {/* Collapsible Bestseller Categories */}

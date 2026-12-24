@@ -24,11 +24,11 @@ const BestsellerCardEditor = ({
   onRemove,
   onUploadSlotImage,
 }) => {
-  const images = [0, 1, 2, 3].map((slot) => item.images?.[slot] || '');
+  const coverImage = item.images?.[0] || item.images?.find(Boolean) || '';
 
-  const setSlotImage = (slotIdx, url) => {
-    const nextImgs = [...images];
-    nextImgs[slotIdx] = url;
+  const setCoverImage = (url) => {
+    const existing = Array.isArray(item.images) ? item.images : ['', '', '', ''];
+    const nextImgs = [url, existing[1] || '', existing[2] || '', existing[3] || ''];
     onUpdate({ images: nextImgs });
   };
 
@@ -36,36 +36,32 @@ const BestsellerCardEditor = ({
     <div
       className={`rounded-2xl border transition-all overflow-hidden ${
         item.active !== false
-          ? 'bg-white border-slate-200/90 shadow-xs'
+          ? 'bg-white border-[#06371B]/12 shadow-xs'
           : 'bg-slate-50 border-dashed border-slate-300 opacity-85'
       }`}
     >
       {/* Compact Collapsible Accordion Header */}
       <div
         onClick={onToggleExpand}
-        className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 cursor-pointer hover:bg-slate-50/70 transition-colors"
+        className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 cursor-pointer hover:bg-[#F8FAF7] transition-colors"
       >
         <div className="flex items-center gap-3 min-w-0 flex-1">
-          {/* Mini 2x2 Grid Thumbnail */}
-          <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 p-1 grid grid-cols-2 gap-0.5 shrink-0">
-            {images.map((src, sIdx) => (
-              <div key={sIdx} className="rounded bg-white overflow-hidden flex items-center justify-center">
-                {src ? (
-                  <img src={src} alt="" className="w-full h-full object-cover" />
-                ) : (
-                  <span className="w-1.5 h-1.5 rounded-full bg-slate-200" />
-                )}
-              </div>
-            ))}
+          {/* Single Clean Mint-White Cover Thumbnail matching New Customer App */}
+          <div className="w-11 h-11 rounded-xl bg-[#F4FBF5] border border-[#06371B]/10 overflow-hidden flex items-center justify-center shrink-0 p-1">
+            {coverImage ? (
+              <img src={coverImage} alt="" className="w-full h-full object-cover rounded-lg" />
+            ) : (
+              <ShoppingBag className="w-4 h-4 text-[#16A34A]" />
+            )}
           </div>
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-black text-slate-900">
-                #{index + 1} • {item.title || 'Untitled Category'}
+              <span className="text-xs font-black text-[#0B2917]">
+                #{index + 1} • {item.title || 'Untitled Card'}
               </span>
               {item.moreText && (
-                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#E9F9EC] text-[#16A34A] border border-[#16A34A]/20">
                   {item.moreText === 'auto' ? 'Live Product Count' : item.moreText}
                 </span>
               )}
@@ -80,7 +76,7 @@ const BestsellerCardEditor = ({
               </span>
             </div>
             <p className="text-[11px] text-slate-500 font-medium truncate mt-0.5">
-              {images.filter(Boolean).length}/4 images set • Links to:{' '}
+              {coverImage ? 'Cover image ready' : 'No cover image'} • Opens:{' '}
               {item.categorySlug && item.categorySlug !== 'all' ? item.categorySlug : 'All Products'}
             </p>
           </div>
@@ -134,7 +130,7 @@ const BestsellerCardEditor = ({
           <button
             type="button"
             onClick={onRemove}
-            title="Delete Category"
+            title="Delete Card"
             className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -143,7 +139,7 @@ const BestsellerCardEditor = ({
           <button
             type="button"
             onClick={onToggleExpand}
-            className="ml-1 px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+            className="ml-1 px-2.5 py-1.5 rounded-lg bg-[#06371B] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
           >
             <span>{isExpanded ? 'Hide' : 'Edit'}</span>
             {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -151,13 +147,13 @@ const BestsellerCardEditor = ({
         </div>
       </div>
 
-      {/* Expanded Category & 4-Image Editor */}
+      {/* Expanded Single-Cover Bestseller Card Editor */}
       {isExpanded && (
-        <div className="p-4 sm:p-5 border-t border-slate-100 bg-slate-50/60 space-y-4">
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-4 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div className="p-4 sm:p-5 border-t border-slate-100 bg-[#F8FAF7] space-y-4">
+          <div className="bg-white rounded-2xl border border-[#06371B]/10 p-4 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div>
               <label className="text-xs font-bold text-slate-700 block mb-1">
-                Category Name
+                Card Title
               </label>
               <input
                 type="text"
@@ -170,14 +166,14 @@ const BestsellerCardEditor = ({
 
             <div>
               <div className="flex items-center justify-between gap-2 mb-1">
-                <label className="text-xs font-bold text-slate-700">Count Pill Badge</label>
+                <label className="text-xs font-bold text-slate-700">Badge Pill</label>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => onUpdate({ moreText: 'auto' })}
                     className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md cursor-pointer ${
-                      (item.moreText || 'auto') === 'auto'
-                        ? 'bg-emerald-600 text-white'
+                      (item.moreText || '') === 'auto'
+                        ? 'bg-[#16A34A] text-white'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                     }`}
                   >
@@ -187,12 +183,12 @@ const BestsellerCardEditor = ({
                     type="button"
                     onClick={() => onUpdate({ moreText: '' })}
                     className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md cursor-pointer ${
-                      item.moreText === ''
-                        ? 'bg-slate-900 text-white'
+                      !item.moreText
+                        ? 'bg-[#06371B] text-white'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                     }`}
                   >
-                    Hide
+                    Clean (None)
                   </button>
                 </div>
               </div>
@@ -201,9 +197,9 @@ const BestsellerCardEditor = ({
                 value={item.moreText === 'auto' ? '' : item.moreText || ''}
                 onChange={(e) => onUpdate({ moreText: e.target.value })}
                 placeholder={
-                  (item.moreText || 'auto') === 'auto'
-                    ? 'Auto: live shop product count (e.g. 2 items)'
-                    : 'Custom text or +{count} items'
+                  item.moreText === 'auto'
+                    ? 'Auto: live item count'
+                    : 'Leave blank for clean mockup card'
                 }
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
               />
@@ -228,83 +224,63 @@ const BestsellerCardEditor = ({
             </div>
           </div>
 
-          {/* 4 Product Image Slots */}
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h5 className="text-xs font-black text-slate-900">
-                  4 Category Product Images (2×2 Tile Grid)
-                </h5>
-                <p className="text-[11px] text-slate-500">
-                  Har slot me image upload karein ya direct URL paste karein (Recommended: square 300×300 px).
-                </p>
-              </div>
+          {/* Single Cover Artwork Card */}
+          <div className="bg-white rounded-2xl border border-[#06371B]/10 p-4 flex flex-col sm:flex-row items-center gap-4">
+            <div className="w-28 h-28 rounded-2xl bg-[#F4FBF5] border border-[#06371B]/10 overflow-hidden flex items-center justify-center relative shrink-0 p-1.5">
+              {coverImage ? (
+                <>
+                  <img
+                    src={coverImage}
+                    alt={item.title || 'Cover'}
+                    className="w-full h-full object-cover rounded-xl"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setCoverImage('')}
+                    title="Clear Image"
+                    className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-slate-950/75 hover:bg-rose-600 text-white flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </>
+              ) : (
+                <ShoppingBag className="w-8 h-8 text-[#16A34A]/50" />
+              )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {[0, 1, 2, 3].map((slotIdx) => {
-                const src = images[slotIdx];
-                return (
-                  <div
-                    key={slotIdx}
-                    className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                        Image #{slotIdx + 1}
-                      </span>
-                      {src && (
-                        <button
-                          type="button"
-                          onClick={() => setSlotImage(slotIdx, '')}
-                          title="Clear Image"
-                          className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
+            <div className="flex-1 w-full space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h5 className="text-xs font-black text-[#0B2917]">
+                    Showcase Card Image (Recommended: 300 × 300 px)
+                  </h5>
+                  <p className="text-[11px] text-slate-500">
+                    Matches the new Mint-White BharatBasket Customer App card style.
+                  </p>
+                </div>
+                <label className="px-3.5 py-2 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{coverImage ? 'Replace Photo' : 'Upload Photo'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) onUploadSlotImage(0, f);
+                      e.target.value = '';
+                    }}
+                    className="hidden"
+                  />
+                </label>
+              </div>
 
-                    <div className="aspect-square rounded-xl bg-white border border-slate-200/80 overflow-hidden flex items-center justify-center">
-                      {src ? (
-                        <img
-                          src={src}
-                          alt={`Slot ${slotIdx + 1}`}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex flex-col items-center gap-1 text-slate-300">
-                          <ShoppingBag className="w-6 h-6" />
-                          <span className="text-[10px] font-bold">Empty</span>
-                        </div>
-                      )}
-                    </div>
-
-                    <label className="w-full py-1.5 px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer">
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>{src ? 'Change Photo' : 'Upload Photo'}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) onUploadSlotImage(slotIdx, f);
-                          e.target.value = '';
-                        }}
-                        className="hidden"
-                      />
-                    </label>
-
-                    <input
-                      type="text"
-                      value={src.startsWith('data:image/') ? '' : src}
-                      onChange={(e) => setSlotImage(slotIdx, e.target.value)}
-                      placeholder={src.startsWith('data:image/') ? 'Uploaded (or paste URL)' : 'Or paste image URL'}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-medium"
-                    />
-                  </div>
-                );
-              })}
+              <input
+                type="text"
+                value={coverImage}
+                onChange={(e) => setCoverImage(e.target.value)}
+                placeholder="Or paste image URL (https://...)"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium focus:bg-white focus:outline-none focus:border-[#16A34A]"
+              />
             </div>
           </div>
         </div>

@@ -299,6 +299,22 @@ const Home = ({
     });
   }, [products, dealsOnly, deferredSearch]);
 
+  const categoryCounts = useMemo(() => {
+    return allProducts.reduce((acc, item) => {
+      const slug = item.product?.category?.slug;
+      if (slug) {
+        acc[slug] = (acc[slug] || 0) + 1;
+      }
+      return acc;
+    }, {});
+  }, [allProducts]);
+
+  const activeBestsellers = useMemo(() => {
+    return Array.isArray(config?.bestsellersItems)
+      ? config.bestsellersItems.filter((item) => item && item.active !== false)
+      : [];
+  }, [config?.bestsellersItems]);
+
   const categoryGridItems = useMemo(() => categories.slice(0, 7), [categories]);
 
   const scrollToGrid = () => {
@@ -696,6 +712,81 @@ const Home = ({
                 )}
               </div>
             )}
+
+            {/* 5B. ADMIN CURATED BESTSELLERS SHOWCASE (4-Column Mint-White Cards matching Mockup) */}
+            {config.showBestsellersSection === true &&
+              activeCategory === 'all' &&
+              !search.trim() &&
+              activeBestsellers.length > 0 && (
+                <section className="space-y-2.5">
+                  <div>
+                    <h3 className="text-[16px] sm:text-lg font-black text-[#0B2917] tracking-tight">
+                      {String(config?.productsSectionTitle || '').trim() || 'Bestsellers'}
+                    </h3>
+                    {String(config?.productsSectionSubtitle || '').trim() && (
+                      <p className="text-xs text-slate-500 font-medium">
+                        {config.productsSectionSubtitle}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-4 md:grid-cols-6 gap-2 sm:gap-3">
+                    {activeBestsellers.map((item, idx) => {
+                      const cover = item.images?.[0] || item.images?.find(Boolean) || '';
+                      const liveCount =
+                        item.categorySlug && item.categorySlug !== 'all'
+                          ? categoryCounts[item.categorySlug] || 0
+                          : allProducts.length;
+                      const rawBadge = String(item.moreText ?? '').trim();
+                      const legacyStarter = ['+389 more', '+172 more', '+133 more', '+158 more', '+135 more', '+67 more'].includes(rawBadge);
+                      let pillText = '';
+                      if (rawBadge === 'auto' || legacyStarter) {
+                        pillText = `${liveCount} ${liveCount === 1 ? 'item' : 'items'}`;
+                      } else if (rawBadge.includes('{count}')) {
+                        pillText = rawBadge.replace(/\{count\}/g, String(liveCount));
+                      } else {
+                        pillText = rawBadge;
+                      }
+
+                      return (
+                        <button
+                          key={item.id || idx}
+                          type="button"
+                          onClick={() => {
+                            if (item.categorySlug && item.categorySlug !== 'all') {
+                              setActiveCategory(item.categorySlug);
+                            }
+                            setTimeout(scrollToGrid, 60);
+                          }}
+                          className="rounded-2xl p-2 bg-white hover:bg-[#F5FBF6] border border-[#06371B]/[0.07] shadow-[0_2px_8px_rgba(6,55,27,0.03)] flex flex-col items-center text-center transition-all cursor-pointer active:scale-95"
+                        >
+                          <div className="w-full aspect-square rounded-xl bg-[#F4FBF5] overflow-hidden flex items-center justify-center mb-1.5 relative">
+                            {cover ? (
+                              <img
+                                src={cover}
+                                alt={item.title}
+                                loading="lazy"
+                                decoding="async"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <ShoppingBag className="w-6 h-6 text-[#16A34A]" />
+                            )}
+                            {pillText && (
+                              <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-[#16A34A] text-white text-[8.5px] font-black shadow-2xs">
+                                {pillText}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[10.5px] sm:text-xs font-bold text-[#0B2917] leading-tight line-clamp-2 min-h-[26px] flex items-center">
+                            {item.title}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
 
             {/* 6. ALL PRODUCTS / FILTERED GRID */}
             <div id="customer-products-grid" className="pt-1">
