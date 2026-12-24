@@ -45,13 +45,13 @@ const CartDrawer = ({ onProceedToCheckout, onOpenLogin }) => {
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
         <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col justify-between">
           {/* Header */}
-          <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+          <div className="p-5 border-b border-[#CCE8D0] flex items-center justify-between bg-[#E8F7EA]">
             <div className="flex items-center gap-2.5">
-              <img src={config?.logoUrl || '/logo.webp'} alt="BharatBasket" className="w-9 h-9 rounded-xl object-contain shadow-sm shadow-amber-400/20" />
+              <img src={config?.logoUrl || '/logo.webp'} alt="BharatBasket" className="w-9 h-9 rounded-xl object-contain shadow-sm" />
               <div>
-                <h3 className="font-extrabold text-sm text-slate-900">My Cart ({itemCount})</h3>
+                <h3 className="font-black text-sm text-[#06371B]">My Cart ({itemCount})</h3>
                 {activeShop && (
-                  <p className="text-[11px] text-slate-500 font-medium">Delivering from {activeShop.name}</p>
+                  <p className="text-[11px] text-[#14532D]/75 font-medium">Delivering from {activeShop.name}</p>
                 )}
               </div>
             </div>
@@ -86,7 +86,7 @@ const CartDrawer = ({ onProceedToCheckout, onOpenLogin }) => {
                 </p>
                 <button
                   onClick={() => setIsOpenCart(false)}
-                  className="mt-6 px-6 py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-bold text-xs transition-colors"
+                  className="mt-6 px-6 py-2.5 rounded-xl bg-[#B4F72E] hover:bg-[#a6ea20] text-[#052E16] font-black text-xs transition-colors cursor-pointer"
                 >
                   Start Shopping
                 </button>
@@ -119,17 +119,17 @@ const CartDrawer = ({ onProceedToCheckout, onOpenLogin }) => {
                       </div>
 
                       {/* Stepper */}
-                      <div className="flex items-center gap-1.5 bg-emerald-700 text-white rounded-xl p-1 shadow-xs flex-shrink-0">
+                      <div className="flex items-center gap-1.5 bg-[#06371B] text-white rounded-xl p-1 shadow-xs flex-shrink-0">
                         <button
                           onClick={() => updateQuantity(item.productId, -1)}
-                          className="w-5 h-5 flex items-center justify-center hover:bg-emerald-800 rounded-lg text-white font-black text-xs"
+                          className="w-5 h-5 flex items-center justify-center hover:bg-[#0C5A2C] rounded-lg text-[#B4F72E] font-black text-xs cursor-pointer"
                         >
                           <Minus className="w-3 h-3" />
                         </button>
-                        <span className="font-black text-xs px-1.5">{item.quantity}</span>
+                        <span className="font-black text-xs px-1.5 tabular-nums">{item.quantity}</span>
                         <button
                           onClick={() => updateQuantity(item.productId, 1)}
-                          className="w-5 h-5 flex items-center justify-center hover:bg-emerald-800 rounded-lg text-white font-black text-xs"
+                          className="w-5 h-5 flex items-center justify-center hover:bg-[#0C5A2C] rounded-lg text-[#B4F72E] font-black text-xs cursor-pointer"
                         >
                           <Plus className="w-3 h-3" />
                         </button>
@@ -187,17 +187,17 @@ const CartDrawer = ({ onProceedToCheckout, onOpenLogin }) => {
 
           {/* Footer Checkout Button */}
           {itemsList.length > 0 && (
-            <div className="p-4 bg-white border-t border-slate-100 shadow-lg">
+            <div className="p-4 bg-white border-t border-[#D5EBD9] shadow-lg">
               <button
                 onClick={handleProceed}
                 disabled={minOrderAmount > 0 && subtotal < minOrderAmount}
-                className="w-full py-3.5 bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-emerald-700/20 flex items-center justify-between px-6 transition-all transform active:scale-98"
+                className="w-full py-3.5 bg-[#06371B] hover:bg-[#0A4D27] disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-[#06371B]/25 flex items-center justify-between px-6 transition-all transform active:scale-[0.98] cursor-pointer"
               >
                 <div className="text-left">
-                  <span className="text-[10px] font-semibold text-emerald-200 block uppercase">Total to Pay</span>
-                  <span className="text-base font-black">₹{totalAmount}</span>
+                  <span className="text-[10px] font-bold text-[#B4F72E] block uppercase">Total to Pay</span>
+                  <span className="text-base font-black text-white">₹{totalAmount}</span>
                 </div>
-                <div className="flex items-center gap-1.5 font-black">
+                <div className="flex items-center gap-1.5 font-black text-[#B4F72E]">
                   <span>{user ? 'Proceed to Checkout' : 'Login to Checkout'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </div>

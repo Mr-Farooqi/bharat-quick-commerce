@@ -15,9 +15,9 @@ export const DEFAULT_CUSTOMER_CONFIG = {
   footerCopyright: '© 2027 BharatBasket • Adil. All rights reserved.',
   announcementEnabled: false,
   announcementText: '🎉 Free delivery on orders above ₹199 • Fresh groceries in 10-15 mins!',
-  announcementBg: '#064e3b',
+  announcementBg: '#06371B',
   showBanner: true,
-  bannerTheme: 'amber',
+  bannerTheme: 'emerald',
   bannerBadge: 'Superfast 5km Hyperlocal Delivery',
   bannerTitle: 'Fresh Daily Groceries & Milk in 10-15 Minutes!',
   bannerSubtitle: 'Dispatched from verified partner stores within 5 km of your location.',
@@ -29,11 +29,11 @@ export const DEFAULT_CUSTOMER_CONFIG = {
       bannerType: 'card',
       imageUrl: '',
       imageFit: 'cover',
-      theme: 'amber',
-      customBgColor: '#fbbf24',
-      customBgColorEnd: '#fcd34d',
+      theme: 'custom',
+      customBgColor: '#06371B',
+      customBgColorEnd: '#0F5132',
       bgOpacity: 100,
-      customTextColor: 'auto',
+      customTextColor: 'light',
       badge: 'Superfast 5km Hyperlocal Delivery',
       title: 'Fresh Daily Groceries & Milk in 10-15 Minutes!',
       subtitle: 'Dispatched from verified partner stores within 5 km of your location.',
@@ -45,8 +45,8 @@ export const DEFAULT_CUSTOMER_CONFIG = {
       ctaText: '',
     },
   ],
-  pageBackground: '#F4F6FB',
-  primaryAccent: '#0c831f',
+  pageBackground: '#F2FAF4',
+  primaryAccent: '#06371B',
   headerSkyMode: 'auto',
   headerSkySchedule: {
     morningStart: '05:00',
@@ -174,6 +174,10 @@ const mergeCustomerConfig = (incoming) => {
   return {
     ...DEFAULT_CUSTOMER_CONFIG,
     ...incoming,
+    pageBackground:
+      !incoming.pageBackground || incoming.pageBackground === '#F4F6FB'
+        ? '#F2FAF4'
+        : incoming.pageBackground,
     headerSkySchedule: {
       ...DEFAULT_CUSTOMER_CONFIG.headerSkySchedule,
       ...(incoming.headerSkySchedule && typeof incoming.headerSkySchedule === 'object'

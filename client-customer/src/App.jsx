@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { Wrench } from 'lucide-react';
 import api from './api';
 import { AuthProvider } from './context/AuthContext';
@@ -7,27 +7,43 @@ import { LocationProvider, useLocation } from './context/LocationContext';
 import { ShopProvider, useShop } from './context/ShopContext';
 import { CartProvider, useCart } from './context/CartContext';
 import Header from './components/Header';
-import CartDrawer from './components/CartDrawer';
 import BottomCartBar from './components/BottomCartBar';
 import BottomNavigation from './components/BottomNavigation';
-import NavStatusModal from './components/NavStatusModal';
-import CheckoutModal from './components/CheckoutModal';
-import OrderTrackingModal from './components/OrderTrackingModal';
-import LocationModal from './components/LocationModal';
-import ShopSelectorModal from './components/ShopSelectorModal';
-import SupportChatModal from './components/SupportChatModal';
 import BroadcastNotificationListener from './components/BroadcastNotificationListener';
 import AndroidAppPopup from './components/AndroidAppPopup';
 import AppUpdatePopup from './components/AppUpdatePopup';
-import LoginModal from './pages/LoginModal';
 import Home from './pages/Home';
-import MyOrders from './pages/MyOrders';
-import Profile from './pages/Profile';
+
+const CartDrawer = lazy(() => import('./components/CartDrawer'));
+const NavStatusModal = lazy(() => import('./components/NavStatusModal'));
+const CheckoutModal = lazy(() => import('./components/CheckoutModal'));
+const OrderTrackingModal = lazy(() => import('./components/OrderTrackingModal'));
+const LocationModal = lazy(() => import('./components/LocationModal'));
+const ShopSelectorModal = lazy(() => import('./components/ShopSelectorModal'));
+const SupportChatModal = lazy(() => import('./components/SupportChatModal'));
+const LoginModal = lazy(() => import('./pages/LoginModal'));
+const MyOrders = lazy(() => import('./pages/MyOrders'));
+const Profile = lazy(() => import('./pages/Profile'));
+
+const LazyFallback = () => (
+  <div className="min-h-[45dvh] flex items-center justify-center p-6">
+    <div className="w-7 h-7 border-[3px] border-[#06371B] border-t-[#B4F72E] rounded-full animate-spin" />
+  </div>
+);
 
 const CustomerAppContent = () => {
-  const [currentView, setCurrentView] = useState('home'); // home | orders
+  const [currentView, setCurrentView] = useState('home'); // home | orders | profile
   const [search, setSearch] = useState('');
-  const [categories, setCategories] = useState([]);
+  const [categories, setCategories] = useState(() => {
+    try {
+      const cached = localStorage.getItem('bharat_cached_categories_v1');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return [];
+  });
   const [activeCategory, setActiveCategory] = useState('all');
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
@@ -95,7 +111,11 @@ const CustomerAppContent = () => {
     const fetchCategories = async () => {
       try {
         const catsRes = await api.get('/customer/categories');
-        setCategories(catsRes.data.categories || []);
+        const list = catsRes.data.categories || [];
+        setCategories(list);
+        try {
+          localStorage.setItem('bharat_cached_categories_v1', JSON.stringify(list));
+        } catch {}
       } catch (err) {
         console.error('Failed to load categories:', err);
       }
@@ -249,13 +269,13 @@ const CustomerAppContent = () => {
   return (
     <div
       className="min-h-[100dvh] flex flex-col justify-between"
-      style={{ backgroundColor: config?.pageBackground || '#F4F6FB' }}
+      style={{ backgroundColor: config?.pageBackground || '#F2FAF4' }}
     >
       <div>
         {config?.announcementEnabled && config?.announcementText && (
           <div
-            className="px-4 py-2 text-center text-xs font-extrabold text-white tracking-wide"
-            style={{ backgroundColor: config.announcementBg || '#064e3b' }}
+            className="px-4 py-2 text-center text-xs font-extrabold text-[#B4F72E] tracking-wide"
+            style={{ backgroundColor: config.announcementBg || '#06371B' }}
           >
             {config.announcementText}
           </div>
@@ -290,36 +310,40 @@ const CustomerAppContent = () => {
               setActiveCategory={setActiveCategory}
             />
           ) : currentView === 'profile' ? (
-            <Profile
-              onBack={() => setCurrentView('home')}
-              onOpenLogin={() => setShowLoginModal(true)}
-              onOpenOrders={() => setCurrentView('orders')}
-              onOpenSupport={() => setShowSupportModal(true)}
-              onShowNavNotice={setNavStatusNotice}
-              unreadSupportCount={unreadSupportCount}
-              notifications={broadcastNotifications}
-            />
+            <Suspense fallback={<LazyFallback />}>
+              <Profile
+                onBack={() => setCurrentView('home')}
+                onOpenLogin={() => setShowLoginModal(true)}
+                onOpenOrders={() => setCurrentView('orders')}
+                onOpenSupport={() => setShowSupportModal(true)}
+                onShowNavNotice={setNavStatusNotice}
+                unreadSupportCount={unreadSupportCount}
+                notifications={broadcastNotifications}
+              />
+            </Suspense>
           ) : (
-            <MyOrders
-              refreshKey={ordersRefreshKey}
-              onBack={() => setCurrentView('home')}
-              onTrackOrder={(ord) => setTrackingOrder(ord)}
-            />
+            <Suspense fallback={<LazyFallback />}>
+              <MyOrders
+                refreshKey={ordersRefreshKey}
+                onBack={() => setCurrentView('home')}
+                onTrackOrder={(ord) => setTrackingOrder(ord)}
+              />
+            </Suspense>
           )}
         </main>
       </div>
 
       {/* Footer */}
-      <footer className="bg-white border-t border-slate-200/80 py-6 text-center text-xs text-slate-500 space-y-1.5">
-        <div className="font-extrabold text-sm text-slate-900 flex items-center justify-center gap-2">
+      <footer className="bg-[#E8F7EA]/70 border-t border-[#D2EAD6] py-6 text-center text-xs text-[#14532D]/80 space-y-1.5">
+        <div className="font-extrabold text-sm text-[#06371B] flex items-center justify-center gap-2">
           <img
             src={config?.logoUrl || '/logo.webp'}
             alt="BharatBasket"
-            className="w-6 h-6 rounded-lg object-contain shadow-xs shadow-amber-400/20"
+            className="w-6 h-6 rounded-lg object-contain shadow-xs"
           />
           <span>{config?.footerTagline || 'BharatBasket - 10-Minute Quick Commerce'}</span>
         </div>
-        <p className="text-[11px] text-slate-400">
+        <p className="text-[11px] text-[#14532D]/65 font-medium">
           {config?.footerCopyright || '© 2027 BharatBasket • Adil. All rights reserved.'}
         </p>
       </footer>
@@ -352,56 +376,65 @@ const CustomerAppContent = () => {
         />
       )}
 
-      {/* Coming Soon / Maintenance Modal for Controlled Navigation Buttons */}
-      <NavStatusModal
-        notice={navStatusNotice}
-        onClose={() => setNavStatusNotice(null)}
-      />
+      {/* Lazy Modals (mounted only when needed so first paint is super fast) */}
+      <Suspense fallback={null}>
+        {navStatusNotice && (
+          <NavStatusModal
+            notice={navStatusNotice}
+            onClose={() => setNavStatusNotice(null)}
+          />
+        )}
 
-      {/* Live Customer Support Chat Modal (kept outside !isKeyboardOpen so typing never unmounts it) */}
-      <SupportChatModal
-        isOpen={showSupportModal}
-        onClose={() => setShowSupportModal(false)}
-        onUnreadChange={setUnreadSupportCount}
-      />
+        {showSupportModal && (
+          <SupportChatModal
+            isOpen={showSupportModal}
+            onClose={() => setShowSupportModal(false)}
+            onUnreadChange={setUnreadSupportCount}
+          />
+        )}
 
-      {/* Cart Drawer */}
-      <CartDrawer
-        onProceedToCheckout={() => setShowCheckoutModal(true)}
-        onOpenLogin={() => setShowLoginModal(true)}
-      />
+        {isOpenCart && (
+          <CartDrawer
+            onProceedToCheckout={() => setShowCheckoutModal(true)}
+            onOpenLogin={() => setShowLoginModal(true)}
+          />
+        )}
 
-      {/* Checkout Modal */}
-      <CheckoutModal
-        isOpen={showCheckoutModal}
-        onClose={() => setShowCheckoutModal(false)}
-        onOrderPlaced={(newOrder) => {
-          setTrackingOrder(newOrder);
-          setOrdersRefreshKey((k) => k + 1);
-        }}
-      />
+        {showCheckoutModal && (
+          <CheckoutModal
+            isOpen={showCheckoutModal}
+            onClose={() => setShowCheckoutModal(false)}
+            onOrderPlaced={(newOrder) => {
+              setTrackingOrder(newOrder);
+              setOrdersRefreshKey((k) => k + 1);
+            }}
+          />
+        )}
 
-      {/* Order Tracking Modal */}
-      <OrderTrackingModal
-        order={trackingOrder}
-        onClose={() => setTrackingOrder(null)}
-      />
+        {trackingOrder && (
+          <OrderTrackingModal
+            order={trackingOrder}
+            onClose={() => setTrackingOrder(null)}
+          />
+        )}
 
-      {/* Login Modal (Prompts Location on Login Success) */}
-      <LoginModal
-        isOpen={showLoginModal}
-        onClose={() => setShowLoginModal(false)}
-        onLoginSuccess={() => setShowLocationModal(true)}
-      />
+        {showLoginModal && (
+          <LoginModal
+            isOpen={showLoginModal}
+            onClose={() => setShowLoginModal(false)}
+            onLoginSuccess={() => setShowLocationModal(true)}
+          />
+        )}
 
-      {/* Location Selector Modal (GPS Automatic & Manual 5km verification) */}
-      <LocationModal
-        isOpen={showLocationModal}
-        onClose={() => setShowLocationModal(false)}
-      />
+        {showLocationModal && (
+          <LocationModal
+            isOpen={showLocationModal}
+            onClose={() => setShowLocationModal(false)}
+          />
+        )}
 
-      {/* 5km Partner Shop Selector Modal */}
-      <ShopSelectorModal />
+        {showShopModal && <ShopSelectorModal />}
+      </Suspense>
 
       {/* Live Broadcast Notification Receiver (Foreground Socket + Android/Web Notification Bar) */}
       <BroadcastNotificationListener onNotificationsLoaded={setBroadcastNotifications} />
@@ -432,14 +465,14 @@ class StoreErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-[100dvh] bg-[#F4F6FB] flex items-center justify-center p-6 text-center">
-          <div className="max-w-sm w-full bg-white rounded-3xl p-6 border border-slate-200 shadow-lg space-y-3">
-            <h2 className="text-base font-black text-slate-900">Something went wrong</h2>
+        <div className="min-h-[100dvh] bg-[#F2FAF4] flex items-center justify-center p-6 text-center">
+          <div className="max-w-sm w-full bg-white rounded-3xl p-6 border border-[#D2EAD6] shadow-lg space-y-3">
+            <h2 className="text-base font-black text-[#06371B]">Something went wrong</h2>
             <p className="text-xs text-slate-500">Tap below to refresh the storefront.</p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-[#B4F72E] hover:bg-[#a6ea20] text-[#052E16] text-xs font-black cursor-pointer"
             >
               Reload Storefront
             </button>

@@ -213,7 +213,7 @@ const BottomNavigation = ({
         <div className="flex items-center gap-2 max-w-full">
           {/* Main Rounded White Pill */}
           {hasAnyMainVisible && (
-            <div className="pointer-events-auto bg-white/95 backdrop-blur-xl rounded-full p-1 sm:p-1.5 shadow-[0_10px_30px_rgba(15,23,42,0.16)] border border-slate-200/90 flex items-center gap-0.5 sm:gap-1">
+            <div className="pointer-events-auto bg-white/95 backdrop-blur-md rounded-full p-1 sm:p-1.5 shadow-[0_10px_28px_rgba(6,55,27,0.16)] border border-[#CCE8D0] flex items-center gap-0.5 sm:gap-1">
               {/* 1. Home */}
               {homeCfg.visible && (
                 <button
@@ -226,8 +226,8 @@ const BottomNavigation = ({
                   }
                   className={`relative flex flex-col items-center justify-center rounded-full px-3 sm:px-4 py-1.5 transition-all cursor-pointer active:scale-95 min-w-[60px] sm:min-w-[74px] ${
                     isHomeActive && homeCfg.status === 'active'
-                      ? 'bg-slate-100 text-slate-950 font-black'
-                      : 'text-slate-700 hover:bg-slate-50 font-bold'
+                      ? 'bg-[#E8F7EA] text-[#06371B] font-black'
+                      : 'text-slate-700 hover:bg-[#F2FAF4] font-bold'
                   }`}
                 >
                   {renderItemBadge(homeCfg)}
@@ -247,8 +247,8 @@ const BottomNavigation = ({
                   }
                   className={`relative flex flex-col items-center justify-center rounded-full px-2.5 sm:px-3.5 py-1.5 transition-all cursor-pointer active:scale-95 min-w-[62px] sm:min-w-[78px] ${
                     isCategoriesActive && categoriesCfg.status === 'active'
-                      ? 'bg-slate-100 text-slate-950 font-black'
-                      : 'text-slate-700 hover:bg-slate-50 font-bold'
+                      ? 'bg-[#E8F7EA] text-[#06371B] font-black'
+                      : 'text-slate-700 hover:bg-[#F2FAF4] font-bold'
                   }`}
                 >
                   {renderItemBadge(categoriesCfg)}
@@ -271,8 +271,8 @@ const BottomNavigation = ({
                   }
                   className={`relative flex flex-col items-center justify-center rounded-full px-2 sm:px-3.5 py-1.5 transition-all cursor-pointer active:scale-95 min-w-[66px] sm:min-w-[80px] ${
                     isOrdersActive && ordersCfg.status === 'active'
-                      ? 'bg-slate-100 text-slate-950 font-black'
-                      : 'text-slate-700 hover:bg-slate-50 font-bold'
+                      ? 'bg-[#E8F7EA] text-[#06371B] font-black'
+                      : 'text-slate-700 hover:bg-[#F2FAF4] font-bold'
                   }`}
                 >
                   {renderItemBadge(ordersCfg)}
@@ -295,8 +295,8 @@ const BottomNavigation = ({
                   }
                   className={`relative flex flex-col items-center justify-center rounded-full px-2 sm:px-3.5 py-1.5 transition-all cursor-pointer active:scale-95 min-w-[68px] sm:min-w-[82px] ${
                     isSpecialStoreActive && specialStoreCfg.status === 'active'
-                      ? 'bg-rose-50 text-rose-800 font-black'
-                      : 'text-slate-700 hover:bg-slate-50 font-bold'
+                      ? 'bg-[#E8F7EA] text-[#06371B] font-black'
+                      : 'text-slate-700 hover:bg-[#F2FAF4] font-bold'
                   }`}
                 >
                   {renderItemBadge(specialStoreCfg)}
@@ -312,13 +312,13 @@ const BottomNavigation = ({
             </div>
           )}
 
-          {/* Floating Right Purple Customer Support Circle */}
+          {/* Floating Right Emerald-Lime Customer Support Circle */}
           {supportCfg.visible && (
             <button
               type="button"
               onClick={() => triggerLockedOrRun(supportCfg, () => setShowSupportModal(true))}
               aria-label={supportCfg.label}
-              className="relative pointer-events-auto w-[62px] h-[62px] sm:w-[70px] sm:h-[70px] rounded-full bg-gradient-to-br from-[#8B5CF6] via-[#7C3AED] to-[#9333EA] text-white border-[3px] border-white shadow-[0_8px_24px_rgba(124,58,237,0.45)] flex flex-col items-center justify-center shrink-0 cursor-pointer hover:scale-105 active:scale-95 transition-transform px-1"
+              className="relative pointer-events-auto w-[62px] h-[62px] sm:w-[70px] sm:h-[70px] rounded-full bg-gradient-to-br from-[#06371B] via-[#0B4619] to-[#14532D] text-[#B4F72E] border-[3px] border-[#B4F72E] shadow-[0_8px_24px_rgba(6,55,27,0.42)] flex flex-col items-center justify-center shrink-0 cursor-pointer hover:scale-105 active:scale-95 transition-transform px-1"
             >
               {(supportCfg.badgeText || supportCfg.status !== 'active') ? (
                 <span
@@ -363,16 +363,16 @@ const BottomNavigation = ({
             className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
             onClick={() => setShowCategoriesSheet(false)}
           />
-          <div className="relative z-10 w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[80dvh] overflow-y-auto space-y-4">
+          <div className="relative z-10 w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl border border-[#CCE8D0] max-h-[80dvh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base font-black text-slate-900">Browse Categories</h3>
-                <p className="text-xs text-slate-500">Pick a category to filter products instantly</p>
+                <h3 className="text-base font-black text-[#06371B]">Browse Categories</h3>
+                <p className="text-xs text-[#14532D]/70">Pick a category to filter products instantly</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowCategoriesSheet(false)}
-                className="p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                className="p-2 rounded-full bg-[#E8F7EA] hover:bg-[#D5EBD9] text-[#06371B] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

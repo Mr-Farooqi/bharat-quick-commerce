@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useDeferredValue } from 'react';
 import api from '../api';
 import ProductCard from '../components/ProductCard';
 import { useLocation } from '../context/LocationContext';
@@ -123,9 +123,28 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
 
   const [bannerIndex, setBannerIndex] = useState(0);
   const touchStartXRef = useRef(null);
-  const [allProducts, setAllProducts] = useState([]);
+  const [allProducts, setAllProducts] = useState(() => {
+    try {
+      const saved = localStorage.getItem('bharat_cached_products_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed?.products)) return parsed.products;
+      }
+    } catch {}
+    return [];
+  });
   const [dealsOnly, setDealsOnly] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => {
+    try {
+      const saved = localStorage.getItem('bharat_cached_products_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed?.products)) return false;
+      }
+    } catch {}
+    return true;
+  });
+  const deferredSearch = useDeferredValue(search);
 
   const safeBannerIndex = activeBanners.length > 0 ? bannerIndex % activeBanners.length : 0;
 
@@ -140,7 +159,7 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
     return () => clearInterval(timer);
   }, [activeBanners.length]);
 
-  // Fetch products across all nearby shops by default, or only the selected shop when activeShop is picked
+  // Fetch products across all nearby shops by default, or only the selected shop when activeShop is picked (Stale-While-Revalidate)
   useEffect(() => {
     if (!isServiceAvailable || (!activeShop?._id && shops.length === 0)) {
       if (!loadingShops) {
@@ -150,23 +169,56 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
       return;
     }
 
-    const fetchProducts = async () => {
-      setLoading(true);
+    const cacheKey = activeShop?._id
+      ? `shop:${activeShop._id}`
+      : location?.coordinates?.length === 2
+      ? `geo:${Number(location.coordinates[0]).toFixed(3)},${Number(location.coordinates[1]).toFixed(3)},${radiusKm}`
+      : '';
+
+    let hasCacheForKey = false;
+    if (cacheKey) {
       try {
+        const saved = localStorage.getItem('bharat_cached_products_v1');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed?.key === cacheKey && Array.isArray(parsed.products)) {
+            setAllProducts(parsed.products);
+            setLoading(false);
+            hasCacheForKey = true;
+          }
+        }
+      } catch {}
+    }
+
+    const fetchProducts = async () => {
+      if (!hasCacheForKey) {
+        setLoading(true);
+      }
+      try {
+        let fetched = [];
         if (activeShop?._id) {
           const res = await api.get(`/customer/shops/${activeShop._id}/products`);
-          setAllProducts(res.data.products || []);
+          fetched = res.data.products || [];
         } else if (location?.coordinates?.length === 2) {
           const res = await api.get(
             `/customer/products?lng=${location.coordinates[0]}&lat=${location.coordinates[1]}&distance=${radiusKm}`
           );
-          setAllProducts(res.data.products || []);
-        } else {
-          setAllProducts([]);
+          fetched = res.data.products || [];
+        }
+        setAllProducts(fetched);
+        if (cacheKey) {
+          try {
+            localStorage.setItem(
+              'bharat_cached_products_v1',
+              JSON.stringify({ key: cacheKey, products: fetched, ts: Date.now() })
+            );
+          } catch {}
         }
       } catch (err) {
         console.error('Failed to load products:', err);
-        setAllProducts([]);
+        if (!hasCacheForKey) {
+          setAllProducts([]);
+        }
       } finally {
         setLoading(false);
       }
@@ -184,29 +236,34 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
   ]);
 
   // Compute exact live product count per category slug for the active shop
-  const categoryCounts = allProducts.reduce((acc, item) => {
-    const slug = item.product?.category?.slug;
-    if (slug) {
-      acc[slug] = (acc[slug] || 0) + 1;
-    }
-    return acc;
-  }, {});
+  const categoryCounts = useMemo(() => {
+    return allProducts.reduce((acc, item) => {
+      const slug = item.product?.category?.slug;
+      if (slug) {
+        acc[slug] = (acc[slug] || 0) + 1;
+      }
+      return acc;
+    }, {});
+  }, [allProducts]);
 
-  const products =
-    activeCategory === 'all'
+  const products = useMemo(() => {
+    return activeCategory === 'all'
       ? allProducts
       : allProducts.filter((item) => item.product?.category?.slug === activeCategory);
+  }, [allProducts, activeCategory]);
 
-  const filteredProducts = products.filter((item) => {
-    if (dealsOnly && !(item.discountPrice && item.discountPrice < item.price)) {
-      return false;
-    }
-    if (!search.trim()) return true;
-    const q = search.toLowerCase();
-    const nameMatch = String(item.product?.name || '').toLowerCase().includes(q);
-    const brandMatch = String(item.product?.brand || '').toLowerCase().includes(q);
-    return nameMatch || brandMatch;
-  });
+  const filteredProducts = useMemo(() => {
+    const q = deferredSearch.trim().toLowerCase();
+    return products.filter((item) => {
+      if (dealsOnly && !(item.discountPrice && item.discountPrice < item.price)) {
+        return false;
+      }
+      if (!q) return true;
+      const nameMatch = String(item.product?.name || '').toLowerCase().includes(q);
+      const brandMatch = String(item.product?.brand || '').toLowerCase().includes(q);
+      return nameMatch || brandMatch;
+    });
+  }, [products, dealsOnly, deferredSearch]);
 
   return (
     <div className="pt-4 sm:pt-6 space-y-6 pb-20">
@@ -285,8 +342,8 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
                   >
                     <div className="space-y-2 max-w-lg z-10">
                       {hasBadge && (
-                        <span className="px-3 py-1 rounded-full bg-slate-950 text-yellow-300 font-extrabold text-[10px] tracking-wider uppercase inline-flex items-center gap-1.5 shadow-sm">
-                          <Sparkles className="w-3 h-3 text-yellow-400" />
+                        <span className="px-3 py-1 rounded-full bg-[#06371B] text-[#B4F72E] font-extrabold text-[10px] tracking-wider uppercase inline-flex items-center gap-1.5 shadow-sm border border-[#B4F72E]/30">
+                          <Sparkles className="w-3 h-3 text-[#B4F72E]" />
                           <span>{banner.badge}</span>
                         </span>
                       )}
@@ -493,35 +550,36 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
                               const el = document.getElementById('customer-products-grid');
                               if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
                             }}
-                            className="bg-[#F1F5F9] hover:bg-slate-200/75 rounded-2xl p-2 sm:p-2.5 flex flex-col items-center text-center transition-all cursor-pointer active:scale-[0.98] border border-slate-200/50"
+                            className="bg-[#E8F7EA] hover:bg-[#DCF3DF] rounded-2xl p-2 sm:p-2.5 flex flex-col items-center text-center transition-all cursor-pointer active:scale-[0.98] border border-[#CCE8D0]"
                           >
                             <div className="w-full grid grid-cols-2 gap-1.5">
                               {imgs.map((src, sIdx) => (
                                 <div
                                   key={sIdx}
-                                  className="aspect-square rounded-xl bg-white overflow-hidden flex items-center justify-center shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+                                  className="aspect-square rounded-xl bg-white overflow-hidden flex items-center justify-center shadow-[0_1px_2px_rgba(6,55,27,0.06)]"
                                 >
                                   {src ? (
                                     <img
                                       src={src}
                                       alt=""
                                       loading="lazy"
+                                      decoding="async"
                                       className="w-full h-full object-cover"
                                     />
                                   ) : (
-                                    <ShoppingBag className="w-4 h-4 text-slate-300" />
+                                    <ShoppingBag className="w-4 h-4 text-[#86C596]" />
                                   )}
                                 </div>
                               ))}
                             </div>
 
                             {pillText && (
-                              <span className="-mt-2.5 relative z-10 px-2.5 py-0.5 rounded-full bg-white border border-slate-200/80 shadow-xs text-[10px] font-extrabold text-slate-600 whitespace-nowrap">
+                              <span className="-mt-2.5 relative z-10 px-2.5 py-0.5 rounded-full bg-[#06371B] border border-[#B4F72E]/50 shadow-xs text-[10px] font-extrabold text-[#B4F72E] whitespace-nowrap">
                                 {pillText}
                               </span>
                             )}
 
-                            <span className="mt-1.5 px-0.5 text-[11px] sm:text-xs font-extrabold text-slate-900 leading-tight line-clamp-2 min-h-[28px] flex items-center justify-center">
+                            <span className="mt-1.5 px-0.5 text-[11px] sm:text-xs font-extrabold text-[#06371B] leading-tight line-clamp-2 min-h-[28px] flex items-center justify-center">
                               {item.title}
                             </span>
                           </button>
@@ -535,17 +593,17 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
             <div id="customer-products-grid">
               <div className="flex flex-wrap items-center justify-between gap-2.5 mb-4">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-1.5 h-6 rounded-full bg-emerald-600 shrink-0" />
+                  <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#06371B] to-[#16A34A] shrink-0" />
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="font-black text-base sm:text-lg text-slate-900 tracking-tight capitalize">
+                      <h3 className="font-black text-base sm:text-lg text-[#06371B] tracking-tight capitalize">
                         {activeCategory === 'all'
                           ? (config?.showBestsellersSection === false
                               ? String(config?.productsSectionTitle || '').trim() || 'Bestsellers'
                               : 'Fresh Picks For You')
                           : activeCategory.replace(/-/g, ' ')}
                       </h3>
-                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-700">
+                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#E8F7EA] text-[#06371B] border border-[#CCE8D0]">
                         {filteredProducts.length} {filteredProducts.length === 1 ? 'item' : 'items'}
                       </span>
                     </div>
@@ -578,8 +636,8 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
                     onClick={() => setDealsOnly((prev) => !prev)}
                     className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition-all cursor-pointer inline-flex items-center gap-1 ${
                       dealsOnly
-                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        ? 'bg-[#06371B] text-[#B4F72E] border-[#06371B] shadow-xs'
+                        : 'bg-white text-[#06371B] border-[#CCE8D0] hover:bg-[#E8F7EA]'
                     }`}
                   >
                     <Sparkles className="w-3 h-3" />
@@ -590,7 +648,7 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
                     <button
                       type="button"
                       onClick={() => setActiveCategory('all')}
-                      className="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl border border-emerald-200 cursor-pointer"
+                      className="text-[11px] font-extrabold text-[#06371B] bg-[#B4F72E] hover:bg-[#a6ea20] px-3 py-1.5 rounded-xl border border-[#8FD114] cursor-pointer"
                     >
                       View All
                     </button>
@@ -599,14 +657,29 @@ const Home = ({ search, setSearch, activeCategory = 'all', setActiveCategory = (
               </div>
 
               {loading ? (
-                <div className="py-20 flex justify-center">
-                  <div className="w-8 h-8 border-4 border-yellow-400 border-t-transparent rounded-full animate-spin" />
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
+                  {[0, 1, 2, 3, 4, 5].map((n) => (
+                    <div
+                      key={n}
+                      className="bg-white rounded-2xl border border-[#D5EBD9] overflow-hidden animate-pulse"
+                    >
+                      <div className="h-36 sm:h-40 bg-[#E8F7EA]" />
+                      <div className="p-3 space-y-2.5">
+                        <div className="h-3 w-14 bg-[#E8F7EA] rounded" />
+                        <div className="h-4 w-5/6 bg-slate-100 rounded" />
+                        <div className="pt-2 flex items-center justify-between">
+                          <div className="h-4 w-12 bg-slate-100 rounded" />
+                          <div className="h-7 w-14 bg-[#E8F7EA] rounded-xl" />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               ) : filteredProducts.length === 0 ? (
-                <div className="bg-white rounded-3xl p-12 text-center border border-slate-200/80">
-                  <Search className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                  <h4 className="font-bold text-slate-700 text-sm">No items found matching search</h4>
-                  <p className="text-xs text-slate-400 mt-1">Try another keyword or select All Categories.</p>
+                <div className="bg-white rounded-3xl p-12 text-center border border-[#D5EBD9]">
+                  <Search className="w-12 h-12 text-[#86C596] mx-auto mb-3" />
+                  <h4 className="font-bold text-[#06371B] text-sm">No items found matching search</h4>
+                  <p className="text-xs text-[#14532D]/60 mt-1">Try another keyword or select All Categories.</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">

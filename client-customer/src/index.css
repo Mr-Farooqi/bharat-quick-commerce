@@ -6,10 +6,11 @@ html, body {
   margin: 0;
   padding: 0;
   font-family: 'Plus Jakarta Sans', sans-serif;
-  background-color: #F4F6FB;
-  color: #1E293B;
+  background-color: #F2FAF4;
+  color: #052E16;
   /* Prevent touch zoom without creating broken nested scroll containers on Android WebView */
   touch-action: pan-x pan-y;
+  -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   -moz-text-size-adjust: 100%;
   -ms-text-size-adjust: 100%;
@@ -24,7 +25,7 @@ body {
 
 #root {
   min-height: 100%;
-  background-color: #F4F6FB;
+  background-color: #F2FAF4;
 }
 
 /* Prevent auto-zooming on iOS Safari when tapping inputs */
@@ -34,20 +35,28 @@ body {
   }
 }
 
-/* Custom Scrollbar */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Mint-Emerald Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: #E8F7EA;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #86C596;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #16A34A;
 }
 
 @keyframes bbBikeRide {

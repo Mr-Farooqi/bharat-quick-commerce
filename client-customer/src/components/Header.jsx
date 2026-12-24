@@ -68,28 +68,28 @@ function resolveSkyKey(mode = 'auto', schedule = DEFAULT_SKY_SCHEDULE) {
 
 const SKY_THEMES = {
   morning: {
-    gradient: 'linear-gradient(180deg, #EAB308 0%, #FACC15 44%, #FDE047 76%, #FEF08A 94%, rgba(255,255,255,0.92) 100%)',
+    gradient: 'linear-gradient(180deg, #EAB308 0%, #FACC15 44%, #FDE047 76%, #FEF08A 94%, rgba(242,250,244,0.95) 100%)',
     statusBarHex: '#EAB308',
     darkStatusIcons: true,
     isDarkBg: false,
     skylineFill: 'rgba(133, 77, 14, 0.14)',
   },
   afternoon: {
-    gradient: 'linear-gradient(180deg, #C2410C 0%, #EA580C 44%, #F97316 74%, #FDBA74 94%, rgba(255,255,255,0.92) 100%)',
+    gradient: 'linear-gradient(180deg, #C2410C 0%, #EA580C 44%, #F97316 74%, #FDBA74 94%, rgba(242,250,244,0.95) 100%)',
     statusBarHex: '#C2410C',
     darkStatusIcons: false,
     isDarkBg: true,
     skylineFill: 'rgba(124, 45, 18, 0.20)',
   },
   evening: {
-    gradient: 'linear-gradient(180deg, #FB923C 0%, #FDBA74 46%, #FED7AA 76%, #FFEDD5 94%, rgba(255,255,255,0.92) 100%)',
+    gradient: 'linear-gradient(180deg, #FB923C 0%, #FDBA74 46%, #FED7AA 76%, #FFEDD5 94%, rgba(242,250,244,0.95) 100%)',
     statusBarHex: '#FB923C',
     darkStatusIcons: true,
     isDarkBg: false,
     skylineFill: 'rgba(154, 52, 18, 0.14)',
   },
   night: {
-    gradient: 'linear-gradient(180deg, #10141c 0%, #232833 42%, #525965 72%, #9aa1ac 92%, rgba(255,255,255,0.92) 100%)',
+    gradient: 'linear-gradient(180deg, #10141c 0%, #232833 42%, #525965 72%, #9aa1ac 92%, rgba(242,250,244,0.95) 100%)',
     statusBarHex: '#10141C',
     darkStatusIcons: false,
     isDarkBg: true,
@@ -470,14 +470,10 @@ const Header = ({
                   type="button"
                   onClick={onOpenProfile}
                   aria-label="Open User Profile"
-                  className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full border font-black flex items-center justify-center shadow-lg backdrop-blur-sm transition-all cursor-pointer active:scale-95 ${
-                    theme.isDarkBg
-                      ? 'bg-black/55 hover:bg-black/75 border-white/25 text-white'
-                      : 'bg-slate-950/85 hover:bg-slate-950 border-slate-900/20 text-yellow-400'
-                  }`}
+                  className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-[#B4F72E]/85 bg-[#06371B] hover:bg-[#0A4D27] text-[#B4F72E] font-black flex items-center justify-center shadow-lg transition-all cursor-pointer active:scale-95"
                   title={`${user.name} • Open Profile`}
                 >
-                  <span className="text-sm font-black text-yellow-400">
+                  <span className="text-sm font-black text-[#B4F72E]">
                     {user.name?.[0]?.toUpperCase() || <User className="w-5 h-5" />}
                   </span>
                 </button>
@@ -486,14 +482,10 @@ const Header = ({
                   type="button"
                   onClick={onOpenProfile}
                   aria-label="Open Profile / Login"
-                  className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full border flex items-center justify-center shadow-lg backdrop-blur-sm transition-all cursor-pointer active:scale-95 ${
-                    theme.isDarkBg
-                      ? 'bg-black/55 hover:bg-black/75 border-white/25 text-white'
-                      : 'bg-slate-950/85 hover:bg-slate-950 border-slate-900/20 text-white'
-                  }`}
+                  className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-[#B4F72E]/75 bg-[#06371B] hover:bg-[#0A4D27] text-white flex items-center justify-center shadow-lg transition-all cursor-pointer active:scale-95"
                   title="Open Profile"
                 >
-                  <User className="w-5 h-5 text-white fill-white/90" />
+                  <User className="w-5 h-5 text-[#B4F72E]" />
                 </button>
               )}
             </div>
@@ -502,8 +494,8 @@ const Header = ({
 
         {/* Full-Width Rounded White Search Bar with Voice Mic */}
         <div className="mt-3.5">
-          <div className="w-full bg-white rounded-2xl shadow-[0_6px_20px_rgba(15,23,42,0.12)] border border-slate-200/80 flex items-center px-3.5 py-2.5 sm:py-3 gap-2.5">
-            <Search className="w-5 h-5 text-slate-900 stroke-[2.25] shrink-0" />
+          <div className="w-full bg-white rounded-2xl shadow-[0_6px_20px_rgba(6,55,27,0.1)] border border-[#D5EBD9] focus-within:border-[#16A34A] focus-within:ring-2 focus-within:ring-[#B4F72E]/40 flex items-center px-3.5 py-2.5 sm:py-3 gap-2.5 transition-all">
+            <Search className="w-5 h-5 text-[#06371B] stroke-[2.25] shrink-0" />
             <input
               ref={inputRef}
               type="text"

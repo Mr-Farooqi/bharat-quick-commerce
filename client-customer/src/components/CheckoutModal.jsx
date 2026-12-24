@@ -279,14 +279,14 @@ const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
         </div>
 
         {/* Place Order CTA */}
-        <div className="mt-6 pt-4 border-t border-slate-100">
+        <div className="mt-6 pt-4 border-t border-[#D5EBD9]">
           <button
             onClick={handlePlaceOrder}
             disabled={submitting}
-            className="w-full py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-emerald-700/20 flex items-center justify-center gap-2 transition-all transform active:scale-98 disabled:opacity-50"
+            className="w-full py-3.5 bg-[#B4F72E] hover:bg-[#a6ea20] text-[#052E16] font-black text-sm rounded-2xl shadow-[0_8px_22px_rgba(180,247,46,0.3)] flex items-center justify-center gap-2 transition-all transform active:scale-[0.98] disabled:opacity-50 cursor-pointer"
           >
             {submitting ? (
-              <span className="inline-block w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              <span className="inline-block w-5 h-5 border-2 border-[#052E16] border-t-transparent rounded-full animate-spin" />
             ) : (
               <>
                 <span>Place Order • ₹{totalAmount}</span>

@@ -9,7 +9,16 @@ export const ShopProvider = ({ children }) => {
   const { location } = useLocation();
   const { config } = useConfig();
   const radiusKm = Number(config?.deliveryRadiusKm) || 5;
-  const [shops, setShops] = useState([]);
+  const [shops, setShops] = useState(() => {
+    try {
+      const saved = localStorage.getItem('bharat_cached_shops_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed?.shops)) return parsed.shops;
+      }
+    } catch {}
+    return [];
+  });
   const [activeShop, setActiveShop] = useState(() => {
     try {
       const saved = localStorage.getItem('bharat_manual_shop');
@@ -19,13 +28,39 @@ export const ShopProvider = ({ children }) => {
     }
   });
   const [isServiceAvailable, setIsServiceAvailable] = useState(true);
-  const [loadingShops, setLoadingShops] = useState(true);
+  const [loadingShops, setLoadingShops] = useState(() => {
+    try {
+      const saved = localStorage.getItem('bharat_cached_shops_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed?.shops)) return false;
+      }
+    } catch {}
+    return true;
+  });
   const [showShopModal, setShowShopModal] = useState(false);
 
-  // Fetch approved & open shops strictly within Admin-configured radius
+  // Fetch approved & open shops strictly within Admin-configured radius (Stale-While-Revalidate)
   const fetchNearbyShops = async () => {
     if (!location?.coordinates || location.coordinates.length !== 2) return;
-    setLoadingShops(true);
+    const cacheKey = `${Number(location.coordinates[0]).toFixed(3)},${Number(location.coordinates[1]).toFixed(3)},${radiusKm}`;
+    let hasCachedForCoord = false;
+    try {
+      const saved = localStorage.getItem('bharat_cached_shops_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.key === cacheKey && Array.isArray(parsed.shops)) {
+          setShops(parsed.shops);
+          setIsServiceAvailable(parsed.shops.length > 0);
+          setLoadingShops(false);
+          hasCachedForCoord = true;
+        }
+      }
+    } catch {}
+
+    if (!hasCachedForCoord) {
+      setLoadingShops(true);
+    }
     try {
       const res = await api.get(
         `/customer/shops?lng=${location.coordinates[0]}&lat=${location.coordinates[1]}&distance=${radiusKm}`
@@ -35,6 +70,12 @@ export const ShopProvider = ({ children }) => {
 
       setShops(loadedShops);
       setIsServiceAvailable(serviceAllowed);
+      try {
+        localStorage.setItem(
+          'bharat_cached_shops_v1',
+          JSON.stringify({ key: cacheKey, shops: loadedShops, ts: Date.now() })
+        );
+      } catch {}
 
       if (loadedShops.length > 0) {
         setActiveShop((prev) => {
@@ -50,9 +91,11 @@ export const ShopProvider = ({ children }) => {
       }
     } catch (err) {
       console.error('Failed to fetch nearby 5km shops:', err);
-      setShops([]);
-      setActiveShop(null);
-      setIsServiceAvailable(false);
+      if (!hasCachedForCoord) {
+        setShops([]);
+        setActiveShop(null);
+        setIsServiceAvailable(false);
+      }
     } finally {
       setLoadingShops(false);
     }

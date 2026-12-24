@@ -16,7 +16,7 @@ const BottomCartBar = () => {
       <button
         type="button"
         onClick={() => setIsOpenCart(true)}
-        className="pointer-events-auto bg-[#0c831f] hover:bg-[#0a731b] active:scale-95 transition-all duration-200 rounded-full pl-1.5 pr-4 py-1.5 sm:pl-2 sm:pr-4.5 sm:py-1.5 flex items-center shadow-[0_6px_22px_rgba(0,0,0,0.3)] cursor-pointer border border-white/20 group"
+        className="pointer-events-auto bg-[#06371B] hover:bg-[#0A4D27] active:scale-95 transition-all duration-200 rounded-full pl-1.5 pr-4 py-1.5 sm:pl-2 sm:pr-4.5 sm:py-1.5 flex items-center shadow-[0_8px_24px_rgba(6,55,27,0.38)] cursor-pointer border border-[#B4F72E]/45 group"
         aria-label="View cart"
       >
         {/* Overlapping Circular Product Thumbnails */}
@@ -25,7 +25,7 @@ const BottomCartBar = () => {
             previewImages.map((it, idx) => (
               <div
                 key={it.productId || idx}
-                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white p-0.5 border-2 border-[#0c831f] shadow-sm flex items-center justify-center overflow-hidden shrink-0 ${
+                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white p-0.5 border-2 border-[#B4F72E] shadow-sm flex items-center justify-center overflow-hidden shrink-0 ${
                   idx > 0 ? '-ml-3 sm:-ml-3.5' : ''
                 }`}
                 style={{ zIndex: idx + 1 }}
@@ -41,25 +41,25 @@ const BottomCartBar = () => {
               </div>
             ))
           ) : (
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white p-0.5 border-2 border-[#0c831f] shadow-sm flex items-center justify-center text-[#0c831f]">
-              <ShoppingBag className="w-4 h-4 text-[#0c831f]" />
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white p-0.5 border-2 border-[#B4F72E] shadow-sm flex items-center justify-center text-[#06371B]">
+              <ShoppingBag className="w-4 h-4 text-[#06371B]" />
             </div>
           )}
         </div>
 
         {/* Text Details: "View cart" & "X items" */}
         <div className="flex flex-col text-left pl-2 sm:pl-2.5 pr-1">
-          <span className="text-[13px] sm:text-[14px] font-bold text-white leading-tight tracking-tight">
+          <span className="text-[13px] sm:text-[14px] font-extrabold text-white leading-tight tracking-tight">
             View cart
           </span>
-          <span className="text-[10px] sm:text-[11px] font-medium text-white/90 leading-tight mt-0.5">
+          <span className="text-[10px] sm:text-[11px] font-bold text-[#B4F72E] leading-tight mt-0.5">
             {itemCount} {itemCount === 1 ? 'item' : 'items'}
           </span>
         </div>
 
-        {/* Right White Arrow Chevron */}
+        {/* Right Lime Arrow Chevron */}
         <div className="pl-1.5 sm:pl-2">
-          <ChevronRight className="w-4 h-4 text-white stroke-[2.5] group-hover:translate-x-0.5 transition-transform" />
+          <ChevronRight className="w-4 h-4 text-[#B4F72E] stroke-[2.75] group-hover:translate-x-0.5 transition-transform" />
         </div>
       </button>
     </div>
