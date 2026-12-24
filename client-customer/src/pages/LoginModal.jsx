@@ -121,7 +121,11 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
         setTimeout(() => otpRefs.current[0]?.focus(), 120);
       }
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Could not send OTP to registered email.');
+      const msg =
+        err.code === 'ECONNABORTED'
+          ? 'Email server took too long to respond. Please try again in a moment.'
+          : err.response?.data?.message || err.message || 'Could not send OTP to registered email.';
+      setError(msg);
     } finally {
       setLoading(false);
     }
@@ -152,7 +156,11 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
       setStep('otp');
       setTimeout(() => otpRefs.current[0]?.focus(), 120);
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Could not send verification OTP.');
+      const msg =
+        err.code === 'ECONNABORTED'
+          ? 'Email server took too long to respond. Please try again in a moment.'
+          : err.response?.data?.message || err.message || 'Could not send verification OTP.';
+      setError(msg);
     } finally {
       setLoading(false);
     }
@@ -232,7 +240,11 @@ const LoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
       setResendTimer(30);
       setTimeout(() => otpRefs.current[0]?.focus(), 120);
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to resend OTP.');
+      const msg =
+        err.code === 'ECONNABORTED'
+          ? 'Email server took too long to respond. Please try again in a moment.'
+          : err.response?.data?.message || 'Failed to resend OTP.';
+      setError(msg);
     } finally {
       setLoading(false);
     }

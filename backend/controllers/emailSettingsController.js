@@ -1,156 +1,203 @@
 const EmailSettings = require('../models/EmailSettings');
-const { encryptSecret, sendOtpEmail } = require('../utils/sendOtpEmail');
+const { encryptSecret, getMailConfig, sendOtpEmail } = require('../utils/sendOtpEmail');
 
-function sanitizeSettings(doc) {
-  if (!doc) return null;
-  return {
-    provider: doc.provider || 'gmail',
-    senderName: doc.senderName || 'BharatBasket',
-    senderEmail: doc.senderEmail || '',
-    secretHint: doc.secretHint || '••••',
-    hasPassword: Boolean(doc.encryptedSecret || doc.secretHint),
-    smtpHost: doc.smtpHost || '',
-    smtpPort: doc.smtpPort || 587,
-    smtpSecure: Boolean(doc.smtpSecure),
-    updatedAt: doc.updatedAt,
-  };
+const VALID_PROVIDERS = ['gmail', 'smtp', 'resend', 'brevo', 'gas'];
+
+function maskSecretHint(secret) {
+  const s = String(secret || '').trim();
+  if (!s) return '';
+  if (s.length <= 4) return '••••';
+  return `••••${s.slice(-4)}`;
 }
 
-// @desc    Get current Admin-configured Email OTP sender settings (secret masked)
+// @desc    Get current Admin Email OTP settings (without exposing secret)
 // @route   GET /api/admin/email-settings
-// @access  Private (Admin only)
+// @access  Private (Admin)
 exports.getEmailSettings = async (req, res, next) => {
   try {
     const doc = await EmailSettings.findOne({ key: 'default' }).lean();
+    const activeCfg = await getMailConfig();
+
     res.json({
       success: true,
-      settings: sanitizeSettings(doc),
+      settings: {
+        provider: doc?.provider || 'gas',
+        senderName: doc?.senderName || 'BharatBasket',
+        senderEmail: doc?.senderEmail || '',
+        hasSecret: Boolean(doc?.encryptedSecret),
+        secretHint: doc?.secretHint || '',
+        smtpHost: doc?.smtpHost || '',
+        smtpPort: doc?.smtpPort || 587,
+        smtpSecure: Boolean(doc?.smtpSecure),
+        webhookUrl: doc?.webhookUrl || '',
+        updatedAt: doc?.updatedAt || null,
+        envConfigured: Boolean(activeCfg),
+        envProvider: activeCfg?.provider || null,
+        configSource: activeCfg?.source || null,
+      },
     });
   } catch (error) {
     next(error);
   }
 };
 
-// @desc    Save or replace Email OTP sender email & password permanently in DB
+// @desc    Save / Replace Admin Email OTP settings (persists until replaced with another config)
 // @route   PUT /api/admin/email-settings
-// @access  Private (Admin only)
+// @access  Private (Admin)
 exports.saveEmailSettings = async (req, res, next) => {
   try {
     const {
       provider = 'gmail',
       senderName = 'BharatBasket',
-      senderEmail,
-      appPassword,
+      senderEmail = '',
+      appPassword = '',
       smtpHost = '',
       smtpPort = 587,
       smtpSecure = false,
+      webhookUrl = '',
     } = req.body || {};
 
+    const cleanProvider = VALID_PROVIDERS.includes(provider) ? provider : 'gmail';
     const cleanEmail = String(senderEmail || '').trim().toLowerCase();
-    if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) {
+    const cleanName = String(senderName || 'BharatBasket').trim() || 'BharatBasket';
+    const cleanSecret = String(appPassword || '').trim();
+    const cleanWebhook = String(webhookUrl || '').trim();
+
+    if (cleanProvider === 'gas') {
+      if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/i.test(cleanWebhook)) {
+        return res.status(400).json({
+          success: false,
+          message:
+            'Please paste a valid Google Apps Script Web App URL (https://script.google.com/macros/s/.../exec).',
+        });
+      }
+    } else if (cleanProvider === 'brevo') {
+      if (!cleanEmail || !/^\S+@\S+\.\S+$/.test(cleanEmail)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please enter the verified Brevo Sender Email address.',
+        });
+      }
+    } else if (cleanProvider !== 'resend') {
+      if (!cleanEmail || !/^\S+@\S+\.\S+$/.test(cleanEmail)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please enter a valid Sender Email address.',
+        });
+      }
+    } else if (cleanEmail && !/^\S+@\S+\.\S+$/.test(cleanEmail)) {
       return res.status(400).json({
         success: false,
-        message: 'Please enter a valid sender email address.',
+        message: 'Sender Email format is invalid.',
       });
     }
 
-    if (!['gmail', 'smtp', 'resend'].includes(provider)) {
-      return res.status(400).json({ success: false, message: 'Invalid email provider.' });
-    }
-    if (provider === 'smtp' && !String(smtpHost || '').trim()) {
-      return res.status(400).json({ success: false, message: 'SMTP Host is required for custom SMTP.' });
+    if (cleanProvider === 'smtp' && !String(smtpHost || '').trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter SMTP Host (e.g. smtp.hostinger.com or smtp-relay.brevo.com).',
+      });
     }
 
-    const existing = await EmailSettings.findOne({ key: 'default' }).select('+encryptedSecret');
-    const cleanSecretInput = String(appPassword || '').replace(/\s+/g, '');
-    const isReplacingWithNewEmail = !existing || existing.senderEmail !== cleanEmail;
+    const existing = await EmailSettings.findOne({ key: 'default' });
+    const sameProvider = existing && existing.provider === cleanProvider;
+    const secretRequired = cleanProvider !== 'gas';
 
-    if (isReplacingWithNewEmail && !cleanSecretInput) {
+    if (secretRequired && !cleanSecret && !(sameProvider && existing?.encryptedSecret)) {
       return res.status(400).json({
         success: false,
         message:
-          provider === 'resend'
-            ? 'Please enter the Resend API Key for this email.'
-            : 'Please enter the App Password / SMTP Password for this email.',
+          cleanProvider === 'resend' || cleanProvider === 'brevo'
+            ? 'Please enter the API Key.'
+            : 'Please enter the Gmail App Password / SMTP Password.',
       });
     }
 
-    let finalEncrypted = existing?.encryptedSecret || '';
-    let finalHint = existing?.secretHint || '';
+    const updatePayload = {
+      key: 'default',
+      provider: cleanProvider,
+      senderName: cleanName,
+      senderEmail: cleanEmail,
+      smtpHost: cleanProvider === 'smtp' ? String(smtpHost || '').trim() : '',
+      smtpPort: cleanProvider === 'smtp' ? Number(smtpPort || 587) : 587,
+      smtpSecure: cleanProvider === 'smtp' ? Boolean(smtpSecure) : false,
+      webhookUrl: cleanProvider === 'gas' ? cleanWebhook : '',
+      updatedBy: req.user?._id || null,
+    };
 
-    if (cleanSecretInput) {
-      finalEncrypted = encryptSecret(cleanSecretInput);
-      const tail = cleanSecretInput.length >= 4 ? cleanSecretInput.slice(-4) : '****';
-      finalHint = `••••••••••••${tail}`;
+    if (cleanSecret) {
+      updatePayload.encryptedSecret = encryptSecret(cleanSecret);
+      updatePayload.secretHint = maskSecretHint(cleanSecret);
+    } else if (!sameProvider) {
+      // Clear old provider's password/API key when switching to another provider without entering a new secret
+      updatePayload.encryptedSecret = '';
+      updatePayload.secretHint = '';
     }
 
-    const updated = await EmailSettings.findOneAndUpdate(
+    const saved = await EmailSettings.findOneAndUpdate(
       { key: 'default' },
-      {
-        key: 'default',
-        provider,
-        senderName: String(senderName || 'BharatBasket').trim() || 'BharatBasket',
-        senderEmail: cleanEmail,
-        encryptedSecret: finalEncrypted,
-        secretHint: finalHint,
-        smtpHost: String(smtpHost || '').trim(),
-        smtpPort: Number(smtpPort || 587),
-        smtpSecure: Boolean(smtpSecure),
-        updatedBy: req.user?._id || null,
-      },
+      { $set: updatePayload },
       { upsert: true, new: true }
-    ).lean();
+    );
 
     res.json({
       success: true,
-      settings: sanitizeSettings(updated),
-      message: isReplacingWithNewEmail
-        ? `Active OTP sender updated to ${cleanEmail}! Previous credentials replaced.`
-        : `Email settings for ${cleanEmail} updated successfully.`,
+      message: 'Sender Email settings saved! All customer OTPs will now use this configuration.',
+      settings: {
+        provider: saved.provider,
+        senderName: saved.senderName,
+        senderEmail: saved.senderEmail,
+        hasSecret: Boolean(saved.encryptedSecret),
+        secretHint: saved.secretHint || '',
+        smtpHost: saved.smtpHost || '',
+        smtpPort: saved.smtpPort || 587,
+        smtpSecure: Boolean(saved.smtpSecure),
+        webhookUrl: saved.webhookUrl || '',
+        updatedAt: saved.updatedAt,
+      },
     });
   } catch (error) {
     next(error);
   }
 };
 
-// @desc    Send a test email using current Admin-configured Email OTP settings
+// @desc    Send a test OTP email using the saved configuration
 // @route   POST /api/admin/email-settings/test
-// @access  Private (Admin only)
-exports.testEmailSettings = async (req, res, next) => {
+// @access  Private (Admin)
+exports.testEmailSettings = async (req, res) => {
   try {
-    const doc = await EmailSettings.findOne({ key: 'default' }).lean();
-    const targetEmail = String(req.body?.testEmail || doc?.senderEmail || '').trim().toLowerCase();
-
-    if (!/^\S+@\S+\.\S+$/.test(targetEmail)) {
+    const testTo = String(req.body?.testEmail || req.user?.email || '').trim().toLowerCase();
+    if (!testTo || !/^\S+@\S+\.\S+$/.test(testTo)) {
       return res.status(400).json({
         success: false,
-        message: 'Please save sender settings first or enter a valid test recipient email.',
+        message: 'Please enter a valid recipient email to send test OTP.',
       });
     }
 
     const result = await sendOtpEmail({
-      to: targetEmail,
+      to: testTo,
       name: req.user?.name || 'Admin',
-      otp: '123456',
-      customSubject: 'BharatBasket Test Email — OTP Setup Verified',
-      customTitle: 'This is a test verification email from your BharatBasket Admin Panel. Sample OTP code:',
+      otp: '482910',
+      maskedPhone: '+91 98******10',
+      subjectOverride: 'BharatBasket Test OTP — Email Setup Working!',
     });
 
     if (!result.sent) {
-      return res.status(503).json({
+      return res.status(400).json({
         success: false,
-        message: 'No saved email & password found. Please save your sender email and password first.',
+        message: 'No Sender Email is saved yet. Save your configuration first.',
       });
     }
 
     res.json({
       success: true,
-      message: `Test email sent successfully to ${targetEmail} via ${result.provider}!`,
+      provider: result.provider,
+      message: `Test OTP sent to ${testTo} via ${result.provider.toUpperCase()}!`,
     });
   } catch (error) {
-    return res.status(400).json({
+    res.status(error.statusCode || 400).json({
       success: false,
-      message: `Email delivery failed: ${error.message}`,
+      message: `Email send failed: ${error.message}`,
     });
   }
 };

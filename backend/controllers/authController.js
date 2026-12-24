@@ -336,19 +336,27 @@ exports.requestCustomerEmailOtp = async (req, res, next) => {
     await user.save({ validateBeforeSave: false });
 
     const maskedPhone = maskPhone(last10);
-    const mailResult = await sendOtpEmail({
-      to: user.email,
-      name: user.name,
-      otp,
-      maskedPhone,
-    });
+    let mailResult;
+    try {
+      mailResult = await sendOtpEmail({
+        to: user.email,
+        name: user.name,
+        otp,
+        maskedPhone,
+      });
+    } catch (mailErr) {
+      return res.status(mailErr.statusCode || 502).json({
+        success: false,
+        message: mailErr.message || 'Could not send OTP email. Please try again.',
+      });
+    }
 
     if (!mailResult.sent) {
       return res.status(503).json({
         success: false,
         needsEmailConfig: true,
         message:
-          'Email OTP service is not configured on the server yet. Please configure GMAIL_USER & GMAIL_APP_PASSWORD or RESEND_API_KEY in server .env.',
+          'Email OTP service is not configured yet. Please configure Sender Email in Admin Panel -> Email OTP Setup.',
       });
     }
 
@@ -415,18 +423,26 @@ exports.requestCustomerSignupEmailOtp = async (req, res, next) => {
       existingByEmail.loginOtpAttempts = 0;
       await existingByEmail.save({ validateBeforeSave: false });
 
-      const mailResult = await sendOtpEmail({
-        to: existingByEmail.email,
-        name: existingByEmail.name,
-        otp,
-        maskedPhone: maskPhone(last10),
-      });
+      let mailResult;
+      try {
+        mailResult = await sendOtpEmail({
+          to: existingByEmail.email,
+          name: existingByEmail.name,
+          otp,
+          maskedPhone: maskPhone(last10),
+        });
+      } catch (mailErr) {
+        return res.status(mailErr.statusCode || 502).json({
+          success: false,
+          message: mailErr.message || 'Could not send OTP email. Please try again.',
+        });
+      }
       if (!mailResult.sent) {
         return res.status(503).json({
           success: false,
           needsEmailConfig: true,
           message:
-            'Email OTP service is not configured on the server yet. Please configure GMAIL_USER & GMAIL_APP_PASSWORD or RESEND_API_KEY in server .env.',
+            'Email OTP service is not configured yet. Please configure Sender Email in Admin Panel -> Email OTP Setup.',
         });
       }
 
@@ -453,19 +469,27 @@ exports.requestCustomerSignupEmailOtp = async (req, res, next) => {
       { upsert: true, new: true }
     );
 
-    const mailResult = await sendOtpEmail({
-      to: cleanEmail,
-      name: cleanName,
-      otp,
-      maskedPhone: maskPhone(last10),
-    });
+    let mailResult;
+    try {
+      mailResult = await sendOtpEmail({
+        to: cleanEmail,
+        name: cleanName,
+        otp,
+        maskedPhone: maskPhone(last10),
+      });
+    } catch (mailErr) {
+      return res.status(mailErr.statusCode || 502).json({
+        success: false,
+        message: mailErr.message || 'Could not send OTP email. Please try again.',
+      });
+    }
 
     if (!mailResult.sent) {
       return res.status(503).json({
         success: false,
         needsEmailConfig: true,
         message:
-          'Email OTP service is not configured on the server yet. Please configure GMAIL_USER & GMAIL_APP_PASSWORD or RESEND_API_KEY in server .env.',
+          'Email OTP service is not configured yet. Please configure Sender Email in Admin Panel -> Email OTP Setup.',
       });
     }
 

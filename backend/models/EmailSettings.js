@@ -9,7 +9,7 @@ const EmailSettingsSchema = new mongoose.Schema(
     },
     provider: {
       type: String,
-      enum: ['gmail', 'smtp', 'resend'],
+      enum: ['gmail', 'smtp', 'resend', 'brevo', 'gas'],
       default: 'gmail',
     },
     senderName: {
@@ -19,19 +19,20 @@ const EmailSettingsSchema = new mongoose.Schema(
     },
     senderEmail: {
       type: String,
-      required: true,
-      lowercase: true,
+      default: '',
       trim: true,
+      lowercase: true,
     },
+    // AES-256-GCM encrypted secret (App Password / SMTP password / API Key / optional GAS secret)
     encryptedSecret: {
       type: String,
-      required: true,
-      select: false,
+      default: '',
     },
     secretHint: {
       type: String,
       default: '',
     },
+    // Optional custom SMTP host settings (used when provider === 'smtp')
     smtpHost: {
       type: String,
       default: '',
@@ -44,6 +45,12 @@ const EmailSettingsSchema = new mongoose.Schema(
     smtpSecure: {
       type: Boolean,
       default: false,
+    },
+    // HTTPS relay URL (used when provider === 'gas' for Google Apps Script Web App)
+    webhookUrl: {
+      type: String,
+      default: '',
+      trim: true,
     },
     updatedBy: {
       type: mongoose.Schema.Types.ObjectId,
