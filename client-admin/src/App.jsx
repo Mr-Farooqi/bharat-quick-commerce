@@ -12,6 +12,7 @@ import Users from './pages/Users';
 import SupportTickets from './pages/SupportTickets';
 import Notifications from './pages/Notifications';
 import CustomerControl from './pages/CustomerControl';
+import EmailSettings from './pages/EmailSettings';
 import AppUpdates from './pages/AppUpdates';
 import Sidebar from './components/Sidebar';
 import Navbar from './components/Navbar';
@@ -74,6 +75,10 @@ const AdminApp = () => {
     users: { title: 'Users & Access Control', subtitle: 'View all customers, sellers & riders, inspect details, block, remove or log into any ID' },
     support: { title: 'Customer Support Desk', subtitle: 'Live customer problem chats, full user profiles & instant solutions' },
     notifications: { title: 'Broadcast Notifications', subtitle: 'Send real-time offers & alerts to all customers' },
+    email_settings: {
+      title: 'Email OTP Sender Setup',
+      subtitle: 'Configure & update the sender email & password permanently in database',
+    },
     customer_control: {
       title: 'Customer App & Webapp Studio',
       subtitle: 'Organized control center for branding, sky themes, banners, pricing & rules',
@@ -115,6 +120,7 @@ const AdminApp = () => {
           {activeTab === 'users' && <Users />}
           {activeTab === 'support' && <SupportTickets onUnreadCountChange={setSupportUnread} />}
           {activeTab === 'notifications' && <Notifications />}
+          {activeTab === 'email_settings' && <EmailSettings />}
           {activeTab === 'customer_control' && <CustomerControl />}
           {activeTab === 'app_updates' && <AppUpdates />}
         </main>

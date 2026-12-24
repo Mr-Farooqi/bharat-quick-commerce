@@ -37,6 +37,11 @@ const {
   deleteUser,
   impersonateUser,
 } = require('../controllers/userManagementController');
+const {
+  getEmailSettings,
+  saveEmailSettings,
+  testEmailSettings,
+} = require('../controllers/emailSettingsController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 
 // Strictly require Admin Role for all routes in this file
@@ -76,5 +81,9 @@ router.get('/users/:id', getUserDetails);
 router.put('/users/:id/block', toggleUserBlock);
 router.delete('/users/:id', deleteUser);
 router.post('/users/:id/impersonate', impersonateUser);
+
+router.get('/email-settings', getEmailSettings);
+router.put('/email-settings', saveEmailSettings);
+router.post('/email-settings/test', testEmailSettings);
 
 module.exports = router;

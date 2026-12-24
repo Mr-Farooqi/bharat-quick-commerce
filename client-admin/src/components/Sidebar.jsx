@@ -13,7 +13,8 @@ import {
   Sliders,
   Headphones,
   Bell,
-  Users as UsersIcon
+  Users as UsersIcon,
+  Mail
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -45,6 +46,7 @@ const getMenuGroups = (supportUnread = 0) => [
     items: [
       { id: 'customer_control', label: 'Customer App Control', icon: Sliders, pill: 'Studio' },
       { id: 'notifications', label: 'Send Notifications', icon: Bell, pill: 'Push' },
+      { id: 'email_settings', label: 'Email OTP Setup', icon: Mail, pill: 'OTP' },
       { id: 'app_updates', label: 'OTA App Updates', icon: Smartphone, pill: 'Live' },
     ],
   },
