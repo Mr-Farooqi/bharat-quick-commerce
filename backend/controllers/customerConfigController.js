@@ -129,7 +129,8 @@ const DEFAULT_BESTSELLERS = [
 
 const VALID_THEMES = ['amber', 'emerald', 'indigo', 'rose', 'dark', 'custom'];
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
-const VALID_NAV_IDS = ['home', 'categories', 'orders', 'specialStore', 'support'];
+const VALID_NAV_IDS = ['home', 'categories', 'deals', 'orders', 'profile'];
+const LEGACY_NAV_IDS = new Set(['specialStore', 'support']);
 const VALID_NAV_STATUSES = ['active', 'coming_soon', 'maintenance'];
 
 const DEFAULT_BOTTOM_NAV_ITEMS = [
@@ -152,8 +153,17 @@ const DEFAULT_BOTTOM_NAV_ITEMS = [
     statusMessage: '',
   },
   {
+    id: 'deals',
+    label: 'Deals',
+    visible: true,
+    status: 'active',
+    badgeText: '',
+    statusTitle: '',
+    statusMessage: '',
+  },
+  {
     id: 'orders',
-    label: 'Order Again',
+    label: 'Orders',
     visible: true,
     status: 'active',
     badgeText: '',
@@ -161,17 +171,8 @@ const DEFAULT_BOTTOM_NAV_ITEMS = [
     statusMessage: '',
   },
   {
-    id: 'specialStore',
-    label: 'SpecialStore',
-    visible: true,
-    status: 'active',
-    badgeText: '',
-    statusTitle: '',
-    statusMessage: '',
-  },
-  {
-    id: 'support',
-    label: 'Customer Support',
+    id: 'profile',
+    label: 'Profile',
     visible: true,
     status: 'active',
     badgeText: '',
@@ -312,8 +313,18 @@ async function getOrCreateCustomerConfig() {
       config.sellerLogoUrl = '/logo.webp';
       dirty = true;
     }
-    if (!Array.isArray(config.bottomNavItems) || config.bottomNavItems.length < VALID_NAV_IDS.length) {
-      config.bottomNavItems = normalizeBottomNavItems(config.bottomNavItems);
+    const hasLegacyNav =
+      !Array.isArray(config.bottomNavItems) ||
+      config.bottomNavItems.length < VALID_NAV_IDS.length ||
+      config.bottomNavItems.some((item) => item && LEGACY_NAV_IDS.has(item.id));
+    if (hasLegacyNav) {
+      config.bottomNavItems = normalizeBottomNavItems(
+        (config.bottomNavItems || []).map((item) =>
+          item?.id === 'orders' && item.label === 'Order Again'
+            ? { ...item, label: 'Orders' }
+            : item
+        )
+      );
       dirty = true;
     }
     if (dirty) {

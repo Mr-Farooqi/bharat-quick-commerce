@@ -36,7 +36,9 @@ const BottomNavigation = ({
   const navMap = resolveBottomNavMap(config);
   const homeCfg = navMap.home;
   const categoriesCfg = navMap.categories;
+  const dealsCfg = navMap.deals;
   const ordersCfg = navMap.orders;
+  const profileCfg = navMap.profile;
 
   const isHomeActive =
     currentView === 'home' && activeCategory === 'all' && !dealsOnly && !showCategoriesSheet;
@@ -57,6 +59,84 @@ const BottomNavigation = ({
     actionFn();
   };
 
+  const renderBadge = (itemCfg) => {
+    const label =
+      itemCfg.badgeText ||
+      (itemCfg.status === 'coming_soon'
+        ? 'SOON'
+        : itemCfg.status === 'maintenance'
+        ? 'MAINT'
+        : '');
+    if (!label) return null;
+    const toneClass =
+      itemCfg.status === 'maintenance'
+        ? 'bg-rose-600 text-white'
+        : itemCfg.status === 'coming_soon'
+        ? 'bg-violet-600 text-white'
+        : 'bg-[#16A34A] text-white';
+    return (
+      <span
+        className={`absolute top-0 right-1.5 px-1.5 py-[1px] rounded-full text-[7.5px] font-black uppercase tracking-tight shadow-xs border border-white ${toneClass}`}
+      >
+        {label}
+      </span>
+    );
+  };
+
+  const tabs = [
+    {
+      cfg: homeCfg,
+      active: isHomeActive,
+      icon: HomeIcon,
+      fillActive: true,
+      onClick: () =>
+        triggerLockedOrRun(homeCfg, () => {
+          setShowCategoriesSheet(false);
+          onGoHome();
+        }),
+    },
+    {
+      cfg: categoriesCfg,
+      active: isCategoriesActive,
+      icon: LayoutGrid,
+      onClick: () =>
+        triggerLockedOrRun(categoriesCfg, () => setShowCategoriesSheet(true)),
+    },
+    {
+      cfg: dealsCfg,
+      active: isDealsActive,
+      icon: Tag,
+      onClick: () =>
+        triggerLockedOrRun(dealsCfg, () => {
+          setShowCategoriesSheet(false);
+          if (onToggleDeals) onToggleDeals();
+        }),
+    },
+    {
+      cfg: ordersCfg,
+      active: isOrdersActive,
+      icon: ShoppingBag,
+      onClick: () =>
+        triggerLockedOrRun(ordersCfg, () => {
+          setShowCategoriesSheet(false);
+          if (user) onOpenOrders();
+          else onOpenLogin();
+        }),
+    },
+    {
+      cfg: profileCfg,
+      active: isProfileActive,
+      icon: User,
+      onClick: () =>
+        triggerLockedOrRun(profileCfg, () => {
+          setShowCategoriesSheet(false);
+          if (onOpenProfile) onOpenProfile();
+        }),
+    },
+  ].filter((t) => t.cfg?.visible !== false);
+
+  if (tabs.length === 0) return null;
+
   return (
     <>
       {/* Clean White Docked 5-Tab Bottom Navigation Bar */}
@@ -64,117 +144,41 @@ const BottomNavigation = ({
         aria-label="Bottom Navigation"
         className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/80 shadow-[0_-4px_20px_rgba(6,55,27,0.06)] select-none"
       >
-        <div className="max-w-xl mx-auto px-2 py-1.5 pb-[max(0.35rem,env(safe-area-inset-bottom))] grid grid-cols-5 items-center">
-          {/* 1. Home */}
-          <button
-            type="button"
-            onClick={() =>
-              triggerLockedOrRun(homeCfg, () => {
-                setShowCategoriesSheet(false);
-                onGoHome();
-              })
-            }
-            className={`flex flex-col items-center justify-center py-1 rounded-xl transition-colors cursor-pointer ${
-              isHomeActive ? 'text-[#16A34A]' : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <HomeIcon
-              className={`w-5 h-5 ${
-                isHomeActive ? 'fill-[#16A34A] text-[#16A34A]' : 'stroke-[1.9]'
-              }`}
-            />
-            <span className={`text-[10px] mt-0.5 ${isHomeActive ? 'font-extrabold' : 'font-semibold'}`}>
-              Home
-            </span>
-          </button>
-
-          {/* 2. Categories */}
-          <button
-            type="button"
-            onClick={() =>
-              triggerLockedOrRun(categoriesCfg, () => setShowCategoriesSheet(true))
-            }
-            className={`flex flex-col items-center justify-center py-1 rounded-xl transition-colors cursor-pointer ${
-              isCategoriesActive ? 'text-[#16A34A]' : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <LayoutGrid
-              className={`w-5 h-5 ${
-                isCategoriesActive ? 'text-[#16A34A] stroke-[2.3]' : 'stroke-[1.9]'
-              }`}
-            />
-            <span
-              className={`text-[10px] mt-0.5 ${isCategoriesActive ? 'font-extrabold' : 'font-semibold'}`}
-            >
-              Categories
-            </span>
-          </button>
-
-          {/* 3. Deals */}
-          <button
-            type="button"
-            onClick={() => {
-              setShowCategoriesSheet(false);
-              if (onToggleDeals) onToggleDeals();
-            }}
-            className={`relative flex flex-col items-center justify-center py-1 rounded-xl transition-colors cursor-pointer ${
-              isDealsActive ? 'text-[#16A34A]' : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <Tag
-              className={`w-5 h-5 ${
-                isDealsActive ? 'text-[#16A34A] stroke-[2.3]' : 'stroke-[1.9]'
-              }`}
-            />
-            <span className={`text-[10px] mt-0.5 ${isDealsActive ? 'font-extrabold' : 'font-semibold'}`}>
-              Deals
-            </span>
-          </button>
-
-          {/* 4. Orders */}
-          <button
-            type="button"
-            onClick={() =>
-              triggerLockedOrRun(ordersCfg, () => {
-                setShowCategoriesSheet(false);
-                if (user) onOpenOrders();
-                else onOpenLogin();
-              })
-            }
-            className={`flex flex-col items-center justify-center py-1 rounded-xl transition-colors cursor-pointer ${
-              isOrdersActive ? 'text-[#16A34A]' : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <ShoppingBag
-              className={`w-5 h-5 ${
-                isOrdersActive ? 'text-[#16A34A] stroke-[2.3]' : 'stroke-[1.9]'
-              }`}
-            />
-            <span className={`text-[10px] mt-0.5 ${isOrdersActive ? 'font-extrabold' : 'font-semibold'}`}>
-              Orders
-            </span>
-          </button>
-
-          {/* 5. Profile */}
-          <button
-            type="button"
-            onClick={() => {
-              setShowCategoriesSheet(false);
-              if (onOpenProfile) onOpenProfile();
-            }}
-            className={`flex flex-col items-center justify-center py-1 rounded-xl transition-colors cursor-pointer ${
-              isProfileActive ? 'text-[#16A34A]' : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <User
-              className={`w-5 h-5 ${
-                isProfileActive ? 'text-[#16A34A] stroke-[2.3]' : 'stroke-[1.9]'
-              }`}
-            />
-            <span className={`text-[10px] mt-0.5 ${isProfileActive ? 'font-extrabold' : 'font-semibold'}`}>
-              Profile
-            </span>
-          </button>
+        <div
+          className="max-w-xl mx-auto px-2 py-1.5 pb-[max(0.35rem,env(safe-area-inset-bottom))] grid items-center"
+          style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+        >
+          {tabs.map(({ cfg, active, icon: IconComp, fillActive, onClick }) => {
+            const isActiveAndLive = active && cfg.status === 'active';
+            return (
+              <button
+                key={cfg.id}
+                type="button"
+                onClick={onClick}
+                className={`relative flex flex-col items-center justify-center py-1 rounded-xl transition-colors cursor-pointer ${
+                  isActiveAndLive ? 'text-[#16A34A]' : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                {renderBadge(cfg)}
+                <IconComp
+                  className={`w-5 h-5 ${
+                    isActiveAndLive
+                      ? fillActive
+                        ? 'fill-[#16A34A] text-[#16A34A]'
+                        : 'text-[#16A34A] stroke-[2.3]'
+                      : 'stroke-[1.9]'
+                  }`}
+                />
+                <span
+                  className={`text-[10px] mt-0.5 truncate max-w-full px-1 ${
+                    isActiveAndLive ? 'font-extrabold' : 'font-semibold'
+                  }`}
+                >
+                  {cfg.label}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </nav>
 

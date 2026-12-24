@@ -161,7 +161,7 @@ const CustomerAppConfigSchema = new mongoose.Schema(
         {
           id: {
             type: String,
-            enum: ['home', 'categories', 'orders', 'specialStore', 'support'],
+            enum: ['home', 'categories', 'deals', 'orders', 'profile', 'specialStore', 'support'],
             required: true,
           },
           label: { type: String, default: '' },

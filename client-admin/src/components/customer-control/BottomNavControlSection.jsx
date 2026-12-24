@@ -3,9 +3,9 @@ import {
   Compass,
   Home,
   LayoutGrid,
+  Tag,
   ShoppingBag,
-  Store,
-  Headphones,
+  User,
   Eye,
   EyeOff,
   Sparkles,
@@ -34,8 +34,17 @@ export const DEFAULT_BOTTOM_NAV_ITEMS = [
     statusMessage: '',
   },
   {
+    id: 'deals',
+    label: 'Deals',
+    visible: true,
+    status: 'active',
+    badgeText: '',
+    statusTitle: '',
+    statusMessage: '',
+  },
+  {
     id: 'orders',
-    label: 'Order Again',
+    label: 'Orders',
     visible: true,
     status: 'active',
     badgeText: '',
@@ -43,17 +52,8 @@ export const DEFAULT_BOTTOM_NAV_ITEMS = [
     statusMessage: '',
   },
   {
-    id: 'specialStore',
-    label: 'SpecialStore',
-    visible: true,
-    status: 'active',
-    badgeText: '',
-    statusTitle: '',
-    statusMessage: '',
-  },
-  {
-    id: 'support',
-    label: 'Customer Support',
+    id: 'profile',
+    label: 'Profile',
     visible: true,
     status: 'active',
     badgeText: '',
@@ -63,11 +63,11 @@ export const DEFAULT_BOTTOM_NAV_ITEMS = [
 ];
 
 const NAV_META = {
-  home: { icon: Home, role: 'Bottom Bar Tab #1', defaultLabel: 'Home' },
-  categories: { icon: LayoutGrid, role: 'Bottom Bar Tab #2', defaultLabel: 'Categories' },
-  orders: { icon: ShoppingBag, role: 'Bottom Bar Tab #4', defaultLabel: 'Orders' },
-  specialStore: { icon: Store, role: 'Header Store Switcher', defaultLabel: 'SpecialStore' },
-  support: { icon: Headphones, role: 'Header & Profile Support', defaultLabel: 'Customer Support' },
+  home: { icon: Home, role: 'Bottom Tab #1 • Main Storefront', defaultLabel: 'Home' },
+  categories: { icon: LayoutGrid, role: 'Bottom Tab #2 • Category Picker', defaultLabel: 'Categories' },
+  deals: { icon: Tag, role: 'Bottom Tab #3 • Deals & Flash Offers', defaultLabel: 'Deals' },
+  orders: { icon: ShoppingBag, role: 'Bottom Tab #4 • My Orders', defaultLabel: 'Orders' },
+  profile: { icon: User, role: 'Bottom Tab #5 • Customer Profile', defaultLabel: 'Profile' },
 };
 
 const STATUS_OPTIONS = [
@@ -95,10 +95,14 @@ function mergeNavItems(rawItems) {
   const list = Array.isArray(rawItems) ? rawItems : [];
   return DEFAULT_BOTTOM_NAV_ITEMS.map((def) => {
     const found = list.find((item) => item && item.id === def.id) || {};
+    const resolvedLabel =
+      def.id === 'orders' && found.label === 'Order Again'
+        ? def.label
+        : found.label || def.label;
     return {
       ...def,
       ...found,
-      label: found.label || def.label,
+      label: resolvedLabel,
       visible: found.visible !== false,
       status: ['active', 'coming_soon', 'maintenance'].includes(found.status)
         ? found.status
@@ -111,21 +115,19 @@ const BottomNavControlSection = ({ config, updateField }) => {
   const [previewNotice, setPreviewNotice] = useState(null);
   const showBottomNav = config.showBottomNav !== false;
   const items = mergeNavItems(config.bottomNavItems);
+  const visibleItems = items.filter((i) => i.visible);
 
   const updateNavItem = (id, patch) => {
     const next = items.map((item) => (item.id === id ? { ...item, ...patch } : item));
     updateField('bottomNavItems', next);
   };
 
-  const mainItems = items.filter((item) => item.id !== 'support');
-  const supportItem = items.find((item) => item.id === 'support');
-
   const triggerPreviewClick = (item) => {
     if (item.status === 'active') {
       setPreviewNotice({
         status: 'active',
-        title: `${item.label} is Live`,
-        message: 'Customers can tap this button normally.',
+        title: `${item.label} Tab is Live`,
+        message: 'Customers can tap this bottom tab normally.',
       });
       return;
     }
@@ -145,21 +147,21 @@ const BottomNavControlSection = ({ config, updateField }) => {
 
   return (
     <div className="space-y-5">
-      {/* Master Bar Toggle + Live Preview */}
-      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-5">
+      {/* Master Bar Toggle + Exact 5-Tab Customer App Preview */}
+      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#06371B]/10 shadow-xs space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-slate-900 text-amber-400 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#06371B] text-[#D9F99D] flex items-center justify-center shrink-0">
               <Compass className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-black text-slate-900">
-                Bottom Navigation Bar Controller
+              <h3 className="text-sm sm:text-base font-black text-[#0B2917]">
+                Bottom Navigation Bar Controller (5-Tab Bar)
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Hide/show buttons, rename labels, or set any button to{' '}
+                Hide/show tabs, rename labels, or set any tab to{' '}
                 <strong className="text-violet-700">Coming Soon</strong> or{' '}
-                <strong className="text-rose-600">Under Maintenance</strong>. Click Save &amp; Sync Live to apply instantly.
+                <strong className="text-rose-600">Under Maintenance</strong>. Matches the new BharatBasket Customer Bar.
               </p>
             </div>
           </div>
@@ -169,7 +171,7 @@ const BottomNavControlSection = ({ config, updateField }) => {
             onClick={() => updateField('showBottomNav', !showBottomNav)}
             className={`px-4 py-2.5 rounded-xl text-xs font-black inline-flex items-center gap-2 shrink-0 cursor-pointer transition-all ${
               showBottomNav
-                ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/20'
+                ? 'bg-[#16A34A] text-white shadow-sm'
                 : 'bg-slate-200 text-slate-700'
             }`}
           >
@@ -178,95 +180,80 @@ const BottomNavControlSection = ({ config, updateField }) => {
           </button>
         </div>
 
-        {/* Live Interactive Preview */}
-        <div className="rounded-2xl bg-gradient-to-br from-slate-100 via-slate-50 to-indigo-50/50 border border-slate-200/80 p-4 sm:p-5 space-y-3">
+        {/* Live Docked 5-Tab Customer Preview */}
+        <div className="rounded-2xl bg-[#F8FAF7] border border-[#06371B]/10 p-4 sm:p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">
-              Live Customer Bar Preview (Tap any button to test)
+            <span className="text-[11px] font-black uppercase tracking-wider text-[#06371B]/70">
+              Live Docked Bottom Bar Preview (Tap any tab to test)
             </span>
-            <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-white text-slate-700 border border-slate-200">
-              {items.filter((i) => i.visible).length} / 5 Visible
+            <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-white text-[#06371B] border border-[#06371B]/10">
+              {visibleItems.length} / 5 Visible
             </span>
           </div>
 
           {!showBottomNav ? (
-            <div className="py-6 text-center text-xs font-bold text-slate-500 bg-white/70 rounded-xl border border-dashed border-slate-300">
+            <div className="py-6 text-center text-xs font-bold text-slate-500 bg-white rounded-xl border border-dashed border-slate-300">
               Bottom Navigation Bar is currently turned OFF for customers.
             </div>
+          ) : visibleItems.length === 0 ? (
+            <div className="py-6 text-center text-xs font-bold text-slate-500 bg-white rounded-xl border border-dashed border-slate-300">
+              All tabs are hidden. Enable at least 1 tab below.
+            </div>
           ) : (
-            <div className="flex items-center justify-center gap-2.5 py-2 overflow-x-auto">
-              {mainItems.some((i) => i.visible) && (
-                <div className="bg-white rounded-full p-1.5 shadow-md border border-slate-200 flex items-center gap-1">
-                  {mainItems
-                    .filter((i) => i.visible)
-                    .map((item) => {
-                      const meta = NAV_META[item.id];
-                      const Icon = meta.icon;
-                      const badge =
-                        item.badgeText ||
-                        (item.status === 'coming_soon'
-                          ? 'SOON'
-                          : item.status === 'maintenance'
-                          ? 'MAINT'
-                          : '');
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => triggerPreviewClick(item)}
-                          className={`relative flex flex-col items-center justify-center rounded-full px-3 py-1.5 min-w-[66px] cursor-pointer transition-all hover:bg-slate-50 ${
-                            item.status !== 'active' ? 'opacity-90' : ''
-                          }`}
-                        >
-                          {badge && (
-                            <span
-                              className={`absolute -top-1 right-1 px-1.5 py-0.5 rounded-full text-[8px] font-black uppercase text-white shadow-xs ${
-                                item.status === 'maintenance'
-                                  ? 'bg-rose-600'
-                                  : item.status === 'coming_soon'
-                                  ? 'bg-violet-600'
-                                  : 'bg-emerald-600'
-                              }`}
-                            >
-                              {badge}
-                            </span>
-                          )}
-                          <Icon className="w-5 h-5 text-slate-800" />
-                          <span className="text-[10px] font-bold text-slate-800 mt-0.5 whitespace-nowrap">
-                            {item.label}
-                          </span>
-                        </button>
-                      );
-                    })}
-                </div>
-              )}
-
-              {supportItem?.visible && (
-                <button
-                  type="button"
-                  onClick={() => triggerPreviewClick(supportItem)}
-                  className="relative w-14 h-14 rounded-full bg-gradient-to-br from-[#8B5CF6] via-[#7C3AED] to-[#9333EA] text-white border-2 border-white shadow-lg flex flex-col items-center justify-center shrink-0 cursor-pointer px-1"
-                >
-                  {(supportItem.badgeText || supportItem.status !== 'active') && (
-                    <span
-                      className={`absolute -top-1 -right-0.5 px-1.5 py-0.5 rounded-full text-[8px] font-black uppercase text-white border border-white ${
-                        supportItem.status === 'maintenance'
-                          ? 'bg-rose-600'
-                          : supportItem.status === 'coming_soon'
-                          ? 'bg-amber-500 text-slate-950'
-                          : 'bg-emerald-500'
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_-4px_20px_rgba(6,55,27,0.06)] max-w-lg mx-auto px-2 py-2">
+              <div
+                className="grid items-center"
+                style={{ gridTemplateColumns: `repeat(${visibleItems.length}, minmax(0, 1fr))` }}
+              >
+                {visibleItems.map((item) => {
+                  const meta = NAV_META[item.id];
+                  const Icon = meta.icon;
+                  const isHomeLive = item.id === 'home' && item.status === 'active';
+                  const badge =
+                    item.badgeText ||
+                    (item.status === 'coming_soon'
+                      ? 'SOON'
+                      : item.status === 'maintenance'
+                      ? 'MAINT'
+                      : '');
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => triggerPreviewClick(item)}
+                      className={`relative flex flex-col items-center justify-center py-1 rounded-xl cursor-pointer transition-colors ${
+                        isHomeLive ? 'text-[#16A34A]' : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      {supportItem.badgeText ||
-                        (supportItem.status === 'maintenance' ? 'MAINT' : 'SOON')}
-                    </span>
-                  )}
-                  <Headphones className="w-4 h-4" />
-                  <span className="text-[8px] font-extrabold leading-tight text-center mt-0.5 line-clamp-2">
-                    {supportItem.label}
-                  </span>
-                </button>
-              )}
+                      {badge && (
+                        <span
+                          className={`absolute -top-0.5 right-2 px-1.5 py-[1px] rounded-full text-[7.5px] font-black uppercase text-white border border-white ${
+                            item.status === 'maintenance'
+                              ? 'bg-rose-600'
+                              : item.status === 'coming_soon'
+                              ? 'bg-violet-600'
+                              : 'bg-[#16A34A]'
+                          }`}
+                        >
+                          {badge}
+                        </span>
+                      )}
+                      <Icon
+                        className={`w-5 h-5 ${
+                          isHomeLive ? 'fill-[#16A34A] text-[#16A34A]' : 'stroke-[1.9]'
+                        }`}
+                      />
+                      <span
+                        className={`text-[10px] mt-0.5 truncate max-w-full px-1 ${
+                          isHomeLive ? 'font-extrabold' : 'font-semibold'
+                        }`}
+                      >
+                        {item.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -296,7 +283,7 @@ const BottomNavControlSection = ({ config, updateField }) => {
         </div>
       </div>
 
-      {/* Per-Button Controls */}
+      {/* Per-Tab Controls */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {items.map((item) => {
           const meta = NAV_META[item.id];
@@ -313,7 +300,7 @@ const BottomNavControlSection = ({ config, updateField }) => {
                   ? 'border-violet-200 ring-1 ring-violet-100'
                   : item.status === 'maintenance'
                   ? 'border-rose-200 ring-1 ring-rose-100'
-                  : 'border-slate-200/80'
+                  : 'border-[#06371B]/10'
               }`}
             >
               <div className="flex items-center justify-between gap-3">
@@ -324,13 +311,13 @@ const BottomNavControlSection = ({ config, updateField }) => {
                         ? 'bg-violet-100 text-violet-700'
                         : item.status === 'maintenance'
                         ? 'bg-rose-100 text-rose-700'
-                        : 'bg-slate-100 text-slate-800'
+                        : 'bg-[#E9F9EC] text-[#16A34A]'
                     }`}
                   >
                     <Icon className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <h4 className="text-sm font-black text-slate-900 truncate">
+                    <h4 className="text-sm font-black text-[#0B2917] truncate">
                       {item.label || meta.defaultLabel}
                     </h4>
                     <p className="text-[11px] text-slate-500">{meta.role}</p>
@@ -342,7 +329,7 @@ const BottomNavControlSection = ({ config, updateField }) => {
                   onClick={() => updateNavItem(item.id, { visible: !item.visible })}
                   className={`px-3 py-1.5 rounded-xl text-[11px] font-black inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 ${
                     item.visible
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                      ? 'bg-[#E9F9EC] text-[#16A34A] border border-[#16A34A]/25 hover:bg-emerald-100'
                       : 'bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200'
                   }`}
                 >
@@ -354,7 +341,7 @@ const BottomNavControlSection = ({ config, updateField }) => {
               {/* Status Mode Selector */}
               <div className="space-y-1.5">
                 <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 block">
-                  Button Mode
+                  Tab Mode
                 </label>
                 <div className="grid grid-cols-3 gap-1.5">
                   {STATUS_OPTIONS.map((opt) => {
@@ -383,7 +370,7 @@ const BottomNavControlSection = ({ config, updateField }) => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-[11px] font-bold text-slate-600 block mb-1">
-                    Button Text
+                    Tab Label
                   </label>
                   <input
                     type="text"
@@ -408,7 +395,7 @@ const BottomNavControlSection = ({ config, updateField }) => {
                         ? 'SOON'
                         : item.status === 'maintenance'
                         ? 'MAINT'
-                        : 'e.g. NEW'
+                        : 'e.g. HOT'
                     }
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-900 uppercase"
                   />
