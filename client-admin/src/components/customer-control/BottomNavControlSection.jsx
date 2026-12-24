@@ -63,11 +63,11 @@ export const DEFAULT_BOTTOM_NAV_ITEMS = [
 ];
 
 const NAV_META = {
-  home: { icon: Home, role: 'Main Storefront Pill #1', defaultLabel: 'Home' },
-  categories: { icon: LayoutGrid, role: 'Categories Sheet Pill #2', defaultLabel: 'Categories' },
-  orders: { icon: ShoppingBag, role: 'Past Orders Pill #3', defaultLabel: 'Order Again' },
-  specialStore: { icon: Store, role: 'Shop Selector Pill #4', defaultLabel: 'SpecialStore' },
-  support: { icon: Headphones, role: 'Floating Purple Circle', defaultLabel: 'Customer Support' },
+  home: { icon: Home, role: 'Bottom Bar Tab #1', defaultLabel: 'Home' },
+  categories: { icon: LayoutGrid, role: 'Bottom Bar Tab #2', defaultLabel: 'Categories' },
+  orders: { icon: ShoppingBag, role: 'Bottom Bar Tab #4', defaultLabel: 'Orders' },
+  specialStore: { icon: Store, role: 'Header Store Switcher', defaultLabel: 'SpecialStore' },
+  support: { icon: Headphones, role: 'Header & Profile Support', defaultLabel: 'Customer Support' },
 };
 
 const STATUS_OPTIONS = [

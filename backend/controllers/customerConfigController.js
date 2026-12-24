@@ -4,23 +4,47 @@ const DEFAULT_BANNER = {
   id: 'banner-1',
   active: true,
   bannerType: 'card',
-  imageUrl: '',
+  imageUrl: '/hero-emerald-banner.jpg',
   imageFit: 'cover',
-  theme: 'amber',
-  customBgColor: '#fbbf24',
-  customBgColorEnd: '#fcd34d',
+  theme: 'custom',
+  customBgColor: '#063B1A',
+  customBgColorEnd: '#18863C',
   bgOpacity: 100,
-  customTextColor: 'auto',
-  badge: 'Superfast 5km Hyperlocal Delivery',
-  title: 'Fresh Daily Groceries & Milk in 10-15 Minutes!',
+  customTextColor: 'light',
+  badge: 'Daily Essentials',
+  title: 'Fresh Groceries in 10–30 Minutes',
   subtitle: 'Dispatched from verified partner stores within 5 km of your location.',
   stat1Value: '10',
   stat1Label: 'Minutes avg',
   stat2Value: '0₹',
   stat2Label: 'Free delivery > ₹199',
-  showStats: true,
-  ctaText: '',
+  showStats: false,
+  ctaText: 'Shop Now',
 };
+
+const DEFAULT_VEGGIE_BANNER = {
+  id: 'banner-2',
+  active: true,
+  bannerType: 'card',
+  imageUrl: '/veggie-cream-banner.jpg',
+  imageFit: 'cover',
+  theme: 'custom',
+  customBgColor: '#FDF4E7',
+  customBgColorEnd: '#FDE9D1',
+  bgOpacity: 100,
+  customTextColor: 'dark',
+  badge: 'Farm Fresh',
+  title: 'Fresh Fruits & Vegetables',
+  subtitle: 'Farm Fresh at Your Doorstep',
+  stat1Value: '',
+  stat1Label: '',
+  stat2Value: '',
+  stat2Label: '',
+  showStats: false,
+  ctaText: 'Shop Now',
+};
+
+const DEFAULT_HERO_BANNERS = [DEFAULT_BANNER, DEFAULT_VEGGIE_BANNER];
 
 const DEFAULT_BESTSELLERS = [
   {
@@ -199,10 +223,10 @@ const DEFAULT_CONFIG = {
   bannerTitle: 'Fresh Daily Groceries & Milk in 10-15 Minutes!',
   bannerSubtitle: 'Dispatched from verified partner stores within 5 km of your location.',
   deliveryAvgMins: '10',
-  promoBanners: [DEFAULT_BANNER],
-  pageBackground: '#F4F6FB',
-  primaryAccent: '#0c831f',
-  headerSkyMode: 'auto',
+  promoBanners: DEFAULT_HERO_BANNERS,
+  pageBackground: '#F8FAF7',
+  primaryAccent: '#16A34A',
+  headerSkyMode: 'mint',
   headerSkySchedule: {
     morningStart: '05:00',
     afternoonStart: '12:00',
@@ -210,7 +234,19 @@ const DEFAULT_CONFIG = {
     nightStart: '20:00',
   },
   showCategoriesBar: true,
-  showBestsellersSection: true,
+  showTrustStrip: true,
+  showBestDealsSection: true,
+  bestDealsTitle: "Today's Best Deals",
+  showFlashSaleBanner: true,
+  flashSaleTitle: 'Flash Sale',
+  flashSaleSubtitle: 'Limited Time Offers',
+  flashSaleCtaText: 'Shop Now',
+  flashSaleImageUrl: '/flash-sale-banner.jpg',
+  showBigSavingsBanner: true,
+  bigSavingsBadge: 'Daily Saver',
+  bigSavingsTitle: 'Big Savings on Your Daily Needs',
+  bigSavingsDiscountText: 'Up to 50% OFF',
+  showBestsellersSection: false,
   bestsellersItems: DEFAULT_BESTSELLERS,
   showStoreSelector: true,
   showLoginButton: true,
@@ -238,18 +274,22 @@ async function getOrCreateCustomerConfig() {
     config = await CustomerAppConfig.create(DEFAULT_CONFIG);
   } else {
     let dirty = false;
-    if (!Array.isArray(config.promoBanners) || config.promoBanners.length === 0) {
-      config.promoBanners = [
-        {
-          ...DEFAULT_BANNER,
-          theme: VALID_THEMES.includes(config.bannerTheme) ? config.bannerTheme : 'amber',
-          badge: config.bannerBadge || DEFAULT_BANNER.badge,
-          title: config.bannerTitle || DEFAULT_BANNER.title,
-          subtitle: config.bannerSubtitle || DEFAULT_BANNER.subtitle,
-          stat1Value: config.deliveryAvgMins || DEFAULT_BANNER.stat1Value,
-          stat2Label: `Free delivery > ₹${config.freeDeliveryThreshold ?? 199}`,
-        },
-      ];
+    if (
+      !Array.isArray(config.promoBanners) ||
+      config.promoBanners.length === 0 ||
+      (config.promoBanners.length === 1 &&
+        !config.promoBanners[0]?.imageUrl &&
+        config.promoBanners[0]?.title === 'Fresh Daily Groceries & Milk in 10-15 Minutes!')
+    ) {
+      config.promoBanners = DEFAULT_HERO_BANNERS;
+      dirty = true;
+    }
+    if (!config.headerSkyMode || config.headerSkyMode === 'auto') {
+      config.headerSkyMode = 'mint';
+      dirty = true;
+    }
+    if (!config.pageBackground || config.pageBackground === '#F4F6FB') {
+      config.pageBackground = '#F8FAF7';
       dirty = true;
     }
     if (!Array.isArray(config.bestsellersItems) || config.bestsellersItems.length === 0) {
@@ -482,9 +522,13 @@ exports.updateCustomerConfig = async (req, res, next) => {
           config.bestsellersItems = sanitizedBs;
         } else if (field === 'bottomNavItems' && Array.isArray(req.body[field])) {
           config.bottomNavItems = normalizeBottomNavItems(req.body[field]);
-        } else if (field === 'logoUrl' || field === 'sellerLogoUrl') {
+        } else if (field === 'logoUrl' || field === 'sellerLogoUrl' || field === 'flashSaleImageUrl') {
           const val = String(req.body[field] ?? '').trim();
-          config[field] = val && val.length <= 600000 ? val : '/logo.webp';
+          if (field === 'flashSaleImageUrl') {
+            config[field] = val && val.length <= 800000 ? val : '/flash-sale-banner.jpg';
+          } else {
+            config[field] = val && val.length <= 600000 ? val : '/logo.webp';
+          }
         } else {
           config[field] = req.body[field];
         }

@@ -575,6 +575,59 @@ const BannerCardEditor = ({
                 </div>
               </div>
 
+              {/* Hero Card Right-Side Illustration / Mascot Backdrop */}
+              <div className="rounded-2xl bg-white border border-slate-200/90 p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 block">
+                      Hero Artwork / Backdrop Image (Optional Right-Side Graphic)
+                    </span>
+                    <span className="text-[10px] text-slate-500">
+                      Pick a BharatBasket mockup graphic or upload your own right-side hero illustration.
+                    </span>
+                  </div>
+                  <label className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Upload Graphic</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) onUploadPoster(f, true);
+                        e.target.value = '';
+                      }}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {[
+                    { label: 'Delivery Mascot', url: '/hero-emerald-banner.jpg' },
+                    { label: 'Veggie Basket', url: '/veggie-cream-banner.jpg' },
+                    { label: 'Flash Bag', url: '/flash-sale-banner.jpg' },
+                    { label: 'None (Solid)', url: '' },
+                  ].map((preset) => {
+                    const active = (banner.imageUrl || '') === preset.url;
+                    return (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => onUpdate({ imageUrl: preset.url })}
+                        className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer transition-all ${
+                          active
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Right-Side Stat Boxes */}
               <div className="rounded-2xl bg-white border border-slate-200/90 p-3.5 space-y-3">
                 <div className="flex items-center justify-between">

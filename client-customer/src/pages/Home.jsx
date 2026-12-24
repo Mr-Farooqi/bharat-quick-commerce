@@ -132,40 +132,32 @@ const Home = ({
   const radiusKm = Number(config?.deliveryRadiusKm) || 5;
   const countdown = useDealCountdown();
 
-  // Build hero slides: primary emerald mascot banner + Admin custom promo banners + veggie fresh slide
+  // Build hero slides cleanly from Admin promoBanners config
   const heroSlides = useMemo(() => {
     const adminList = Array.isArray(config?.promoBanners)
       ? config.promoBanners.filter((b) => b && b.active !== false)
       : [];
 
-    const first = adminList[0];
-    const primaryHero = {
-      id: first?.id || 'hero-main',
-      kind: 'hero-emerald',
-      imageUrl: '/hero-emerald-banner.jpg',
-      badge: first?.badge || 'Daily Essentials',
-      title: first?.title || 'Fresh Groceries in 10–30 Minutes',
-      ctaText: first?.ctaText || 'Shop Now',
-      customBanner: first && first.imageUrl && first.imageUrl !== '/hero-emerald-banner.jpg' ? first : null,
-    };
+    if (adminList.length === 0) return [];
 
-    const veggieHero = {
-      id: 'hero-veggies',
-      kind: 'hero-veggies',
-      imageUrl: '/veggie-cream-banner.jpg',
-      title: 'Fresh Fruits & Vegetables',
-      subtitle: 'Farm Fresh at Your Doorstep',
-      ctaText: 'Shop Now',
-      categorySlug: 'vegetables-fruits',
-    };
-
-    const extraAdmin = adminList.slice(1).map((b, i) => ({
-      id: b.id || `admin-b-${i}`,
-      kind: 'admin-custom',
-      customBanner: b,
-    }));
-
-    return [primaryHero, veggieHero, ...extraAdmin];
+    return adminList.map((b, idx) => {
+      // Auto-upgrade untouched legacy default banner #1 to mockup hero art
+      const isLegacyStarter =
+        idx === 0 && !b.imageUrl && b.title === 'Fresh Daily Groceries & Milk in 10-15 Minutes!';
+      return isLegacyStarter
+        ? {
+            ...b,
+            imageUrl: '/hero-emerald-banner.jpg',
+            theme: 'custom',
+            customBgColor: '#063B1A',
+            customBgColorEnd: '#18863C',
+            customTextColor: 'light',
+            badge: 'Daily Essentials',
+            title: 'Fresh Groceries in 10–30 Minutes',
+            ctaText: b.ctaText || 'Shop Now',
+          }
+        : b;
+    });
   }, [config?.promoBanners]);
 
   const [bannerIndex, setBannerIndex] = useState(0);
@@ -343,84 +335,14 @@ const Home = ({
                 className="flex transition-transform duration-500 ease-out"
                 style={{ transform: `translateX(-${safeBannerIndex * 100}%)` }}
               >
-                {heroSlides.map((slide, idx) => {
-                  if (slide.kind === 'hero-emerald' && !slide.customBanner) {
-                    return (
-                      <div
-                        key={slide.id}
-                        className="w-full shrink-0 relative h-44 sm:h-56 md:h-64 overflow-hidden bg-[#063B1A]"
-                      >
-                        <img
-                          src={slide.imageUrl}
-                          alt={slide.title}
-                          className="w-full h-full object-cover object-right"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-r from-[#063B1A] via-[#063B1A]/75 to-transparent" />
-                        <div className="absolute inset-0 p-4 sm:p-7 flex flex-col justify-center items-start max-w-[66%] sm:max-w-[58%] space-y-2 sm:space-y-3">
-                          <span className="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-[#84CC16] text-white text-[10px] sm:text-xs font-extrabold tracking-wide shadow-xs">
-                            {slide.badge}
-                          </span>
-                          <h2 className="text-[19px] sm:text-3xl font-black text-white leading-[1.15] tracking-tight">
-                            Fresh Groceries
-                            <br />
-                            in <span className="text-[#D9F99D]">10–30 Minutes</span>
-                          </h2>
-                          <button
-                            type="button"
-                            onClick={scrollToGrid}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full bg-white hover:bg-[#F2FBF4] text-[#06371B] text-[11px] sm:text-xs font-black shadow-md transition-transform active:scale-95 cursor-pointer"
-                          >
-                            <span>{slide.ctaText || 'Shop Now'}</span>
-                            <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  }
-
-                  if (slide.kind === 'hero-veggies') {
-                    return (
-                      <div
-                        key={slide.id}
-                        className="w-full shrink-0 relative h-44 sm:h-56 md:h-64 overflow-hidden bg-[#FDF4E7]"
-                      >
-                        <img
-                          src={slide.imageUrl}
-                          alt={slide.title}
-                          className="w-full h-full object-cover object-right"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-r from-[#FDF4E7] via-[#FDF4E7]/80 to-transparent" />
-                        <div className="absolute inset-0 p-4 sm:p-7 flex flex-col justify-center items-start max-w-[65%] space-y-2 sm:space-y-3">
-                          <h2 className="text-lg sm:text-2xl font-black text-[#0B2917] leading-tight">
-                            {slide.title}
-                          </h2>
-                          <p className="text-xs sm:text-sm font-semibold text-[#3E5645]">
-                            {slide.subtitle}
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveCategory(slide.categorySlug || 'vegetables-fruits');
-                              setTimeout(scrollToGrid, 60);
-                            }}
-                            className="inline-flex items-center gap-1.5 px-4 py-1.5 sm:py-2 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white text-[11px] sm:text-xs font-black shadow-md transition-transform active:scale-95 cursor-pointer"
-                          >
-                            <span>Shop Now</span>
-                            <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  }
-
-                  const b = slide.customBanner;
+                {heroSlides.map((b, idx) => {
                   const presentation = getBannerPresentation(b);
-                  const isImageBanner = b?.bannerType === 'image' && Boolean(String(b?.imageUrl || '').trim());
+                  const isImagePoster = b.bannerType === 'image' && Boolean(String(b.imageUrl || '').trim());
 
-                  if (isImageBanner) {
+                  if (isImagePoster) {
                     return (
                       <div
-                        key={slide.id || idx}
+                        key={b.id || idx}
                         style={presentation.style}
                         className="w-full shrink-0 h-44 sm:h-56 md:h-64 relative flex items-center justify-center overflow-hidden"
                       >
@@ -445,27 +367,64 @@ const Home = ({
                     );
                   }
 
+                  const hasCardBackdrop = Boolean(String(b.imageUrl || '').trim());
+                  const gradientLeft = presentation.useDarkText
+                    ? 'linear-gradient(90deg, rgba(253,244,231,0.96) 0%, rgba(253,244,231,0.82) 55%, rgba(253,244,231,0) 100%)'
+                    : 'linear-gradient(90deg, rgba(6,59,26,0.94) 0%, rgba(6,59,26,0.72) 55%, rgba(6,59,26,0) 100%)';
+
                   return (
                     <div
-                      key={slide.id || idx}
+                      key={b.id || idx}
                       style={presentation.style}
-                      className={`w-full shrink-0 h-44 sm:h-56 md:h-64 ${presentation.textClass} p-5 sm:p-7 flex flex-col justify-center items-start space-y-2`}
+                      className={`w-full shrink-0 h-44 sm:h-56 md:h-64 relative overflow-hidden ${presentation.textClass}`}
                     >
-                      {b?.badge && (
-                        <span className="px-3 py-0.5 rounded-full bg-[#84CC16] text-white font-extrabold text-[10px] uppercase tracking-wide">
-                          {b.badge}
-                        </span>
+                      {hasCardBackdrop && (
+                        <>
+                          <img
+                            src={b.imageUrl}
+                            alt={b.title || 'Banner'}
+                            className="w-full h-full object-cover object-right"
+                          />
+                          <div className="absolute inset-0" style={{ background: gradientLeft }} />
+                        </>
                       )}
-                      {b?.title && (
-                        <h2 className="text-xl sm:text-3xl font-black leading-tight max-w-md">
-                          {b.title}
-                        </h2>
-                      )}
-                      {b?.subtitle && (
-                        <p className={`text-xs sm:text-sm font-semibold max-w-md ${presentation.subtitleClass}`}>
-                          {b.subtitle}
-                        </p>
-                      )}
+
+                      <div className="absolute inset-0 p-4 sm:p-7 flex flex-col justify-center items-start max-w-[68%] sm:max-w-[58%] space-y-2 sm:space-y-2.5 z-10">
+                        {b.badge && (
+                          <span className="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-[#84CC16] text-white text-[10px] sm:text-xs font-extrabold tracking-wide shadow-xs">
+                            {b.badge}
+                          </span>
+                        )}
+                        {b.title && (
+                          <h2 className="text-[19px] sm:text-3xl font-black leading-[1.15] tracking-tight">
+                            {b.title}
+                          </h2>
+                        )}
+                        {!hasCardBackdrop && b.subtitle && (
+                          <p className={`text-xs font-semibold line-clamp-2 ${presentation.subtitleClass}`}>
+                            {b.subtitle}
+                          </p>
+                        )}
+                        {hasCardBackdrop && presentation.useDarkText && b.subtitle && (
+                          <p className={`text-xs sm:text-sm font-semibold ${presentation.subtitleClass}`}>
+                            {b.subtitle}
+                          </p>
+                        )}
+                        {b.ctaText && (
+                          <button
+                            type="button"
+                            onClick={scrollToGrid}
+                            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full text-[11px] sm:text-xs font-black shadow-md transition-transform active:scale-95 cursor-pointer ${
+                              presentation.useDarkText
+                                ? 'bg-[#16A34A] hover:bg-[#15803D] text-white'
+                                : 'bg-white hover:bg-[#F2FBF4] text-[#06371B]'
+                            }`}
+                          >
+                            <span>{b.ctaText}</span>
+                            <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
@@ -492,7 +451,7 @@ const Home = ({
         )}
 
         {/* 2. 4-ICON TRUST STRIP (Fast Delivery | Best Quality | Great Offers | Safe Payments) */}
-        {!search.trim() && (
+        {config.showTrustStrip !== false && !search.trim() && (
           <div className="bg-white rounded-2xl border border-[#06371B]/[0.07] shadow-[0_2px_10px_rgba(6,55,27,0.03)] px-2 py-2.5 grid grid-cols-4 gap-1">
             {TRUST_FEATURES.map((feat) => {
               const IconComp = feat.icon;
@@ -636,11 +595,11 @@ const Home = ({
             )}
 
             {/* 4. TODAY'S BEST DEALS + LIVE COUNTDOWN + HORIZONTAL CARDS */}
-            {!search.trim() && bestDealProducts.length > 0 && (
+            {config.showBestDealsSection !== false && !search.trim() && bestDealProducts.length > 0 && (
               <section id="todays-best-deals" className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-[16px] sm:text-lg font-black text-[#0B2917] tracking-tight">
-                    Today&apos;s Best Deals
+                    {config.bestDealsTitle || "Today's Best Deals"}
                   </h3>
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFF1F2] border border-rose-200 text-[#E11D48] text-[10.5px] font-extrabold tabular-nums">
                     <Clock className="w-3 h-3" />
@@ -663,67 +622,78 @@ const Home = ({
               </section>
             )}
 
-            {/* 5. FLASH SALE & BIG SAVINGS BANNERS (Matches Both Screens of Mockup) */}
-            {!search.trim() && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {/* 5. FLASH SALE & BIG SAVINGS BANNERS (Controlled from Admin Panel) */}
+            {(config.showFlashSaleBanner !== false || config.showBigSavingsBanner !== false) && !search.trim() && (
+              <div
+                className={`grid gap-3 ${
+                  config.showFlashSaleBanner !== false && config.showBigSavingsBanner !== false
+                    ? 'grid-cols-1 md:grid-cols-2'
+                    : 'grid-cols-1'
+                }`}
+              >
                 {/* Vibrant Green Flash Sale Banner with Orange % Bag */}
-                <div className="relative rounded-2xl overflow-hidden h-32 sm:h-36 shadow-[0_6px_18px_rgba(22,163,74,0.18)] bg-[#0F7B2D]">
-                  <img
-                    src="/flash-sale-banner.jpg"
-                    alt="Flash Sale"
-                    className="w-full h-full object-cover object-right"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-r from-[#0F7B2D] via-[#0F7B2D]/70 to-transparent" />
-                  <div className="absolute inset-0 p-4 sm:p-5 flex flex-col justify-center items-start space-y-1.5 max-w-[65%]">
-                    <div className="flex items-center gap-1.5 text-white">
-                      <Zap className="w-5 h-5 text-amber-300 fill-amber-300 shrink-0" />
-                      <h4 className="text-lg sm:text-xl font-black italic tracking-tight leading-none">
-                        Flash Sale
-                      </h4>
+                {config.showFlashSaleBanner !== false && (
+                  <div className="relative rounded-2xl overflow-hidden h-32 sm:h-36 shadow-[0_6px_18px_rgba(22,163,74,0.18)] bg-[#0F7B2D]">
+                    <img
+                      src={config.flashSaleImageUrl || '/flash-sale-banner.jpg'}
+                      alt={config.flashSaleTitle || 'Flash Sale'}
+                      className="w-full h-full object-cover object-right"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-r from-[#0F7B2D] via-[#0F7B2D]/70 to-transparent" />
+                    <div className="absolute inset-0 p-4 sm:p-5 flex flex-col justify-center items-start space-y-1.5 max-w-[65%]">
+                      <div className="flex items-center gap-1.5 text-white">
+                        <Zap className="w-5 h-5 text-amber-300 fill-amber-300 shrink-0" />
+                        <h4 className="text-lg sm:text-xl font-black italic tracking-tight leading-none">
+                          {config.flashSaleTitle || 'Flash Sale'}
+                        </h4>
+                      </div>
+                      <p className="text-[11px] sm:text-xs font-semibold text-emerald-100">
+                        {config.flashSaleSubtitle || 'Limited Time Offers'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDealsOnly(true);
+                          setActiveCategory('all');
+                          setTimeout(scrollToGrid, 60);
+                        }}
+                        className="mt-1 inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-white text-[#06371B] text-[11px] font-black shadow-sm cursor-pointer active:scale-95 transition-transform"
+                      >
+                        <span>{config.flashSaleCtaText || 'Shop Now'}</span>
+                        <ArrowRight className="w-3 h-3 stroke-[2.5]" />
+                      </button>
                     </div>
-                    <p className="text-[11px] sm:text-xs font-semibold text-emerald-100">
-                      Limited Time Offers
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDealsOnly(true);
-                        setActiveCategory('all');
-                        setTimeout(scrollToGrid, 60);
-                      }}
-                      className="mt-1 inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-white text-[#06371B] text-[11px] font-black shadow-sm cursor-pointer active:scale-95 transition-transform"
-                    >
-                      <span>Shop Now</span>
-                      <ArrowRight className="w-3 h-3 stroke-[2.5]" />
-                    </button>
                   </div>
-                </div>
+                )}
 
                 {/* Golden Big Savings Daily Needs Banner */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDealsOnly(true);
-                    setActiveCategory('all');
-                    setTimeout(scrollToGrid, 60);
-                  }}
-                  className="relative rounded-2xl overflow-hidden h-32 sm:h-36 shadow-sm bg-gradient-to-r from-[#FFF6D6] via-[#FFE58F] to-[#FBBF24] p-4 sm:p-5 flex items-center justify-between text-left cursor-pointer active:scale-[0.99] transition-transform"
-                >
-                  <div className="space-y-1 max-w-[60%]">
-                    <span className="inline-block px-2 py-0.5 rounded-full bg-[#B45309]/15 text-[#92400E] text-[9.5px] font-black uppercase tracking-wide">
-                      Daily Saver
-                    </span>
-                    <h4 className="text-base sm:text-lg font-black text-[#451A03] leading-tight">
-                      Big Savings on Your Daily Needs
-                    </h4>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-[#F43F5E] to-[#E11D48] text-white flex flex-col items-center justify-center shadow-lg border-2 border-white/80 -rotate-6">
-                      <span className="text-[9px] font-bold uppercase leading-none">Up to</span>
-                      <span className="text-sm sm:text-base font-black leading-tight">50% OFF</span>
+                {config.showBigSavingsBanner !== false && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDealsOnly(true);
+                      setActiveCategory('all');
+                      setTimeout(scrollToGrid, 60);
+                    }}
+                    className="relative rounded-2xl overflow-hidden h-32 sm:h-36 shadow-sm bg-gradient-to-r from-[#FFF6D6] via-[#FFE58F] to-[#FBBF24] p-4 sm:p-5 flex items-center justify-between text-left cursor-pointer active:scale-[0.99] transition-transform"
+                  >
+                    <div className="space-y-1 max-w-[60%]">
+                      <span className="inline-block px-2 py-0.5 rounded-full bg-[#B45309]/15 text-[#92400E] text-[9.5px] font-black uppercase tracking-wide">
+                        {config.bigSavingsBadge || 'Daily Saver'}
+                      </span>
+                      <h4 className="text-base sm:text-lg font-black text-[#451A03] leading-tight">
+                        {config.bigSavingsTitle || 'Big Savings on Your Daily Needs'}
+                      </h4>
                     </div>
-                  </div>
-                </button>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-[#F43F5E] to-[#E11D48] text-white flex flex-col items-center justify-center shadow-lg border-2 border-white/80 -rotate-6 text-center px-1">
+                        <span className="text-[11px] sm:text-xs font-black leading-tight">
+                          {config.bigSavingsDiscountText || 'Up to 50% OFF'}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                )}
               </div>
             )}
 

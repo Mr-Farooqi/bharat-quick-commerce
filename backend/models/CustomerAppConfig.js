@@ -107,12 +107,12 @@ const CustomerAppConfigSchema = new mongoose.Schema(
         },
       ],
     },
-    pageBackground: { type: String, default: '#F4F6FB' },
-    primaryAccent: { type: String, default: '#0c831f' },
+    pageBackground: { type: String, default: '#F8FAF7' },
+    primaryAccent: { type: String, default: '#16A34A' },
     headerSkyMode: {
       type: String,
-      enum: ['auto', 'morning', 'afternoon', 'evening', 'night'],
-      default: 'auto',
+      enum: ['mint', 'auto', 'morning', 'afternoon', 'evening', 'night'],
+      default: 'mint',
     },
     headerSkySchedule: {
       morningStart: { type: String, default: '05:00' },
@@ -121,9 +121,21 @@ const CustomerAppConfigSchema = new mongoose.Schema(
       nightStart: { type: String, default: '20:00' },
     },
 
-    // UI Visibility Controls
+    // UI Visibility & Storefront Promo Sections
     showCategoriesBar: { type: Boolean, default: true },
-    showBestsellersSection: { type: Boolean, default: true },
+    showTrustStrip: { type: Boolean, default: true },
+    showBestDealsSection: { type: Boolean, default: true },
+    bestDealsTitle: { type: String, default: "Today's Best Deals" },
+    showFlashSaleBanner: { type: Boolean, default: true },
+    flashSaleTitle: { type: String, default: 'Flash Sale' },
+    flashSaleSubtitle: { type: String, default: 'Limited Time Offers' },
+    flashSaleCtaText: { type: String, default: 'Shop Now' },
+    flashSaleImageUrl: { type: String, default: '/flash-sale-banner.jpg' },
+    showBigSavingsBanner: { type: Boolean, default: true },
+    bigSavingsBadge: { type: String, default: 'Daily Saver' },
+    bigSavingsTitle: { type: String, default: 'Big Savings on Your Daily Needs' },
+    bigSavingsDiscountText: { type: String, default: 'Up to 50% OFF' },
+    showBestsellersSection: { type: Boolean, default: false },
     bestsellersItems: {
       type: [
         {

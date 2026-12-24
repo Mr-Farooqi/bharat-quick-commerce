@@ -23,7 +23,9 @@ import {
   Megaphone,
   Grid,
   ShoppingBag,
-  Compass
+  Compass,
+  Zap,
+  Upload
 } from 'lucide-react';
 import {
   DEFAULT_SKY_SCHEDULE,
@@ -278,17 +280,18 @@ const CustomerControl = () => {
     setPreviewBannerIdx(bannersList.length);
   };
 
-  const handlePosterUpload = (index, file) => {
+  const handlePosterUpload = (index, file, keepCardMode = false) => {
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       setFeedback({ type: 'error', text: 'Please select a valid image file (PNG, JPG, WebP, GIF).' });
       return;
     }
+    const targetBannerType = keepCardMode ? 'card' : 'image';
     const reader = new FileReader();
     reader.onload = () => {
       const rawDataUrl = reader.result;
       if (file.type === 'image/gif') {
-        updateBannerAt(index, { bannerType: 'image', imageUrl: String(rawDataUrl || '') });
+        updateBannerAt(index, { bannerType: targetBannerType, imageUrl: String(rawDataUrl || '') });
         return;
       }
       const img = new Image();
@@ -305,21 +308,116 @@ const CustomerControl = () => {
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          updateBannerAt(index, { bannerType: 'image', imageUrl: String(rawDataUrl || '') });
+          updateBannerAt(index, { bannerType: targetBannerType, imageUrl: String(rawDataUrl || '') });
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
         const compressed = canvas.toDataURL('image/jpeg', 0.86);
         updateBannerAt(index, {
-          bannerType: 'image',
+          bannerType: targetBannerType,
           imageUrl: compressed,
           title: bannersList[index]?.title || file.name.replace(/\.[^/.]+$/, ''),
         });
       };
       img.onerror = () => {
-        updateBannerAt(index, { bannerType: 'image', imageUrl: String(rawDataUrl || '') });
+        updateBannerAt(index, { bannerType: targetBannerType, imageUrl: String(rawDataUrl || '') });
       };
       img.src = String(rawDataUrl || '');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const applyMockupBannerDefaults = () => {
+    const heroSlide1 = {
+      id: 'banner-1',
+      active: true,
+      bannerType: 'card',
+      imageUrl: '/hero-emerald-banner.jpg',
+      imageFit: 'cover',
+      theme: 'custom',
+      customBgColor: '#063B1A',
+      customBgColorEnd: '#18863C',
+      bgOpacity: 100,
+      customTextColor: 'light',
+      badge: 'Daily Essentials',
+      title: 'Fresh Groceries in 10–30 Minutes',
+      subtitle: 'Dispatched from verified partner stores within 5 km of your location.',
+      stat1Value: '10',
+      stat1Label: 'Minutes avg',
+      stat2Value: '0₹',
+      stat2Label: 'Free delivery > ₹199',
+      showStats: false,
+      ctaText: 'Shop Now',
+    };
+    const heroSlide2 = {
+      id: 'banner-2',
+      active: true,
+      bannerType: 'card',
+      imageUrl: '/veggie-cream-banner.jpg',
+      imageFit: 'cover',
+      theme: 'custom',
+      customBgColor: '#FDF4E7',
+      customBgColorEnd: '#FDE9D1',
+      bgOpacity: 100,
+      customTextColor: 'dark',
+      badge: 'Farm Fresh',
+      title: 'Fresh Fruits & Vegetables',
+      subtitle: 'Farm Fresh at Your Doorstep',
+      stat1Value: '',
+      stat1Label: '',
+      stat2Value: '',
+      stat2Label: '',
+      showStats: false,
+      ctaText: 'Shop Now',
+    };
+    setBanners([heroSlide1, heroSlide2]);
+    setExpandedBannerId('banner-1');
+    setPreviewBannerIdx(0);
+    setConfig((prev) => ({
+      ...prev,
+      showFlashSaleBanner: true,
+      flashSaleTitle: 'Flash Sale',
+      flashSaleSubtitle: 'Limited Time Offers',
+      flashSaleCtaText: 'Shop Now',
+      flashSaleImageUrl: '/flash-sale-banner.jpg',
+      showBigSavingsBanner: true,
+      bigSavingsBadge: 'Daily Saver',
+      bigSavingsTitle: 'Big Savings on Your Daily Needs',
+      bigSavingsDiscountText: 'Up to 50% OFF',
+      showTrustStrip: true,
+      showBestDealsSection: true,
+      bestDealsTitle: "Today's Best Deals",
+      headerSkyMode: 'mint',
+    }));
+    setFeedback({
+      type: 'success',
+      text: 'Loaded BharatBasket Mockup banners & sections! Click "Save Changes" to publish live.',
+    });
+  };
+
+  const handleFlashSaleUpload = (file) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const MAX_WIDTH = 1200;
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (w > MAX_WIDTH) {
+          h = Math.round((h * MAX_WIDTH) / w);
+          w = MAX_WIDTH;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, w, h);
+          updateField('flashSaleImageUrl', canvas.toDataURL('image/jpeg', 0.86));
+        }
+      };
+      img.src = String(reader.result || '');
     };
     reader.readAsDataURL(file);
   };
@@ -733,10 +831,11 @@ const CustomerControl = () => {
           <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-5">
             <div>
               <label className="text-xs font-black text-slate-800 uppercase tracking-wider block mb-2.5">
-                Sky Theme Mode (Auto or Force Preview)
+                Header Theme Mode (Mockup Mint, Auto Clock, or Force Sky)
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
                 {[
+                  { id: 'mint', label: '🌿 Mint (Mockup)' },
                   { id: 'auto', label: 'Auto (By Clock)' },
                   { id: 'morning', label: '🌅 Morning (Yellow)' },
                   { id: 'afternoon', label: '☀️ Afternoon (Orange)' },
@@ -748,7 +847,7 @@ const CustomerControl = () => {
                     type="button"
                     onClick={() => updateField('headerSkyMode', sky.id)}
                     className={`px-3 py-2.5 rounded-xl border text-xs font-extrabold transition-all cursor-pointer ${
-                      (config.headerSkyMode || 'auto') === sky.id
+                      (config.headerSkyMode || 'mint') === sky.id
                         ? 'bg-slate-900 text-amber-400 border-slate-900 shadow-sm'
                         : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                     }`}
@@ -882,11 +981,28 @@ const CustomerControl = () => {
                 ) : (
                   <div
                     style={previewPresentation.style}
-                    className={`${previewPresentation.textClass} p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4`}
+                    className={`relative overflow-hidden min-h-[168px] ${previewPresentation.textClass} p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4`}
                   >
-                    <div className="space-y-1.5 max-w-lg">
+                    {previewBanner.imageUrl && (
+                      <>
+                        <img
+                          src={previewBanner.imageUrl}
+                          alt={previewBanner.title || 'Hero Artwork'}
+                          className="absolute inset-0 w-full h-full object-cover object-right pointer-events-none"
+                        />
+                        <div
+                          className="absolute inset-0 pointer-events-none"
+                          style={{
+                            background: previewPresentation.useDarkText
+                              ? 'linear-gradient(90deg, rgba(253,244,231,0.96) 0%, rgba(253,244,231,0.82) 55%, rgba(253,244,231,0) 100%)'
+                              : 'linear-gradient(90deg, rgba(6,59,26,0.94) 0%, rgba(6,59,26,0.72) 55%, rgba(6,59,26,0) 100%)',
+                          }}
+                        />
+                      </>
+                    )}
+                    <div className="relative z-10 space-y-1.5 max-w-md">
                       {previewBanner.badge && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-slate-950/90 text-yellow-300 text-[10px] font-extrabold uppercase inline-block">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#84CC16] text-white text-[10px] font-extrabold uppercase inline-block">
                           {previewBanner.badge}
                         </span>
                       )}
@@ -899,15 +1015,15 @@ const CustomerControl = () => {
                         </p>
                       )}
                       {previewBanner.ctaText && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/95 text-slate-950 text-[10px] font-black uppercase">
+                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white text-[#06371B] text-[10px] font-black shadow-xs">
                           <span>{previewBanner.ctaText}</span>
                           <ArrowRight className="w-3 h-3" />
                         </span>
                       )}
                     </div>
 
-                    {previewBanner.showStats !== false && (
-                      <div className="flex items-center gap-2.5 shrink-0">
+                    {!previewBanner.imageUrl && previewBanner.showStats !== false && (
+                      <div className="relative z-10 flex items-center gap-2.5 shrink-0">
                         {(previewBanner.stat1Value || previewBanner.stat1Label) && (
                           <div className="px-3.5 py-2 rounded-xl bg-white/90 text-slate-900 text-center">
                             <div className="text-lg font-black">{previewBanner.stat1Value}</div>
@@ -975,6 +1091,14 @@ const CustomerControl = () => {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                onClick={applyMockupBannerDefaults}
+                className="px-3.5 py-2 rounded-xl bg-[#E9F9EC] hover:bg-emerald-100 text-[#06371B] border border-emerald-300 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-2xs cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4 text-emerald-700" />
+                <span>Load Mockup Banners</span>
+              </button>
+              <button
+                type="button"
                 onClick={addNewBanner}
                 className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
               >
@@ -1010,7 +1134,7 @@ const CustomerControl = () => {
                   onMove={(dir) => moveBanner(idx, dir)}
                   onDuplicate={() => duplicateBanner(idx)}
                   onRemove={() => removeBanner(idx)}
-                  onUploadPoster={(file) => handlePosterUpload(idx, file)}
+                  onUploadPoster={(file, keepCardMode) => handlePosterUpload(idx, file, keepCardMode)}
                   posterDims={posterDims[keyId]}
                   onImageLoadDims={(w, h) =>
                     setPosterDims((prev) =>
@@ -1022,6 +1146,166 @@ const CustomerControl = () => {
                 />
               );
             })}
+          </div>
+
+          {/* Lower Promo Cards Studio: Flash Sale & Big Savings */}
+          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-5">
+            <div>
+              <h3 className="text-sm font-black text-slate-900">
+                Promo Strip Banners (Flash Sale &amp; Big Savings)
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Customize the two highlight banners shown below Today&apos;s Best Deals on Customer App.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {/* Flash Sale Card Editor */}
+              <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/30 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Zap className="w-4 h-4 text-emerald-700" />
+                    <span className="text-xs font-black text-slate-900 uppercase">
+                      Flash Sale Banner
+                    </span>
+                  </div>
+                  <label className="inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={config.showFlashSaleBanner !== false}
+                      onChange={(e) => updateField('showFlashSaleBanner', e.target.checked)}
+                      className="w-4 h-4 accent-emerald-600"
+                    />
+                    <span>Show</span>
+                  </label>
+                </div>
+
+                <div className="relative rounded-xl overflow-hidden h-28 bg-[#0F7B2D]">
+                  <img
+                    src={config.flashSaleImageUrl || '/flash-sale-banner.jpg'}
+                    alt="Flash Sale Preview"
+                    className="w-full h-full object-cover object-right"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-r from-[#0F7B2D] via-[#0F7B2D]/70 to-transparent" />
+                  <div className="absolute inset-0 p-3.5 flex flex-col justify-center items-start space-y-1 max-w-[65%]">
+                    <div className="flex items-center gap-1 text-white font-black text-sm italic">
+                      <Zap className="w-4 h-4 text-amber-300 fill-amber-300" />
+                      <span>{config.flashSaleTitle || 'Flash Sale'}</span>
+                    </div>
+                    <p className="text-[11px] text-emerald-100 font-semibold">
+                      {config.flashSaleSubtitle || 'Limited Time Offers'}
+                    </p>
+                    <span className="px-2.5 py-0.5 rounded-full bg-white text-[#06371B] text-[10px] font-black">
+                      {config.flashSaleCtaText || 'Shop Now'} →
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input
+                    type="text"
+                    value={config.flashSaleTitle ?? 'Flash Sale'}
+                    onChange={(e) => updateField('flashSaleTitle', e.target.value)}
+                    placeholder="Title (Flash Sale)"
+                    className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold"
+                  />
+                  <input
+                    type="text"
+                    value={config.flashSaleCtaText ?? 'Shop Now'}
+                    onChange={(e) => updateField('flashSaleCtaText', e.target.value)}
+                    placeholder="Button Text"
+                    className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold"
+                  />
+                  <input
+                    type="text"
+                    value={config.flashSaleSubtitle ?? 'Limited Time Offers'}
+                    onChange={(e) => updateField('flashSaleSubtitle', e.target.value)}
+                    placeholder="Subtitle"
+                    className="sm:col-span-2 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <label className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Upload Flash Graphic</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handleFlashSaleUpload(f);
+                        e.target.value = '';
+                      }}
+                      className="hidden"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => updateField('flashSaleImageUrl', '/flash-sale-banner.jpg')}
+                    className="text-[11px] font-bold text-slate-600 hover:underline cursor-pointer"
+                  >
+                    Use Default Bag
+                  </button>
+                </div>
+              </div>
+
+              {/* Big Savings Card Editor */}
+              <div className="rounded-2xl border border-amber-200/90 bg-amber-50/40 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-black text-slate-900 uppercase">
+                    Big Savings Banner
+                  </span>
+                  <label className="inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={config.showBigSavingsBanner !== false}
+                      onChange={(e) => updateField('showBigSavingsBanner', e.target.checked)}
+                      className="w-4 h-4 accent-emerald-600"
+                    />
+                    <span>Show</span>
+                  </label>
+                </div>
+
+                <div className="rounded-xl h-28 bg-gradient-to-r from-[#FFF6D6] via-[#FFE58F] to-[#FBBF24] p-3.5 flex items-center justify-between">
+                  <div className="space-y-1 max-w-[60%]">
+                    <span className="px-2 py-0.5 rounded-full bg-[#B45309]/15 text-[#92400E] text-[9px] font-black uppercase">
+                      {config.bigSavingsBadge || 'Daily Saver'}
+                    </span>
+                    <h4 className="text-sm font-black text-[#451A03] leading-tight">
+                      {config.bigSavingsTitle || 'Big Savings on Your Daily Needs'}
+                    </h4>
+                  </div>
+                  <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#F43F5E] to-[#E11D48] text-white flex items-center justify-center text-center px-1 text-[10px] font-black -rotate-6 shadow border-2 border-white">
+                    {config.bigSavingsDiscountText || 'Up to 50% OFF'}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input
+                    type="text"
+                    value={config.bigSavingsBadge ?? 'Daily Saver'}
+                    onChange={(e) => updateField('bigSavingsBadge', e.target.value)}
+                    placeholder="Top Pill (Daily Saver)"
+                    className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold"
+                  />
+                  <input
+                    type="text"
+                    value={config.bigSavingsDiscountText ?? 'Up to 50% OFF'}
+                    onChange={(e) => updateField('bigSavingsDiscountText', e.target.value)}
+                    placeholder="Discount Pill (Up to 50% OFF)"
+                    className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold"
+                  />
+                  <input
+                    type="text"
+                    value={config.bigSavingsTitle ?? 'Big Savings on Your Daily Needs'}
+                    onChange={(e) => updateField('bigSavingsTitle', e.target.value)}
+                    placeholder="Headline"
+                    className="sm:col-span-2 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold"
+                  />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -1287,14 +1571,34 @@ const CustomerControl = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {[
                 {
-                  key: 'showBestsellersSection',
-                  title: 'Show Bestsellers Grid',
-                  desc: 'Blinkit-style 4-image multi-category Bestsellers cards.',
+                  key: 'showTrustStrip',
+                  title: 'Show 4-Icon Trust Strip',
+                  desc: 'Fast Delivery, Best Quality, Great Offers & Safe Payments.',
+                },
+                {
+                  key: 'showBestDealsSection',
+                  title: "Show Today's Best Deals",
+                  desc: 'Countdown timer deals carousel below Shop by Category.',
+                },
+                {
+                  key: 'showFlashSaleBanner',
+                  title: 'Show Flash Sale Banner',
+                  desc: 'Vibrant green Flash Sale banner with orange % bag.',
+                },
+                {
+                  key: 'showBigSavingsBanner',
+                  title: 'Show Big Savings Banner',
+                  desc: 'Golden "Big Savings on Your Daily Needs" promotional banner.',
                 },
                 {
                   key: 'showCategoriesBar',
-                  title: 'Show Categories Bar',
-                  desc: 'Transparent horizontal category strip below header.',
+                  title: 'Show Shop by Category (4×2 Grid)',
+                  desc: 'Visual category tile showcase below trust badges.',
+                },
+                {
+                  key: 'showBestsellersSection',
+                  title: 'Show Legacy Bestsellers Grid',
+                  desc: 'Optional 4-image multi-category showcase cards.',
                 },
                 {
                   key: 'showStoreSelector',

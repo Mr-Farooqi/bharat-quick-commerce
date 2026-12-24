@@ -37,6 +37,11 @@ export const SKY_SLOTS = [
 ];
 
 export const SKY_VISUALS = {
+  mint: {
+    label: 'BharatBasket Mint (Default Mockup)',
+    gradient: 'linear-gradient(180deg, #E3F9E7 0%, #EFFCF2 65%, #F8FAF7 100%)',
+    text: 'text-slate-950',
+  },
   morning: {
     label: 'Morning Sky',
     gradient: 'linear-gradient(180deg, #EAB308 0%, #FACC15 55%, #FEF08A 100%)',
@@ -68,6 +73,8 @@ export const BANNER_THEMES = [
 ];
 
 export const PALETTE_SWATCHES = [
+  { hex: '#063B1A', end: '#18863C', name: 'Hero Emerald' },
+  { hex: '#FDF4E7', end: '#FDE9D1', name: 'Warm Cream' },
   { hex: '#ef4444', end: '#f97316', name: 'Red Flame' },
   { hex: '#f97316', end: '#facc15', name: 'Sunset Orange' },
   { hex: '#f59e0b', end: '#fde047', name: 'Golden Yellow' },
@@ -178,6 +185,7 @@ export function getBannerPresentation(banner) {
 
   return {
     style: { background },
+    useDarkText,
     textClass: useDarkText ? 'text-slate-950' : 'text-white',
     subtitleClass: useDarkText ? 'text-slate-800/90' : 'text-white/90',
   };
