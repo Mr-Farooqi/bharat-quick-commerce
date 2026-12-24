@@ -189,16 +189,23 @@ const CartDrawer = ({ onProceedToCheckout, onOpenLogin }) => {
           {itemsList.length > 0 && (
             <div className="p-4 bg-white border-t border-[#06371B]/10 shadow-lg">
               <button
+                type="button"
                 onClick={handleProceed}
                 disabled={minOrderAmount > 0 && subtotal < minOrderAmount}
-                className="w-full py-3.5 bg-gradient-to-r from-[#06371B] via-[#0B4D26] to-[#0E5E2F] hover:brightness-110 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-[#06371B]/25 flex items-center justify-between px-6 transition-all transform active:scale-[0.98] cursor-pointer"
+                className="w-full py-3.5 bg-gradient-to-r from-[#06371B] via-[#0B4D26] to-[#0E5E2F] hover:brightness-110 disabled:from-slate-300 disabled:via-slate-300 disabled:to-slate-400 disabled:text-slate-600 disabled:shadow-none disabled:cursor-not-allowed text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-[#06371B]/25 flex items-center justify-between px-6 transition-all transform active:scale-[0.98] cursor-pointer"
               >
                 <div className="text-left">
                   <span className="text-[10px] font-bold text-[#D9F99D] block uppercase">Total to Pay</span>
                   <span className="text-base font-black text-white">₹{totalAmount}</span>
                 </div>
                 <div className="flex items-center gap-1.5 font-black text-[#D9F99D]">
-                  <span>{user ? 'Proceed to Checkout' : 'Login to Checkout'}</span>
+                  <span>
+                    {minOrderAmount > 0 && subtotal < minOrderAmount
+                      ? `Min ₹${minOrderAmount} Required`
+                      : user
+                        ? 'Proceed to Checkout'
+                        : 'Login to Checkout'}
+                  </span>
                   <ArrowRight className="w-4 h-4" />
                 </div>
               </button>

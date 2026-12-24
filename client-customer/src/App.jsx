@@ -381,8 +381,14 @@ const CustomerAppContent = () => {
               if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }, 60);
           }}
-          onOpenOrders={() => setCurrentView('orders')}
-          onOpenProfile={() => setCurrentView('profile')}
+          onOpenOrders={() => {
+            setCurrentView('orders');
+            window.scrollTo({ top: 0 });
+          }}
+          onOpenProfile={() => {
+            setCurrentView('profile');
+            window.scrollTo({ top: 0 });
+          }}
           onOpenLogin={() => setShowLoginModal(true)}
           showCategoriesSheet={showCategoriesSheet}
           setShowCategoriesSheet={setShowCategoriesSheet}

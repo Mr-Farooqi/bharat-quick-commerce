@@ -88,7 +88,15 @@ const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
   };
 
   const handlePlaceOrder = async () => {
-    if (!activeShop?._id) return;
+    const resolvedShopId = activeShop?._id || itemsList?.[0]?.shopId;
+    if (!itemsList || itemsList.length === 0) {
+      setError('Your cart is empty. Please add items before placing an order.');
+      return;
+    }
+    if (!resolvedShopId) {
+      setError('Store information is missing for your cart. Please clear cart and re-add items.');
+      return;
+    }
     setError('');
     setSubmitting(true);
 
@@ -99,21 +107,26 @@ const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
         city: location.city || 'New Delhi',
         pincode: location.pincode,
       };
+      const resolvedFullAddress =
+        String(chosenAddr.fullAddress || location?.fullAddress || location?.title || '').trim() ||
+        'Local Delivery Address';
+      const resolvedPaymentMethod =
+        (paymentMethod === 'ONLINE' && onlineEnabled) || !codEnabled ? 'ONLINE' : 'COD';
 
       const payload = {
-        shopId: activeShop._id,
+        shopId: resolvedShopId,
         items: itemsList.map((i) => ({
           productId: i.productId,
           quantity: i.quantity,
         })),
         deliveryAddress: {
-          label: chosenAddr.label,
-          fullAddress: chosenAddr.fullAddress,
+          label: chosenAddr.label || 'Home',
+          fullAddress: resolvedFullAddress,
           city: chosenAddr.city || 'Delhi',
           pincode: chosenAddr.pincode || '110001',
           contactPhone: user?.phone || '9876543210',
         },
-        paymentMethod: paymentMethod,
+        paymentMethod: resolvedPaymentMethod,
         useWallet: Boolean(useWallet && maxApplicableWallet > 0),
         useFreeDelivery: Boolean(useFreeDelivery && canUseFreeDelivery),
       };
@@ -143,24 +156,27 @@ const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-      <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-slate-200 overflow-hidden relative">
+      <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[92dvh] flex flex-col p-4 sm:p-6 shadow-2xl border border-slate-200 overflow-hidden relative my-auto">
         <button
+          type="button"
           onClick={onClose}
-          className="absolute right-5 top-5 p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-800 transition-colors"
+          className="absolute right-4 top-4 sm:right-5 sm:top-5 p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-800 transition-colors cursor-pointer z-10"
         >
           <X className="w-5 h-5" />
         </button>
 
-        <h3 className="text-lg font-black text-slate-900 tracking-tight">Checkout & Instant Delivery</h3>
-        <p className="text-xs text-slate-500 mt-0.5">Delivered to your door in 10-15 minutes</p>
+        <div className="shrink-0 pr-8">
+          <h3 className="text-lg font-black text-slate-900 tracking-tight">Checkout & Instant Delivery</h3>
+          <p className="text-xs text-slate-500 mt-0.5">Delivered to your door in 10-15 minutes</p>
 
-        {error && (
-          <div className="mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
-            {error}
-          </div>
-        )}
+          {error && (
+            <div className="mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+              {error}
+            </div>
+          )}
+        </div>
 
-        <div className="mt-5 space-y-5 text-xs">
+        <div className="mt-4 space-y-5 text-xs flex-1 overflow-y-auto pr-0.5">
           {/* Section 1: Delivery Address */}
           <div>
             <div className="flex items-center justify-between mb-2">
@@ -371,11 +387,12 @@ const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
         </div>
 
         {/* Place Order CTA */}
-        <div className="mt-6 pt-4 border-t border-[#06371B]/10">
+        <div className="shrink-0 mt-4 pt-3.5 border-t border-[#06371B]/10 bg-white">
           <button
+            type="button"
             onClick={handlePlaceOrder}
             disabled={submitting}
-            className="w-full py-3.5 bg-gradient-to-r from-[#06371B] via-[#0B4D26] to-[#0E5E2F] hover:brightness-110 text-[#D9F99D] font-black text-sm rounded-2xl shadow-[0_8px_24px_rgba(6,55,27,0.28)] flex items-center justify-center gap-2 transition-all transform active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+            className="w-full py-3.5 bg-gradient-to-r from-[#06371B] via-[#0B4D26] to-[#0E5E2F] hover:brightness-110 text-[#D9F99D] font-black text-sm rounded-2xl shadow-[0_8px_24px_rgba(6,55,27,0.28)] flex items-center justify-center gap-2 transition-all transform active:scale-[0.98] disabled:opacity-50 cursor-pointer touch-manipulation"
           >
             {submitting ? (
               <span className="inline-block w-5 h-5 border-2 border-[#D9F99D] border-t-transparent rounded-full animate-spin" />
