@@ -59,6 +59,19 @@ const UserSchema = new mongoose.Schema({
     type: Boolean,
     default: true,
   },
+  loginOtpHash: {
+    type: String,
+    select: false,
+  },
+  loginOtpExpires: {
+    type: Date,
+    select: false,
+  },
+  loginOtpAttempts: {
+    type: Number,
+    default: 0,
+    select: false,
+  },
 }, { timestamps: true });
 
 // Hash password before saving

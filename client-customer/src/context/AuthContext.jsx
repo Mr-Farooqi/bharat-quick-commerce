@@ -114,6 +114,31 @@ export const AuthProvider = ({ children }) => {
     return res.data;
   };
 
+  const completeAuthSession = (data) => {
+    if (data?.success && data?.token && data?.user) {
+      setToken(data.token);
+      setUser(data.user);
+      localStorage.setItem('blinkit_customer_token', data.token);
+      localStorage.setItem('blinkit_customer_user', JSON.stringify(data.user));
+    }
+    return data;
+  };
+
+  const requestCustomerEmailOtp = async (phone) => {
+    const res = await api.post('/auth/customer-otp/request', { phone });
+    return res.data;
+  };
+
+  const requestCustomerSignupEmailOtp = async ({ phone, name, email }) => {
+    const res = await api.post('/auth/customer-otp/register-request', { phone, name, email });
+    return res.data;
+  };
+
+  const verifyCustomerEmailOtp = async ({ phone, otp }) => {
+    const res = await api.post('/auth/customer-otp/verify', { phone, otp });
+    return completeAuthSession(res.data);
+  };
+
   const logout = () => {
     setToken(null);
     setUser(null);
@@ -122,7 +147,22 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, login, register, updateProfile, addAddress, deleteAddress, logout, loading }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        login,
+        register,
+        requestCustomerEmailOtp,
+        requestCustomerSignupEmailOtp,
+        verifyCustomerEmailOtp,
+        updateProfile,
+        addAddress,
+        deleteAddress,
+        logout,
+        loading,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

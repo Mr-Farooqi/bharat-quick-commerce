@@ -1,6 +1,44 @@
+const crypto = require('crypto');
 const User = require('../models/User');
 const Shop = require('../models/Shop');
+const OtpVerification = require('../models/OtpVerification');
 const generateToken = require('../utils/generateToken');
+const { sendOtpEmail } = require('../utils/sendOtpEmail');
+
+const OTP_SECRET = process.env.JWT_SECRET || 'super_secret_jwt_key_blinkit_production_2026_secure';
+
+function normalizePhoneLast10(rawPhone) {
+  const digits = String(rawPhone || '').replace(/\D/g, '');
+  if (digits.length < 10) return '';
+  return digits.slice(-10);
+}
+
+function buildPhoneRegex(last10) {
+  return new RegExp(`${last10.split('').join('\\D*')}$`);
+}
+
+function maskEmail(email) {
+  const parts = String(email || '').trim().split('@');
+  if (parts.length !== 2) return '***';
+  const [local, domain] = parts;
+  if (local.length <= 2) return `${local[0] || '*'}*@${domain}`;
+  return `${local.slice(0, 2)}${'*'.repeat(Math.min(5, local.length - 2))}${local.slice(-1)}@${domain}`;
+}
+
+function maskPhone(last10) {
+  return `+91 ${last10.slice(0, 2)}******${last10.slice(-2)}`;
+}
+
+function hashOtp(scopeKey, otp) {
+  return crypto
+    .createHash('sha256')
+    .update(`${String(scopeKey)}:${String(otp)}:${OTP_SECRET}`)
+    .digest('hex');
+}
+
+function generateSixDigitOtp() {
+  return String(crypto.randomInt(100000, 1000000));
+}
 
 // @desc    Register a new user (Customer or Seller)
 // @route   POST /api/auth/register
@@ -18,11 +56,13 @@ exports.register = async (req, res, next) => {
     // Restrict direct admin creation via public register endpoint
     const userRole = (role === 'admin') ? 'customer' : (role || 'customer');
 
+    const cleanPhone = normalizePhoneLast10(phone) || String(phone || '').trim();
+
     const user = await User.create({
       name,
       email,
       password,
-      phone,
+      phone: cleanPhone,
       role: userRole,
     });
 
@@ -241,6 +281,310 @@ exports.deleteAddress = async (req, res, next) => {
       success: true,
       addresses: user.addresses,
       message: 'Address removed successfully',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Step 1: Look up Customer by mobile number & send 6-digit OTP to their registered email
+// @route   POST /api/auth/customer-otp/request
+// @access  Public
+exports.requestCustomerEmailOtp = async (req, res, next) => {
+  try {
+    const last10 = normalizePhoneLast10(req.body?.phone);
+    if (!last10) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid 10-digit mobile number.',
+      });
+    }
+
+    const user = await User.findOne({
+      role: 'customer',
+      phone: { $regex: buildPhoneRegex(last10) },
+    }).select('+loginOtpHash +loginOtpExpires +loginOtpAttempts');
+
+    if (!user) {
+      return res.json({
+        success: true,
+        needsRegistration: true,
+        phone: last10,
+        maskedPhone: maskPhone(last10),
+        message: 'New mobile number. Please enter your name and email to receive OTP.',
+      });
+    }
+
+    if (user.isActive === false) {
+      return res.status(403).json({
+        success: false,
+        message: 'Your account has been blocked by Admin. Please contact support.',
+      });
+    }
+
+    if (!user.email) {
+      return res.status(400).json({
+        success: false,
+        message: 'No email address linked to this mobile number.',
+      });
+    }
+
+    const otp = generateSixDigitOtp();
+    user.loginOtpHash = hashOtp(last10, otp);
+    user.loginOtpExpires = new Date(Date.now() + 10 * 60 * 1000);
+    user.loginOtpAttempts = 0;
+    await user.save({ validateBeforeSave: false });
+
+    const maskedPhone = maskPhone(last10);
+    const mailResult = await sendOtpEmail({
+      to: user.email,
+      name: user.name,
+      otp,
+      maskedPhone,
+    });
+
+    if (!mailResult.sent) {
+      return res.status(503).json({
+        success: false,
+        needsEmailConfig: true,
+        message:
+          'Email OTP service is not configured on the server yet. Please configure GMAIL_USER & GMAIL_APP_PASSWORD or RESEND_API_KEY in server .env.',
+      });
+    }
+
+    res.json({
+      success: true,
+      needsRegistration: false,
+      phone: last10,
+      maskedPhone,
+      maskedEmail: maskEmail(user.email),
+      message: `6-digit OTP sent to ${maskEmail(user.email)}`,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Step 1B (New Customer): Save Name + Email with mobile number & send 6-digit OTP to Email
+// @route   POST /api/auth/customer-otp/register-request
+// @access  Public
+exports.requestCustomerSignupEmailOtp = async (req, res, next) => {
+  try {
+    const last10 = normalizePhoneLast10(req.body?.phone);
+    const cleanName = String(req.body?.name || '').trim();
+    const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
+
+    if (!last10) {
+      return res.status(400).json({ success: false, message: 'Valid 10-digit mobile number is required.' });
+    }
+    if (!cleanName || cleanName.length < 2) {
+      return res.status(400).json({ success: false, message: 'Please enter your full name.' });
+    }
+    if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
+    }
+
+    const existingByEmail = await User.findOne({ email: cleanEmail });
+    if (existingByEmail) {
+      if (existingByEmail.role !== 'customer') {
+        return res.status(400).json({
+          success: false,
+          message: `This email is already registered as a ${existingByEmail.role}.`,
+        });
+      }
+      if (existingByEmail.isActive === false) {
+        return res.status(403).json({
+          success: false,
+          message: 'This account has been blocked by Admin.',
+        });
+      }
+      const existingLast10 = normalizePhoneLast10(existingByEmail.phone);
+      if (existingLast10 && existingLast10 !== last10) {
+        return res.status(400).json({
+          success: false,
+          message: `This email is already linked to mobile ${maskPhone(existingLast10)}. Please login with that number.`,
+        });
+      }
+
+      // Same customer without saved phone or matching phone -> link & send OTP
+      const otp = generateSixDigitOtp();
+      existingByEmail.name = cleanName || existingByEmail.name;
+      existingByEmail.phone = last10;
+      existingByEmail.loginOtpHash = hashOtp(last10, otp);
+      existingByEmail.loginOtpExpires = new Date(Date.now() + 10 * 60 * 1000);
+      existingByEmail.loginOtpAttempts = 0;
+      await existingByEmail.save({ validateBeforeSave: false });
+
+      const mailResult = await sendOtpEmail({
+        to: existingByEmail.email,
+        name: existingByEmail.name,
+        otp,
+        maskedPhone: maskPhone(last10),
+      });
+      if (!mailResult.sent) {
+        return res.status(503).json({
+          success: false,
+          needsEmailConfig: true,
+          message:
+            'Email OTP service is not configured on the server yet. Please configure GMAIL_USER & GMAIL_APP_PASSWORD or RESEND_API_KEY in server .env.',
+        });
+      }
+
+      return res.json({
+        success: true,
+        phone: last10,
+        maskedPhone: maskPhone(last10),
+        maskedEmail: maskEmail(existingByEmail.email),
+        message: `6-digit OTP sent to ${maskEmail(existingByEmail.email)}`,
+      });
+    }
+
+    const otp = generateSixDigitOtp();
+    await OtpVerification.findOneAndUpdate(
+      { phone: last10 },
+      {
+        phone: last10,
+        name: cleanName,
+        email: cleanEmail,
+        otpHash: hashOtp(last10, otp),
+        attempts: 0,
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      },
+      { upsert: true, new: true }
+    );
+
+    const mailResult = await sendOtpEmail({
+      to: cleanEmail,
+      name: cleanName,
+      otp,
+      maskedPhone: maskPhone(last10),
+    });
+
+    if (!mailResult.sent) {
+      return res.status(503).json({
+        success: false,
+        needsEmailConfig: true,
+        message:
+          'Email OTP service is not configured on the server yet. Please configure GMAIL_USER & GMAIL_APP_PASSWORD or RESEND_API_KEY in server .env.',
+      });
+    }
+
+    res.json({
+      success: true,
+      phone: last10,
+      maskedPhone: maskPhone(last10),
+      maskedEmail: maskEmail(cleanEmail),
+      message: `6-digit OTP sent to ${maskEmail(cleanEmail)}`,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Step 2: Verify 6-digit Email OTP and log in Customer
+// @route   POST /api/auth/customer-otp/verify
+// @access  Public
+exports.verifyCustomerEmailOtp = async (req, res, next) => {
+  try {
+    const last10 = normalizePhoneLast10(req.body?.phone);
+    const otp = String(req.body?.otp || '').replace(/\D/g, '');
+
+    if (!last10 || otp.length !== 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter the 6-digit OTP sent to your email.',
+      });
+    }
+
+    const expectedHash = hashOtp(last10, otp);
+    let user = await User.findOne({
+      role: 'customer',
+      phone: { $regex: buildPhoneRegex(last10) },
+    }).select('+loginOtpHash +loginOtpExpires +loginOtpAttempts');
+
+    if (user) {
+      if (user.isActive === false) {
+        return res.status(403).json({
+          success: false,
+          message: 'Your account has been blocked by Admin. Please contact support.',
+        });
+      }
+      if (!user.loginOtpHash || !user.loginOtpExpires || user.loginOtpExpires.getTime() < Date.now()) {
+        return res.status(400).json({
+          success: false,
+          message: 'OTP expired or not requested. Please tap Resend OTP.',
+        });
+      }
+      if ((user.loginOtpAttempts || 0) >= 5) {
+        user.loginOtpHash = undefined;
+        user.loginOtpExpires = undefined;
+        await user.save({ validateBeforeSave: false });
+        return res.status(429).json({
+          success: false,
+          message: 'Too many invalid attempts. Please request a new OTP.',
+        });
+      }
+      if (user.loginOtpHash !== expectedHash) {
+        user.loginOtpAttempts = (user.loginOtpAttempts || 0) + 1;
+        await user.save({ validateBeforeSave: false });
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid OTP code. Please check your email and try again.',
+        });
+      }
+
+      user.loginOtpHash = undefined;
+      user.loginOtpExpires = undefined;
+      user.loginOtpAttempts = 0;
+      await user.save({ validateBeforeSave: false });
+    } else {
+      const pending = await OtpVerification.findOne({ phone: last10 });
+      if (!pending || pending.expiresAt.getTime() < Date.now()) {
+        return res.status(400).json({
+          success: false,
+          message: 'OTP expired or not found. Please request a new OTP.',
+        });
+      }
+      if ((pending.attempts || 0) >= 5) {
+        await OtpVerification.deleteOne({ _id: pending._id });
+        return res.status(429).json({
+          success: false,
+          message: 'Too many invalid attempts. Please request a new OTP.',
+        });
+      }
+      if (pending.otpHash !== expectedHash) {
+        pending.attempts = (pending.attempts || 0) + 1;
+        await pending.save();
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid OTP code. Please check your email and try again.',
+        });
+      }
+
+      user = await User.create({
+        name: pending.name,
+        email: pending.email,
+        password: crypto.randomBytes(16).toString('hex'),
+        phone: last10,
+        role: 'customer',
+      });
+      await OtpVerification.deleteOne({ _id: pending._id });
+    }
+
+    const token = generateToken(user._id, user.role);
+    res.json({
+      success: true,
+      token,
+      user: {
+        id: user._id,
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        addresses: user.addresses || [],
+      },
+      message: 'Verified & logged in successfully!',
     });
   } catch (error) {
     next(error);
