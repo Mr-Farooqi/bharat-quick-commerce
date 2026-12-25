@@ -381,6 +381,16 @@ const OrderTrackingModal = ({ order, onClose }) => {
                 {currentOrder.deliveryAddress?.fullAddress}
                 {currentOrder.deliveryAddress?.city ? `, ${currentOrder.deliveryAddress.city}` : ''}
               </p>
+              {currentOrder.deliveryAddress?.contactPhone && (
+                <p className="text-[10px] font-bold text-emerald-800 pt-0.5">
+                  📞 +91 {currentOrder.deliveryAddress.contactPhone}
+                </p>
+              )}
+              {currentOrder.deliveryAddress?.deliveryInstructions && (
+                <p className="text-[10px] text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-1 rounded-lg mt-1 font-semibold">
+                  Note: &ldquo;{currentOrder.deliveryAddress.deliveryInstructions}&rdquo;
+                </p>
+              )}
             </div>
 
             <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-2xs space-y-1.5">

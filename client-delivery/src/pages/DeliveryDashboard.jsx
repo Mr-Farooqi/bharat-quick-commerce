@@ -445,6 +445,11 @@ const DeliveryDashboard = () => {
                     <p className="text-xs text-slate-400 mt-1 leading-relaxed">
                       {activeOrder.deliveryAddress?.fullAddress} ({activeOrder.deliveryAddress?.city})
                     </p>
+                    {activeOrder.deliveryAddress?.deliveryInstructions && (
+                      <p className="text-[11px] font-bold text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 mt-2">
+                        Note: &ldquo;{activeOrder.deliveryAddress.deliveryInstructions}&rdquo;
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2 pt-2">

@@ -359,6 +359,11 @@ exports.placeOrder = async (req, res, next) => {
         city: deliveryAddress.city || 'Delhi',
         pincode: deliveryAddress.pincode || '110001',
         contactPhone: deliveryAddress.contactPhone || req.user.phone || '',
+        deliveryInstructions: String(
+          deliveryAddress.deliveryInstructions || req.body?.deliveryInstructions || ''
+        )
+          .trim()
+          .slice(0, 300),
       },
       paymentMethod: paymentMethod || 'COD',
       paymentStatus: paymentMethod === 'ONLINE' ? 'paid' : 'pending',

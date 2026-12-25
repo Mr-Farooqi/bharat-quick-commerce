@@ -16,13 +16,16 @@ import {
   Edit3
 } from 'lucide-react';
 import { useLocation } from '../context/LocationContext';
+import { useAuth } from '../context/AuthContext';
 
 const LocationModal = ({ isOpen, onClose }) => {
+  const { user, addAddress } = useAuth();
   const {
     location,
     presetLocations,
     updateLocation,
     detectCurrentLocation,
+    detectAndSaveCurrentLocation,
     setManualLocation,
     detectingGps,
     gpsError
@@ -43,7 +46,9 @@ const LocationModal = ({ isOpen, onClose }) => {
   if (!isOpen) return null;
 
   const handleAutoGps = async () => {
-    const res = await detectCurrentLocation();
+    const res = await (detectAndSaveCurrentLocation
+      ? detectAndSaveCurrentLocation({ openModalOnFail: false })
+      : detectCurrentLocation());
     if (res) {
       setDetectedPreview(res);
     }
@@ -57,7 +62,7 @@ const LocationModal = ({ isOpen, onClose }) => {
     e.preventDefault();
     setSubmittingManual(true);
     try {
-      await setManualLocation({
+      const savedLoc = await setManualLocation({
         gali,
         area: area || gali,
         gaon,
@@ -65,6 +70,19 @@ const LocationModal = ({ isOpen, onClose }) => {
         pincode,
         landmark,
       });
+      if (user?._id && addAddress && savedLoc?.fullAddress) {
+        try {
+          await addAddress({
+            label: 'Manual',
+            fullAddress: savedLoc.fullAddress,
+            city: savedLoc.city,
+            pincode: savedLoc.pincode,
+            contactPhone: user.phone || '',
+            coordinates: savedLoc.coordinates,
+            isDefault: true,
+          });
+        } catch {}
+      }
       if (onClose) onClose();
     } catch (err) {
       console.error('Manual location submit failed:', err);

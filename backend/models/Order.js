@@ -73,6 +73,7 @@ const OrderSchema = new mongoose.Schema({
     city: { type: String, default: '' },
     pincode: { type: String, default: '' },
     contactPhone: { type: String, default: '' },
+    deliveryInstructions: { type: String, default: '', trim: true },
   },
   status: {
     type: String,

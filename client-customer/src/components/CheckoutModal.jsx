@@ -16,11 +16,15 @@ import {
   Clock,
   ArrowRight,
   Wallet,
-  Truck
+  Truck,
+  Trash2,
+  Phone,
+  FileText
 } from 'lucide-react';
+import AddressFormCard from './AddressFormCard';
 
 const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
-  const { user, addAddress, refreshUser } = useAuth();
+  const { user, addAddress, deleteAddress, refreshUser } = useAuth();
   const { cartItems, itemsList, activeShop, totalAmount, clearCart } = useCart();
   const { location } = useLocation();
   const { config } = useConfig();
@@ -30,8 +34,9 @@ const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
 
   const [selectedAddressIndex, setSelectedAddressIndex] = useState(0);
   const [showAddAddress, setShowAddAddress] = useState(false);
-  const [newLabel, setNewLabel] = useState('Home');
-  const [newAddress, setNewAddress] = useState('');
+  const [savingNewAddr, setSavingNewAddr] = useState(false);
+  const [contactPhoneInput, setContactPhoneInput] = useState(user?.phone || '');
+  const [deliveryInstructionsInput, setDeliveryInstructionsInput] = useState('');
   const [paymentMethod, setPaymentMethod] = useState(codEnabled ? 'COD' : 'ONLINE');
   const [useWallet, setUseWallet] = useState(true);
   const [useFreeDelivery, setUseFreeDelivery] = useState(true);
@@ -42,6 +47,27 @@ const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
     if (!codEnabled && onlineEnabled) setPaymentMethod('ONLINE');
     else if (codEnabled && !onlineEnabled) setPaymentMethod('COD');
   }, [codEnabled, onlineEnabled]);
+
+  const savedList = Array.isArray(user?.addresses) ? user.addresses : [];
+  const addresses = savedList.length > 0 ? savedList : [
+    {
+      label: location.isGps ? 'Current GPS' : 'Current Location',
+      fullAddress: location.fullAddress || location.title,
+      city: location.city || 'New Delhi',
+      pincode: location.pincode || '110001',
+      contactPhone: user?.phone || '',
+      deliveryInstructions: '',
+    }
+  ];
+
+  const safeIdx = Math.min(selectedAddressIndex, Math.max(0, addresses.length - 1));
+  const selectedAddressObj = addresses[safeIdx];
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setContactPhoneInput(selectedAddressObj?.contactPhone || user?.phone || '');
+    setDeliveryInstructionsInput(selectedAddressObj?.deliveryInstructions || '');
+  }, [isOpen, safeIdx, selectedAddressObj?._id]);
 
   if (!isOpen) return null;
 
@@ -61,29 +87,42 @@ const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
   const appliedWalletDiscount = useWallet && maxApplicableWallet > 0 ? maxApplicableWallet : 0;
   const finalPayable = Math.max(0, totalAmount + effectiveDeliveryFee - appliedWalletDiscount);
 
-  const addresses = user?.addresses?.length > 0 ? user.addresses : [
-    {
-      label: 'Home',
-      fullAddress: location.fullAddress || location.title,
-      city: location.city || 'New Delhi',
-      pincode: location.pincode,
-    }
-  ];
-
-  const handleSaveNewAddress = async (e) => {
-    e.preventDefault();
-    if (!newAddress.trim()) return;
+  const handleSaveNewAddress = async (addrPayload) => {
+    setSavingNewAddr(true);
+    setError('');
     try {
-      await addAddress({
-        label: newLabel,
-        fullAddress: newAddress,
-        city: 'Delhi',
-        pincode: '110001',
+      const prevLen = savedList.length;
+      const res = await addAddress({
+        label: addrPayload.label || 'Home',
+        fullAddress: addrPayload.fullAddress,
+        city: addrPayload.city || location?.city || 'New Delhi',
+        pincode: addrPayload.pincode || location?.pincode || '110001',
+        contactPhone: addrPayload.contactPhone || user?.phone || '',
+        deliveryInstructions: addrPayload.deliveryInstructions || '',
+        isGps: Boolean(addrPayload.isGps),
+        coordinates: addrPayload.coordinates || location?.coordinates || [77.209, 28.6139],
+        isDefault: true,
       });
       setShowAddAddress(false);
-      setNewAddress('');
+      const nextCount = Array.isArray(res?.addresses) ? res.addresses.length : prevLen + 1;
+      setSelectedAddressIndex(Math.max(0, nextCount - 1));
+      setContactPhoneInput(addrPayload.contactPhone || user?.phone || '');
+      setDeliveryInstructionsInput(addrPayload.deliveryInstructions || '');
     } catch (err) {
-      alert('Failed to save address');
+      setError(err.response?.data?.message || 'Failed to save address.');
+    } finally {
+      setSavingNewAddr(false);
+    }
+  };
+
+  const handleDeleteSavedAddress = async (e, addressId) => {
+    e.stopPropagation();
+    if (!addressId) return;
+    try {
+      await deleteAddress(addressId);
+      setSelectedAddressIndex(0);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not delete address.');
     }
   };
 
@@ -97,11 +136,16 @@ const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
       setError('Store information is missing for your cart. Please clear cart and re-add items.');
       return;
     }
+    const cleanContact = String(contactPhoneInput || '').replace(/\D/g, '').slice(-10);
+    if (cleanContact.length < 10) {
+      setError('Please enter a valid 10-digit delivery contact number.');
+      return;
+    }
     setError('');
     setSubmitting(true);
 
     try {
-      const chosenAddr = addresses[selectedAddressIndex] || {
+      const chosenAddr = addresses[safeIdx] || {
         label: 'Home',
         fullAddress: location.fullAddress || location.title,
         city: location.city || 'New Delhi',
@@ -124,7 +168,8 @@ const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
           fullAddress: resolvedFullAddress,
           city: chosenAddr.city || 'Delhi',
           pincode: chosenAddr.pincode || '110001',
-          contactPhone: user?.phone || '9876543210',
+          contactPhone: cleanContact,
+          deliveryInstructions: String(deliveryInstructionsInput || '').trim(),
         },
         paymentMethod: resolvedPaymentMethod,
         useWallet: Boolean(useWallet && maxApplicableWallet > 0),
@@ -193,70 +238,125 @@ const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
             </div>
 
             {showAddAddress ? (
-              <form onSubmit={handleSaveNewAddress} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 mb-2">
-                <div className="flex gap-2">
-                  {['Home', 'Office', 'Other'].map((lbl) => (
-                    <button
-                      key={lbl}
-                      type="button"
-                      onClick={() => setNewLabel(lbl)}
-                      className={`px-3 py-1 rounded-lg font-bold text-[11px] ${
-                        newLabel === lbl ? 'bg-slate-900 text-white' : 'bg-white border text-slate-700'
-                      }`}
-                    >
-                      {lbl}
-                    </button>
-                  ))}
-                </div>
-                <input
-                  type="text"
-                  required
-                  placeholder="Enter house no, floor, landmark, street address..."
-                  value={newAddress}
-                  onChange={(e) => setNewAddress(e.target.value)}
-                  className="w-full p-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-600"
+              <div className="mb-3">
+                <AddressFormCard
+                  defaultPhone={user?.phone || ''}
+                  defaultCity={location?.city || ''}
+                  defaultPincode={location?.pincode || ''}
+                  saving={savingNewAddr}
+                  submitLabel="Save & Select Address"
+                  onSave={handleSaveNewAddress}
+                  onCancel={() => setShowAddAddress(false)}
                 />
-                <button
-                  type="submit"
-                  className="w-full py-2 bg-emerald-700 text-white font-bold rounded-xl text-xs hover:bg-emerald-800"
-                >
-                  Save Address
-                </button>
-              </form>
+              </div>
             ) : null}
 
-            <div className="space-y-2 max-h-36 overflow-y-auto">
+            <div className="space-y-2 max-h-44 overflow-y-auto pr-0.5">
               {addresses.map((addr, idx) => {
-                const isSelected = selectedAddressIndex === idx;
+                const isSelected = safeIdx === idx;
                 return (
                   <div
-                    key={idx}
+                    key={addr._id || idx}
                     onClick={() => setSelectedAddressIndex(idx)}
-                    className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-start gap-3 ${
+                    className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-start justify-between gap-2.5 ${
                       isSelected
-                        ? 'bg-emerald-50/60 border-emerald-500 shadow-xs ring-1 ring-emerald-500/30'
+                        ? 'bg-emerald-50/70 border-emerald-600 shadow-xs ring-1 ring-emerald-600/25'
                         : 'bg-white border-slate-200/80 hover:bg-slate-50'
                     }`}
                   >
-                    <div className={`w-4 h-4 rounded-full border mt-0.5 flex items-center justify-center flex-shrink-0 ${
-                      isSelected ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300'
-                    }`}>
-                      {isSelected && <Check className="w-2.5 h-2.5" />}
-                    </div>
-                    <div>
-                      <div className="font-extrabold text-slate-900 text-xs flex items-center gap-2">
-                        <span>{addr.label || 'Saved Location'}</span>
-                        {addr.isDefault && (
-                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-200 text-slate-700">DEFAULT</span>
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <div className={`w-4 h-4 rounded-full border mt-0.5 flex items-center justify-center flex-shrink-0 ${
+                        isSelected ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300'
+                      }`}>
+                        {isSelected && <Check className="w-2.5 h-2.5" />}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-extrabold text-slate-900 text-xs flex items-center gap-1.5 flex-wrap">
+                          <span>{addr.label || 'Saved Location'}</span>
+                          {addr.isDefault && (
+                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-200 text-slate-700">DEFAULT</span>
+                          )}
+                          {addr.isGps && (
+                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-blue-50 text-blue-700">GPS</span>
+                          )}
+                        </div>
+                        <p className="text-slate-600 text-[11px] mt-0.5 leading-snug">
+                          {addr.fullAddress}
+                        </p>
+                        {addr.contactPhone && (
+                          <p className="text-[10px] font-bold text-emerald-700 mt-0.5">
+                            📞 +91 {addr.contactPhone}
+                          </p>
                         )}
                       </div>
-                      <p className="text-slate-600 text-[11px] mt-0.5 leading-snug">
-                        {addr.fullAddress}
-                      </p>
                     </div>
+                    {addr._id && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteSavedAddress(e, addr._id)}
+                        title="Delete saved address"
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 shrink-0 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 );
               })}
+            </div>
+          </div>
+
+          {/* Section 1B: Delivery Contact Number & Optional Instructions */}
+          <div className="grid grid-cols-1 gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+            <div>
+              <label className="font-bold text-slate-900 uppercase text-[10px] tracking-wider block mb-1.5">
+                Delivery Contact Number *
+              </label>
+              <div className="flex items-center bg-white rounded-xl border border-slate-200 focus-within:border-emerald-600">
+                <Phone className="w-3.5 h-3.5 text-emerald-700 ml-3 shrink-0" />
+                <span className="text-[11px] font-black text-slate-500 pl-2 pr-1.5 border-r border-slate-200">
+                  +91
+                </span>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  required
+                  value={contactPhoneInput}
+                  onChange={(e) => setContactPhoneInput(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  placeholder="10-digit mobile number for rider"
+                  className="w-full px-2.5 py-2 bg-transparent text-xs font-bold text-slate-900 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-900 uppercase text-[10px] tracking-wider block mb-1.5">
+                Delivery Instructions <span className="text-slate-400 font-semibold normal-case">(Optional)</span>
+              </label>
+              <div className="relative">
+                <FileText className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  maxLength={250}
+                  value={deliveryInstructionsInput}
+                  onChange={(e) => setDeliveryInstructionsInput(e.target.value)}
+                  placeholder="e.g. Call when near gate, leave at door..."
+                  className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+              <div className="flex flex-wrap gap-1.5 mt-1.5">
+                {['Call on arrival', 'Leave at door', 'Deliver to guard', "Don't ring bell"].map((tip) => (
+                  <button
+                    key={tip}
+                    type="button"
+                    onClick={() => setDeliveryInstructionsInput(tip)}
+                    className="px-2 py-0.5 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 text-[10px] font-bold text-slate-600 cursor-pointer"
+                  >
+                    + {tip}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 

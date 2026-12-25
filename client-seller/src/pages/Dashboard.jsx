@@ -538,11 +538,18 @@ const Dashboard = ({ onOpenSelfDeliver, onSelfDeliverCountChange }) => {
                         )}
                       </div>
 
-                      <div className="p-2.5 rounded-2xl bg-slate-50/90 border border-slate-100 flex items-start gap-2">
-                        <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" />
-                        <p className="text-[11px] font-medium text-slate-700 leading-snug line-clamp-2">
-                          {ord.deliveryAddress?.fullAddress || 'Address not provided'}
-                        </p>
+                      <div className="p-2.5 rounded-2xl bg-slate-50/90 border border-slate-100 space-y-1">
+                        <div className="flex items-start gap-2">
+                          <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" />
+                          <p className="text-[11px] font-medium text-slate-700 leading-snug line-clamp-2">
+                            {ord.deliveryAddress?.fullAddress || 'Address not provided'}
+                          </p>
+                        </div>
+                        {ord.deliveryAddress?.deliveryInstructions && (
+                          <p className="text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-1 rounded-xl">
+                            Instruction: &ldquo;{ord.deliveryAddress.deliveryInstructions}&rdquo;
+                          </p>
+                        )}
                       </div>
 
                       {/* Delivery Mode & Rider Bar */}

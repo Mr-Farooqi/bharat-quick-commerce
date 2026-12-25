@@ -126,7 +126,7 @@ const CustomerAppContent = () => {
   }, []);
 
   const { user } = useAuth();
-  const { showLocationModal, setShowLocationModal } = useLocation();
+  const { showLocationModal, setShowLocationModal, detectAndSaveCurrentLocation } = useLocation();
 
   useEffect(() => {
     return startAppTelemetry(api, user?._id || user?.id || null);
@@ -527,7 +527,7 @@ const CustomerAppContent = () => {
           <LoginModal
             isOpen={showLoginModal}
             onClose={() => setShowLoginModal(false)}
-            onLoginSuccess={() => setShowLocationModal(true)}
+            onLoginSuccess={() => detectAndSaveCurrentLocation({ openModalOnFail: true })}
           />
         )}
 

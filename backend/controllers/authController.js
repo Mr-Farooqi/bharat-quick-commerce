@@ -260,8 +260,22 @@ exports.getMe = async (req, res, next) => {
 // @access  Private
 exports.addAddress = async (req, res, next) => {
   try {
-    const { label, fullAddress, city, pincode, coordinates, isDefault } = req.body;
+    const {
+      label,
+      fullAddress,
+      city,
+      pincode,
+      contactPhone,
+      deliveryInstructions,
+      coordinates,
+      isDefault,
+      isGps,
+    } = req.body;
     const user = await User.findById(req.user.id);
+
+    if (!String(fullAddress || '').trim()) {
+      return res.status(400).json({ success: false, message: 'Full delivery address is required' });
+    }
 
     if (isDefault) {
       user.addresses.forEach(addr => addr.isDefault = false);
@@ -269,9 +283,12 @@ exports.addAddress = async (req, res, next) => {
 
     user.addresses.push({
       label: label || 'Home',
-      fullAddress,
-      city,
-      pincode,
+      fullAddress: String(fullAddress).trim(),
+      city: String(city || '').trim(),
+      pincode: String(pincode || '').trim(),
+      contactPhone: String(contactPhone || user.phone || '').trim(),
+      deliveryInstructions: String(deliveryInstructions || '').trim().slice(0, 300),
+      isGps: Boolean(isGps),
       coordinates: coordinates || [77.2090, 28.6139],
       isDefault: isDefault || user.addresses.length === 0,
     });

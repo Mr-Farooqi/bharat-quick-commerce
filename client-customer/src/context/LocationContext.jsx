@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
+import { useAuth } from './AuthContext';
 
 const LocationContext = createContext();
 
@@ -188,6 +189,8 @@ export async function fetchExactLocation(lat, lng) {
 }
 
 export const LocationProvider = ({ children }) => {
+  const { user, addAddress } = useAuth();
+  const autoDetectedUserIdRef = useRef(null);
   const [location, setLocation] = useState(() => {
     try {
       const saved = localStorage.getItem('bharat_customer_location');
@@ -441,6 +444,64 @@ export const LocationProvider = ({ children }) => {
     return newLoc;
   };
 
+  /**
+   * Requests GPS permission, detects current location, sets it active,
+   * and saves it to the logged-in customer's saved addresses if not already present.
+   */
+  const detectAndSaveCurrentLocation = async ({ openModalOnFail = false } = {}) => {
+    const detected = await detectCurrentLocation();
+    if (!detected) {
+      if (openModalOnFail) {
+        setShowLocationModal(true);
+      }
+      return false;
+    }
+
+    if (user?._id && addAddress) {
+      const existingList = Array.isArray(user.addresses) ? user.addresses : [];
+      const alreadySaved = existingList.some(
+        (a) =>
+          String(a.fullAddress || '').trim().toLowerCase() ===
+          String(detected.fullAddress || '').trim().toLowerCase()
+      );
+      if (!alreadySaved) {
+        try {
+          await addAddress({
+            label: 'Current GPS',
+            fullAddress: detected.fullAddress,
+            city: detected.city,
+            pincode: detected.pincode,
+            contactPhone: user.phone || '',
+            deliveryInstructions: '',
+            isGps: true,
+            coordinates: detected.coordinates,
+            isDefault: true,
+          });
+        } catch (err) {
+          console.warn('Auto-save GPS address warning:', err.message);
+        }
+      }
+    }
+
+    setShowLocationModal(false);
+    return detected;
+  };
+
+  // Automatically ask GPS permission & save current location when a customer logs in
+  useEffect(() => {
+    if (!user?._id) {
+      autoDetectedUserIdRef.current = null;
+      return;
+    }
+    if (autoDetectedUserIdRef.current === user._id) return;
+    autoDetectedUserIdRef.current = user._id;
+
+    const hasSavedGps = Array.isArray(user.addresses) && user.addresses.some((a) => a.isGps);
+    if (!location?.isGps && !hasSavedGps) {
+      detectAndSaveCurrentLocation({ openModalOnFail: false });
+    }
+  }, [user?._id]);
+
   const updateLocation = (loc) => {
     setLocation({
       title: loc.title,
@@ -471,6 +532,7 @@ export const LocationProvider = ({ children }) => {
         presetLocations,
         updateLocation,
         detectCurrentLocation,
+        detectAndSaveCurrentLocation,
         setManualLocation,
         detectingGps,
         gpsError,

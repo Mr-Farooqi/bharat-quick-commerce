@@ -6,6 +6,9 @@ const AddressSchema = new mongoose.Schema({
   fullAddress: { type: String, required: true },
   city: { type: String, default: '' },
   pincode: { type: String, default: '' },
+  contactPhone: { type: String, default: '', trim: true },
+  deliveryInstructions: { type: String, default: '', trim: true },
+  isGps: { type: Boolean, default: false },
   coordinates: {
     type: [Number], // [longitude, latitude]
     default: [77.2090, 28.6139], // Default New Delhi center
