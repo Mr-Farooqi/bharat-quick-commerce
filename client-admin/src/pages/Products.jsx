@@ -134,6 +134,86 @@ const Products = () => {
         </div>
       </div>
 
+      {/* Pending Seller Product & Stock Requests */}
+      {(() => {
+        const pendingProducts = products.filter((p) => p.approvalStatus === 'pending');
+        if (pendingProducts.length === 0) return null;
+        const handleReviewProd = async (id, action) => {
+          let rejectionReason = '';
+          if (action === 'reject') {
+            rejectionReason = window.prompt('Rejection reason (optional):', 'Product details incomplete') ?? null;
+            if (rejectionReason === null) return;
+          }
+          try {
+            await api.put(`/admin/products/${id}/review`, { action, rejectionReason, makeMaster: true });
+            fetchData();
+          } catch (err) {
+            alert(err.response?.data?.message || 'Action failed');
+          }
+        };
+        return (
+          <div className="bg-amber-50/90 border border-amber-200 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
+            <div>
+              <h3 className="text-sm font-black text-amber-950">
+                Pending Seller Product &amp; Stock Requests ({pendingProducts.length})
+              </h3>
+              <p className="text-xs text-amber-800">
+                Approve karne par product Master Catalog + Seller ke live stock me publish ho jayega
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {pendingProducts.map((prod) => (
+                <div
+                  key={prod._id}
+                  className="bg-white rounded-xl border border-amber-200/80 p-3.5 flex flex-col justify-between gap-3"
+                >
+                  <div className="flex items-start gap-3">
+                    <img
+                      src={prod.image || 'https://cdn-icons-png.flaticon.com/512/3081/3081986.png'}
+                      alt={prod.name}
+                      className="w-12 h-12 rounded-xl object-contain bg-slate-50 border border-slate-100 p-1 shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-black text-slate-900 truncate">{prod.name}</p>
+                      <p className="text-[11px] font-semibold text-slate-500 truncate">
+                        {prod.unit} • {prod.brand} • {prod.category?.name || 'Category'}
+                        {prod.category?.approvalStatus === 'pending' && ' (New Cat)'}
+                      </p>
+                      <p className="text-[11px] font-bold text-indigo-700 mt-0.5 truncate">
+                        Shop: {prod.submittedByShop?.name || 'Seller Shop'}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] font-extrabold text-slate-700">
+                        <span>Price: ₹{prod.sellerSubmission?.price ?? prod.defaultPrice}</span>
+                        {prod.sellerSubmission?.discountPrice && (
+                          <span className="text-emerald-700">Offer: ₹{prod.sellerSubmission.discountPrice}</span>
+                        )}
+                        <span className="text-amber-800">Stock: {prod.sellerSubmission?.stock ?? 0}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleReviewProd(prod._id, 'approve')}
+                      className="flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer transition-colors"
+                    >
+                      Approve &amp; Publish
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleReviewProd(prod._id, 'reject')}
+                      className="flex-1 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold cursor-pointer transition-colors"
+                    >
+                      Reject
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Products Grid */}
       {loading ? (
         <div className="p-12 flex justify-center">

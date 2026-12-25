@@ -38,6 +38,24 @@ const ProductSchema = new mongoose.Schema({
     type: Boolean,
     default: true,
   },
+  approvalStatus: {
+    type: String,
+    enum: ['approved', 'pending', 'rejected'],
+    default: 'approved',
+  },
+  submittedByShop: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Shop',
+    default: null,
+  },
+  rejectionReason: {
+    type: String,
+    default: '',
+  },
+  reviewedAt: {
+    type: Date,
+    default: null,
+  },
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',

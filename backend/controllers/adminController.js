@@ -3,6 +3,7 @@ const User = require('../models/User');
 const Order = require('../models/Order');
 const Category = require('../models/Category');
 const Product = require('../models/Product');
+const ShopProduct = require('../models/ShopProduct');
 
 // @desc    Get Admin Dashboard Stats
 // @route   GET /api/admin/stats
@@ -107,8 +108,49 @@ exports.updateShopStatus = async (req, res, next) => {
 // @access  Private (Admin only)
 exports.getCategories = async (req, res, next) => {
   try {
-    const categories = await Category.find().sort({ displayOrder: 1, name: 1 });
+    const categories = await Category.find()
+      .populate('submittedByShop', 'name phone')
+      .populate('submittedByUser', 'name email phone')
+      .sort({ displayOrder: 1, createdAt: -1, name: 1 });
     res.json({ success: true, count: categories.length, categories });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Approve or Reject Seller Category request
+// @route   PUT /api/admin/categories/:id/review
+// @access  Private (Admin only)
+exports.reviewCategoryRequest = async (req, res, next) => {
+  try {
+    const { action, rejectionReason } = req.body || {};
+    const category = await Category.findById(req.params.id);
+    if (!category) {
+      return res.status(404).json({ success: false, message: 'Category not found' });
+    }
+
+    if (action === 'approve') {
+      category.approvalStatus = 'approved';
+      category.isActive = true;
+      category.rejectionReason = '';
+      category.reviewedAt = new Date();
+    } else if (action === 'reject') {
+      category.approvalStatus = 'rejected';
+      category.isActive = false;
+      category.rejectionReason = String(rejectionReason || 'Rejected by Admin').trim();
+      category.reviewedAt = new Date();
+    } else {
+      return res.status(400).json({ success: false, message: 'Action must be approve or reject' });
+    }
+
+    await category.save();
+    res.json({
+      success: true,
+      category,
+      message: action === 'approve'
+        ? `Category "${category.name}" approved and is now live!`
+        : `Category "${category.name}" rejected.`,
+    });
   } catch (error) {
     next(error);
   }
@@ -144,8 +186,86 @@ exports.deleteCategory = async (req, res, next) => {
 // @access  Private (Admin only)
 exports.getMasterProducts = async (req, res, next) => {
   try {
-    const products = await Product.find().populate('category', 'name slug').sort({ createdAt: -1 });
-    res.json({ success: true, count: products.length, products });
+    const products = await Product.find()
+      .populate('category', 'name slug approvalStatus')
+      .populate('submittedByShop', 'name phone')
+      .populate('createdBy', 'name email phone')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const sellerProductIds = products.filter((p) => p.submittedByShop).map((p) => p._id);
+    const shopProductRows = sellerProductIds.length
+      ? await ShopProduct.find({ product: { $in: sellerProductIds } }).lean()
+      : [];
+    const spByProduct = new Map(shopProductRows.map((sp) => [String(sp.product), sp]));
+
+    const enriched = products.map((p) => ({
+      ...p,
+      sellerSubmission: spByProduct.get(String(p._id)) || null,
+    }));
+
+    res.json({ success: true, count: enriched.length, products: enriched });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Approve or Reject Seller Product / Stock request
+// @route   PUT /api/admin/products/:id/review
+// @access  Private (Admin only)
+exports.reviewProductRequest = async (req, res, next) => {
+  try {
+    const { action, rejectionReason, makeMaster = true } = req.body || {};
+    const product = await Product.findById(req.params.id);
+    if (!product) {
+      return res.status(404).json({ success: false, message: 'Product not found' });
+    }
+
+    if (action === 'approve') {
+      product.approvalStatus = 'approved';
+      product.isMaster = Boolean(makeMaster);
+      product.rejectionReason = '';
+      product.reviewedAt = new Date();
+      await product.save();
+
+      // If this product used a pending Seller category, activate that category too
+      if (product.category) {
+        await Category.updateOne(
+          { _id: product.category, approvalStatus: 'pending' },
+          { approvalStatus: 'approved', isActive: true, rejectionReason: '', reviewedAt: new Date() }
+        );
+      }
+
+      const pendingShopItems = await ShopProduct.find({ product: product._id });
+      for (const sp of pendingShopItems) {
+        sp.approvalStatus = 'approved';
+        if (sp.stock > 0) sp.isAvailable = true;
+        sp.rejectionReason = '';
+        // eslint-disable-next-line no-await-in-loop
+        await sp.save();
+      }
+    } else if (action === 'reject') {
+      const reason = String(rejectionReason || 'Rejected by Admin').trim();
+      product.approvalStatus = 'rejected';
+      product.rejectionReason = reason;
+      product.reviewedAt = new Date();
+      await product.save();
+
+      await ShopProduct.updateMany(
+        { product: product._id },
+        { approvalStatus: 'rejected', isAvailable: false, rejectionReason: reason }
+      );
+    } else {
+      return res.status(400).json({ success: false, message: 'Action must be approve or reject' });
+    }
+
+    res.json({
+      success: true,
+      product,
+      message: action === 'approve'
+        ? `Product "${product.name}" approved and live in store inventory!`
+        : `Product "${product.name}" rejected.`,
+    });
   } catch (error) {
     next(error);
   }

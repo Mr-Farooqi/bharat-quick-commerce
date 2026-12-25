@@ -29,6 +29,15 @@ const ShopProductSchema = new mongoose.Schema({
     type: Boolean,
     default: true,
   },
+  approvalStatus: {
+    type: String,
+    enum: ['approved', 'pending', 'rejected'],
+    default: 'approved',
+  },
+  rejectionReason: {
+    type: String,
+    default: '',
+  },
 }, { timestamps: true });
 
 // Prevent duplicate entries for the same product in the same shop

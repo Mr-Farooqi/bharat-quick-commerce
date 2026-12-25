@@ -52,7 +52,13 @@ async function findNearbyApprovedShops(customerLat, customerLng, radiusLimit) {
 
 // Helper: filter populated ShopProduct items by category slug and search text
 function filterInventoryItems(inventoryItems, category, search) {
-  let filtered = inventoryItems.filter((item) => item.product !== null);
+  let filtered = inventoryItems.filter(
+    (item) =>
+      item.product !== null &&
+      !['pending', 'rejected'].includes(item.approvalStatus) &&
+      !['pending', 'rejected'].includes(item.product.approvalStatus) &&
+      (!item.product.category || !['pending', 'rejected'].includes(item.product.category.approvalStatus))
+  );
 
   if (category) {
     filtered = filtered.filter(
@@ -124,11 +130,14 @@ exports.getShopProducts = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Shop not found' });
     }
 
-    const inventoryItems = await ShopProduct.find({ shop: shopId, isAvailable: true })
-      .populate({
-        path: 'product',
-        populate: { path: 'category', select: 'name slug icon image' },
-      });
+    const inventoryItems = await ShopProduct.find({
+      shop: shopId,
+      isAvailable: true,
+      approvalStatus: { $nin: ['pending', 'rejected'] },
+    }).populate({
+      path: 'product',
+      populate: { path: 'category', select: 'name slug icon image approvalStatus' },
+    });
 
     const filtered = filterInventoryItems(inventoryItems, category, search);
 
@@ -187,10 +196,11 @@ exports.getAllNearbyProducts = async (req, res, next) => {
     const inventoryItems = await ShopProduct.find({
       shop: { $in: nearbyShopIds },
       isAvailable: true,
+      approvalStatus: { $nin: ['pending', 'rejected'] },
     })
       .populate({
         path: 'product',
-        populate: { path: 'category', select: 'name slug icon image' },
+        populate: { path: 'category', select: 'name slug icon image approvalStatus' },
       })
       .populate({
         path: 'shop',
@@ -234,7 +244,10 @@ exports.getAllNearbyProducts = async (req, res, next) => {
 // @access  Public
 exports.getCategories = async (req, res, next) => {
   try {
-    const categories = await Category.find({ isActive: true }).sort({ displayOrder: 1, name: 1 });
+    const categories = await Category.find({
+      isActive: true,
+      approvalStatus: { $nin: ['pending', 'rejected'] },
+    }).sort({ displayOrder: 1, name: 1 });
     res.json({ success: true, count: categories.length, categories });
   } catch (error) {
     next(error);

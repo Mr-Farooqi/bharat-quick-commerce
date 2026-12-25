@@ -27,6 +27,29 @@ const CategorySchema = new mongoose.Schema({
   displayOrder: {
     type: Number,
     default: 0,
+  },
+  approvalStatus: {
+    type: String,
+    enum: ['approved', 'pending', 'rejected'],
+    default: 'approved',
+  },
+  submittedByShop: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Shop',
+    default: null,
+  },
+  submittedByUser: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null,
+  },
+  rejectionReason: {
+    type: String,
+    default: '',
+  },
+  reviewedAt: {
+    type: Date,
+    default: null,
   }
 }, { timestamps: true });
 

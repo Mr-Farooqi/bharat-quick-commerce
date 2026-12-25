@@ -7,8 +7,10 @@ const {
   getCategories,
   createCategory,
   deleteCategory,
+  reviewCategoryRequest,
   getMasterProducts,
   createMasterProduct,
+  reviewProductRequest,
   getAllOrders,
 } = require('../controllers/adminController');
 const {
@@ -55,10 +57,12 @@ router.put('/shops/:id', updateShopStatus);
 
 router.get('/categories', getCategories);
 router.post('/categories', createCategory);
+router.put('/categories/:id/review', reviewCategoryRequest);
 router.delete('/categories/:id', deleteCategory);
 
 router.get('/products', getMasterProducts);
 router.post('/products', createMasterProduct);
+router.put('/products/:id/review', reviewProductRequest);
 
 router.get('/orders', getAllOrders);
 

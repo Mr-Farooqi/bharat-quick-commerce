@@ -1,6 +1,7 @@
 const Shop = require('../models/Shop');
 const ShopProduct = require('../models/ShopProduct');
 const Product = require('../models/Product');
+const Category = require('../models/Category');
 const Order = require('../models/Order');
 const {
   ensureOrderDeliveryOtp,
@@ -81,16 +82,33 @@ exports.getInventory = async (req, res, next) => {
       })
       .sort({ updatedAt: -1 });
 
-    // Also get all available master products not yet in this shop
+    // Also get all approved master products not yet in this shop
     const stockedProductIds = inventory.map(item => item.product ? item.product._id : null).filter(Boolean);
-    const availableMasterProducts = await Product.find({ _id: { $nin: stockedProductIds } })
-      .populate('category', 'name slug');
+    const availableMasterProducts = await Product.find({
+      _id: { $nin: stockedProductIds },
+      approvalStatus: { $nin: ['pending', 'rejected'] },
+    }).populate('category', 'name slug approvalStatus');
+
+    const [approvedCategories, sellerCategories] = await Promise.all([
+      Category.find({
+        isActive: true,
+        approvalStatus: { $nin: ['pending', 'rejected'] },
+      })
+        .select('name slug image icon approvalStatus')
+        .sort({ displayOrder: 1, name: 1 })
+        .lean(),
+      Category.find({ submittedByShop: shop._id })
+        .sort({ createdAt: -1 })
+        .lean(),
+    ]);
 
     res.json({
       success: true,
       count: inventory.length,
       inventory,
       availableMasterProducts,
+      categories: approvedCategories,
+      sellerCategories,
     });
   } catch (error) {
     next(error);
@@ -108,6 +126,14 @@ exports.addToInventory = async (req, res, next) => {
     }
 
     const { productId, price, discountPrice, stock, isAvailable } = req.body;
+
+    const masterProduct = await Product.findById(productId);
+    if (!masterProduct || ['pending', 'rejected'].includes(masterProduct.approvalStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Selected product is not approved by Admin yet.',
+      });
+    }
 
     const existing = await ShopProduct.findOne({ shop: shop._id, product: productId });
     if (existing) {
@@ -152,10 +178,19 @@ exports.updateInventoryItem = async (req, res, next) => {
 
     const { price, discountPrice, stock, isAvailable } = req.body;
 
+    if (['pending', 'rejected'].includes(item.approvalStatus) && isAvailable === true) {
+      return res.status(403).json({
+        success: false,
+        message: 'Admin approval pending hai. Approve hone ke baad hi store par live kar sakte hain.',
+      });
+    }
+
     if (typeof price !== 'undefined') item.price = Number(price);
     if (typeof discountPrice !== 'undefined') item.discountPrice = discountPrice ? Number(discountPrice) : null;
     if (typeof stock !== 'undefined') item.stock = Number(stock);
-    if (typeof isAvailable !== 'undefined') item.isAvailable = isAvailable;
+    if (typeof isAvailable !== 'undefined' && !['pending', 'rejected'].includes(item.approvalStatus)) {
+      item.isAvailable = isAvailable;
+    }
 
     await item.save();
 
@@ -166,6 +201,148 @@ exports.updateInventoryItem = async (req, res, next) => {
       });
 
     res.json({ success: true, item: populated, message: 'Inventory updated successfully' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Seller submits a new Category request (stays pending until Admin approves)
+// @route   POST /api/seller/categories
+// @access  Private (Seller only)
+exports.createSellerCategoryRequest = async (req, res, next) => {
+  try {
+    const shop = await getSellerShop(req.user.id);
+    if (!shop) {
+      return res.status(404).json({ success: false, message: 'Shop not found' });
+    }
+
+    const cleanName = String(req.body?.name || '').trim();
+    if (cleanName.length < 2) {
+      return res.status(400).json({ success: false, message: 'Category name kam se kam 2 characters ka hona chahiye.' });
+    }
+
+    const slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+    const duplicate = await Category.findOne({ $or: [{ slug }, { name: new RegExp(`^${cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }] });
+    if (duplicate) {
+      return res.status(400).json({
+        success: false,
+        message: duplicate.approvalStatus === 'pending'
+          ? `Category "${duplicate.name}" already submitted for Admin approval.`
+          : `Category "${duplicate.name}" already exists in catalog.`,
+      });
+    }
+
+    const category = await Category.create({
+      name: cleanName,
+      slug,
+      image: String(req.body?.image || '').trim() || undefined,
+      icon: String(req.body?.icon || 'ShoppingBag').trim() || 'ShoppingBag',
+      isActive: false,
+      approvalStatus: 'pending',
+      submittedByShop: shop._id,
+      submittedByUser: req.user.id,
+    });
+
+    res.status(201).json({
+      success: true,
+      category,
+      message: 'Category request Admin approval ke liye bhej di gayi hai! Approve hone par live hogi.',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Seller submits a brand-new Product + Stock request (stays pending until Admin approves)
+// @route   POST /api/seller/products/request
+// @access  Private (Seller only)
+exports.createSellerProductRequest = async (req, res, next) => {
+  try {
+    const shop = await getSellerShop(req.user.id);
+    if (!shop) {
+      return res.status(404).json({ success: false, message: 'Shop not found' });
+    }
+
+    const {
+      name,
+      categoryId,
+      newCategoryName,
+      brand,
+      unit,
+      image,
+      description,
+      price,
+      discountPrice,
+      stock,
+    } = req.body || {};
+
+    const cleanName = String(name || '').trim();
+    const numericPrice = Number(price);
+    const numericStock = Math.max(0, Number(stock || 0));
+
+    if (cleanName.length < 2) {
+      return res.status(400).json({ success: false, message: 'Product name is required.' });
+    }
+    if (!numericPrice || numericPrice <= 0) {
+      return res.status(400).json({ success: false, message: 'Valid selling price is required.' });
+    }
+
+    let resolvedCategoryId = categoryId;
+    if (String(newCategoryName || '').trim()) {
+      const catName = String(newCategoryName).trim();
+      const catSlug = catName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+      let catDoc = await Category.findOne({ slug: catSlug });
+      if (!catDoc) {
+        catDoc = await Category.create({
+          name: catName,
+          slug: catSlug,
+          isActive: false,
+          approvalStatus: 'pending',
+          submittedByShop: shop._id,
+          submittedByUser: req.user.id,
+        });
+      }
+      resolvedCategoryId = catDoc._id;
+    }
+
+    if (!resolvedCategoryId) {
+      return res.status(400).json({ success: false, message: 'Please select a category or enter a new category name.' });
+    }
+
+    const product = await Product.create({
+      name: cleanName,
+      category: resolvedCategoryId,
+      description: String(description || '').trim(),
+      unit: String(unit || '1 pc').trim() || '1 pc',
+      brand: String(brand || 'Local Brand').trim() || 'Local Brand',
+      image: String(image || '').trim() || undefined,
+      defaultPrice: numericPrice,
+      isMaster: false,
+      approvalStatus: 'pending',
+      submittedByShop: shop._id,
+      createdBy: req.user.id,
+    });
+
+    const shopProduct = await ShopProduct.create({
+      shop: shop._id,
+      product: product._id,
+      price: numericPrice,
+      discountPrice: discountPrice ? Number(discountPrice) : null,
+      stock: numericStock || 10,
+      isAvailable: false,
+      approvalStatus: 'pending',
+    });
+
+    const populated = await ShopProduct.findById(shopProduct._id).populate({
+      path: 'product',
+      populate: { path: 'category', select: 'name slug approvalStatus' },
+    });
+
+    res.status(201).json({
+      success: true,
+      item: populated,
+      message: 'New stock request Admin approval ke liye bhej di gayi hai! Approve hone par customers ko dikhegi.',
+    });
   } catch (error) {
     next(error);
   }

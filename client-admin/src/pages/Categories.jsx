@@ -77,6 +77,82 @@ const Categories = () => {
         </button>
       </div>
 
+      {/* Pending Seller Category Requests */}
+      {(() => {
+        const pendingCats = categories.filter((c) => c.approvalStatus === 'pending');
+        if (pendingCats.length === 0) return null;
+        const handleReviewCat = async (id, action) => {
+          let rejectionReason = '';
+          if (action === 'reject') {
+            rejectionReason = window.prompt('Rejection reason (optional):', 'Category not eligible') ?? null;
+            if (rejectionReason === null) return;
+          }
+          try {
+            await api.put(`/admin/categories/${id}/review`, { action, rejectionReason });
+            fetchCategories();
+          } catch (err) {
+            alert(err.response?.data?.message || 'Action failed');
+          }
+        };
+        return (
+          <div className="bg-amber-50/90 border border-amber-200 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-black text-amber-950">
+                  Pending Seller Category Requests ({pendingCats.length})
+                </h3>
+                <p className="text-xs text-amber-800">
+                  Approve karne ke baad hi ye categories Customer App me show hongi
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {pendingCats.map((cat) => (
+                <div
+                  key={cat._id}
+                  className="bg-white rounded-xl border border-amber-200/80 p-3.5 flex flex-col justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3">
+                    {cat.image ? (
+                      <img src={cat.image} alt={cat.name} className="w-11 h-11 rounded-xl object-cover border border-slate-100 shrink-0" />
+                    ) : (
+                      <div className="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 font-black flex items-center justify-center text-sm shrink-0">
+                        {cat.name?.charAt(0)?.toUpperCase() || 'C'}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-sm font-black text-slate-900 truncate">{cat.name}</p>
+                      <p className="text-[11px] font-semibold text-slate-500 truncate">
+                        Shop: {cat.submittedByShop?.name || 'Seller Shop'}
+                      </p>
+                      <p className="text-[10px] text-slate-400 truncate">
+                        By: {cat.submittedByUser?.name || cat.submittedByUser?.phone || 'Seller'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleReviewCat(cat._id, 'approve')}
+                      className="flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer transition-colors"
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleReviewCat(cat._id, 'reject')}
+                      className="flex-1 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold cursor-pointer transition-colors"
+                    >
+                      Reject
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Categories Grid */}
       {loading ? (
         <div className="p-12 flex justify-center">
