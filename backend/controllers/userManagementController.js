@@ -95,7 +95,7 @@ exports.getAllUsers = async (req, res, next) => {
         : [],
       sellerIds.length > 0
         ? Shop.find({ owner: { $in: sellerIds } })
-            .select('name owner isApproved isOpen phone address')
+            .select('name owner isApproved isOpen phone address requireCatalogApproval')
             .lean()
         : [],
       riderIds.length > 0

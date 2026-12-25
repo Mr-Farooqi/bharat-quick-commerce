@@ -3,6 +3,43 @@ const ShopProduct = require('../models/ShopProduct');
 const Product = require('../models/Product');
 const Category = require('../models/Category');
 const Order = require('../models/Order');
+const User = require('../models/User');
+const SellerCatalogActivity = require('../models/SellerCatalogActivity');
+
+// Helper to record Seller add/edit activity for Admin audit trail
+const logSellerCatalogActivity = async ({
+  shop,
+  userId,
+  action,
+  targetType,
+  targetId,
+  targetName,
+  approvalMode,
+  approvalStatus,
+  summary,
+  changes = [],
+}) => {
+  try {
+    const sellerUser = await User.findById(userId).select('name email').lean();
+    await SellerCatalogActivity.create({
+      shop: shop._id,
+      shopName: shop.name,
+      seller: userId,
+      sellerName: sellerUser?.name || '',
+      sellerEmail: sellerUser?.email || '',
+      action,
+      targetType,
+      targetId,
+      targetName: String(targetName || 'Catalog Item').trim(),
+      approvalMode,
+      approvalStatus,
+      summary: String(summary || '').trim(),
+      changes,
+    });
+  } catch (err) {
+    console.warn('[SellerCatalogActivity] Audit log failed:', err.message);
+  }
+};
 const {
   ensureOrderDeliveryOtp,
   verifyDeliveryOtpInput,
@@ -105,6 +142,7 @@ exports.getInventory = async (req, res, next) => {
     res.json({
       success: true,
       count: inventory.length,
+      requireCatalogApproval: shop.requireCatalogApproval !== false,
       inventory,
       availableMasterProducts,
       categories: approvedCategories,
@@ -155,13 +193,29 @@ exports.addToInventory = async (req, res, next) => {
         populate: { path: 'category', select: 'name slug' },
       });
 
+    await logSellerCatalogActivity({
+      shop,
+      userId: req.user.id,
+      action: 'inventory_added',
+      targetType: 'inventory',
+      targetId: shopProduct._id,
+      targetName: masterProduct.name,
+      approvalMode: shop.requireCatalogApproval !== false ? 'pending_approval' : 'direct_no_approval',
+      approvalStatus: 'approved',
+      summary: `Added catalog item "${masterProduct.name}" (Price: ₹${shopProduct.price}, Stock: ${shopProduct.stock})`,
+      changes: [
+        { field: 'price', before: null, after: shopProduct.price },
+        { field: 'stock', before: null, after: shopProduct.stock },
+      ],
+    });
+
     res.status(201).json({ success: true, item: populated, message: 'Product added to your inventory' });
   } catch (error) {
     next(error);
   }
 };
 
-// @desc    Update inventory item (price, stock, availability toggle)
+// @desc    Update inventory item (price, stock, availability toggle, plus direct product edits when Approval Not Needed)
 // @route   PUT /api/seller/inventory/:id
 // @access  Private (Seller only)
 exports.updateInventoryItem = async (req, res, next) => {
@@ -171,12 +225,24 @@ exports.updateInventoryItem = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Shop not found' });
     }
 
-    const item = await ShopProduct.findOne({ _id: req.params.id, shop: shop._id });
+    const item = await ShopProduct.findOne({ _id: req.params.id, shop: shop._id }).populate('product');
     if (!item) {
       return res.status(404).json({ success: false, message: 'Inventory item not found' });
     }
 
-    const { price, discountPrice, stock, isAvailable } = req.body;
+    const needsApproval = shop.requireCatalogApproval !== false;
+    const {
+      price,
+      discountPrice,
+      stock,
+      isAvailable,
+      name,
+      brand,
+      unit,
+      image,
+      description,
+      categoryId,
+    } = req.body;
 
     if (['pending', 'rejected'].includes(item.approvalStatus) && isAvailable === true) {
       return res.status(403).json({
@@ -185,14 +251,80 @@ exports.updateInventoryItem = async (req, res, next) => {
       });
     }
 
-    if (typeof price !== 'undefined') item.price = Number(price);
-    if (typeof discountPrice !== 'undefined') item.discountPrice = discountPrice ? Number(discountPrice) : null;
-    if (typeof stock !== 'undefined') item.stock = Number(stock);
+    const changes = [];
+    if (typeof price !== 'undefined' && Number(price) !== item.price) {
+      changes.push({ field: 'price', before: item.price, after: Number(price) });
+      item.price = Number(price);
+    }
+    if (typeof discountPrice !== 'undefined') {
+      const nextDisc = discountPrice ? Number(discountPrice) : null;
+      if (nextDisc !== item.discountPrice) {
+        changes.push({ field: 'discountPrice', before: item.discountPrice, after: nextDisc });
+        item.discountPrice = nextDisc;
+      }
+    }
+    if (typeof stock !== 'undefined' && Number(stock) !== item.stock) {
+      changes.push({ field: 'stock', before: item.stock, after: Number(stock) });
+      item.stock = Number(stock);
+    }
     if (typeof isAvailable !== 'undefined' && !['pending', 'rejected'].includes(item.approvalStatus)) {
-      item.isAvailable = isAvailable;
+      if (Boolean(isAvailable) !== item.isAvailable) {
+        changes.push({ field: 'isAvailable', before: item.isAvailable, after: Boolean(isAvailable) });
+        item.isAvailable = Boolean(isAvailable);
+      }
     }
 
     await item.save();
+
+    // Direct Product metadata edit when "Approval Not Needed" is enabled for this seller
+    let productEdited = false;
+    const wantsProductEdit = [name, brand, unit, image, description, categoryId].some(
+      (v) => typeof v !== 'undefined'
+    );
+    if (wantsProductEdit && item.product) {
+      if (needsApproval && item.product.approvalStatus !== 'pending') {
+        return res.status(403).json({
+          success: false,
+          message: 'Approval Needed mode active: aap seedhe product details edit nahi kar sakte.',
+        });
+      }
+      const prodDoc = await Product.findById(item.product._id);
+      if (prodDoc) {
+        if (typeof name === 'string' && name.trim().length >= 2 && name.trim() !== prodDoc.name) {
+          changes.push({ field: 'product.name', before: prodDoc.name, after: name.trim() });
+          prodDoc.name = name.trim();
+          productEdited = true;
+        }
+        if (typeof brand === 'string' && brand.trim() !== prodDoc.brand) {
+          changes.push({ field: 'product.brand', before: prodDoc.brand, after: brand.trim() || 'Local Brand' });
+          prodDoc.brand = brand.trim() || 'Local Brand';
+          productEdited = true;
+        }
+        if (typeof unit === 'string' && unit.trim() && unit.trim() !== prodDoc.unit) {
+          changes.push({ field: 'product.unit', before: prodDoc.unit, after: unit.trim() });
+          prodDoc.unit = unit.trim();
+          productEdited = true;
+        }
+        if (typeof image === 'string' && image.trim() !== prodDoc.image) {
+          changes.push({ field: 'product.image', before: prodDoc.image ? 'updated' : '', after: 'updated' });
+          prodDoc.image = image.trim() || prodDoc.image;
+          productEdited = true;
+        }
+        if (typeof description === 'string' && description.trim() !== prodDoc.description) {
+          changes.push({ field: 'product.description', before: prodDoc.description, after: description.trim() });
+          prodDoc.description = description.trim();
+          productEdited = true;
+        }
+        if (categoryId && String(categoryId) !== String(prodDoc.category)) {
+          changes.push({ field: 'product.category', before: String(prodDoc.category), after: String(categoryId) });
+          prodDoc.category = categoryId;
+          productEdited = true;
+        }
+        if (productEdited) {
+          await prodDoc.save();
+        }
+      }
+    }
 
     const populated = await ShopProduct.findById(item._id)
       .populate({
@@ -200,13 +332,28 @@ exports.updateInventoryItem = async (req, res, next) => {
         populate: { path: 'category', select: 'name slug' },
       });
 
+    if (changes.length > 0) {
+      await logSellerCatalogActivity({
+        shop,
+        userId: req.user.id,
+        action: productEdited ? 'product_edited' : 'inventory_edited',
+        targetType: productEdited ? 'product' : 'inventory',
+        targetId: productEdited ? populated.product._id : item._id,
+        targetName: populated.product?.name || 'Product',
+        approvalMode: needsApproval ? 'pending_approval' : 'direct_no_approval',
+        approvalStatus: item.approvalStatus || 'approved',
+        summary: `${productEdited ? 'Edited product' : 'Updated stock/price for'} "${populated.product?.name}" (${changes.map((c) => `${c.field}: ${c.before ?? '—'} → ${c.after ?? '—'}`).join(', ')})`,
+        changes,
+      });
+    }
+
     res.json({ success: true, item: populated, message: 'Inventory updated successfully' });
   } catch (error) {
     next(error);
   }
 };
 
-// @desc    Seller submits a new Category request (stays pending until Admin approves)
+// @desc    Seller adds a Category (direct live if Approval Not Needed, else pending Admin approval)
 // @route   POST /api/seller/categories
 // @access  Private (Seller only)
 exports.createSellerCategoryRequest = async (req, res, next) => {
@@ -232,28 +379,122 @@ exports.createSellerCategoryRequest = async (req, res, next) => {
       });
     }
 
+    const needsApproval = shop.requireCatalogApproval !== false;
     const category = await Category.create({
       name: cleanName,
       slug,
       image: String(req.body?.image || '').trim() || undefined,
       icon: String(req.body?.icon || 'ShoppingBag').trim() || 'ShoppingBag',
-      isActive: false,
-      approvalStatus: 'pending',
+      isActive: !needsApproval,
+      approvalStatus: needsApproval ? 'pending' : 'approved',
       submittedByShop: shop._id,
       submittedByUser: req.user.id,
+      reviewedAt: needsApproval ? undefined : new Date(),
+    });
+
+    await logSellerCatalogActivity({
+      shop,
+      userId: req.user.id,
+      action: 'category_added',
+      targetType: 'category',
+      targetId: category._id,
+      targetName: category.name,
+      approvalMode: needsApproval ? 'pending_approval' : 'direct_no_approval',
+      approvalStatus: category.approvalStatus,
+      summary: needsApproval
+        ? `Submitted category "${category.name}" for Admin approval`
+        : `Directly created & published category "${category.name}" (No Approval Needed)`,
+      changes: [{ field: 'name', before: null, after: category.name }],
     });
 
     res.status(201).json({
       success: true,
       category,
-      message: 'Category request Admin approval ke liye bhej di gayi hai! Approve hone par live hogi.',
+      message: needsApproval
+        ? 'Category request Admin approval ke liye bhej di gayi hai! Approve hone par live hogi.'
+        : `Category "${category.name}" directly add aur live ho gayi hai!`,
     });
   } catch (error) {
     next(error);
   }
 };
 
-// @desc    Seller submits a brand-new Product + Stock request (stays pending until Admin approves)
+// @desc    Seller edits Category directly when Approval Not Needed (or pending category before approval)
+// @route   PUT /api/seller/categories/:id
+// @access  Private (Seller only)
+exports.updateSellerCategory = async (req, res, next) => {
+  try {
+    const shop = await getSellerShop(req.user.id);
+    if (!shop) {
+      return res.status(404).json({ success: false, message: 'Shop not found' });
+    }
+
+    const needsApproval = shop.requireCatalogApproval !== false;
+    const category = await Category.findById(req.params.id);
+    if (!category) {
+      return res.status(404).json({ success: false, message: 'Category not found' });
+    }
+
+    if (needsApproval && category.approvalStatus !== 'pending') {
+      return res.status(403).json({
+        success: false,
+        message: 'Approval Needed mode active: live categories ko bina Admin approval edit nahi kar sakte.',
+      });
+    }
+
+    if (needsApproval && String(category.submittedByShop) !== String(shop._id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'You can only edit your own pending categories.',
+      });
+    }
+
+    const changes = [];
+    const nextName = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    if (nextName && nextName.length >= 2 && nextName !== category.name) {
+      const nextSlug = nextName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+      const conflict = await Category.findOne({ _id: { $ne: category._id }, slug: nextSlug });
+      if (conflict) {
+        return res.status(400).json({ success: false, message: `Category "${nextName}" already exists.` });
+      }
+      changes.push({ field: 'name', before: category.name, after: nextName });
+      category.name = nextName;
+      category.slug = nextSlug;
+    }
+
+    if (typeof req.body?.image === 'string' && req.body.image.trim() !== (category.image || '')) {
+      changes.push({ field: 'image', before: category.image ? 'existing' : '', after: 'updated' });
+      category.image = req.body.image.trim() || category.image;
+    }
+
+    await category.save();
+
+    if (changes.length > 0) {
+      await logSellerCatalogActivity({
+        shop,
+        userId: req.user.id,
+        action: 'category_edited',
+        targetType: 'category',
+        targetId: category._id,
+        targetName: category.name,
+        approvalMode: needsApproval ? 'pending_approval' : 'direct_no_approval',
+        approvalStatus: category.approvalStatus || 'approved',
+        summary: `Edited category "${category.name}" (${changes.map((c) => `${c.field}: ${c.before ?? '—'} → ${c.after ?? '—'}`).join(', ')})`,
+        changes,
+      });
+    }
+
+    res.json({
+      success: true,
+      category,
+      message: `Category "${category.name}" updated successfully!`,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Seller creates a new Product + Stock (direct live if Approval Not Needed, else pending Admin approval)
 // @route   POST /api/seller/products/request
 // @access  Private (Seller only)
 exports.createSellerProductRequest = async (req, res, next) => {
@@ -263,6 +504,7 @@ exports.createSellerProductRequest = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Shop not found' });
     }
 
+    const needsApproval = shop.requireCatalogApproval !== false;
     const {
       name,
       categoryId,
@@ -296,10 +538,25 @@ exports.createSellerProductRequest = async (req, res, next) => {
         catDoc = await Category.create({
           name: catName,
           slug: catSlug,
-          isActive: false,
-          approvalStatus: 'pending',
+          isActive: !needsApproval,
+          approvalStatus: needsApproval ? 'pending' : 'approved',
           submittedByShop: shop._id,
           submittedByUser: req.user.id,
+          reviewedAt: needsApproval ? undefined : new Date(),
+        });
+        await logSellerCatalogActivity({
+          shop,
+          userId: req.user.id,
+          action: 'category_added',
+          targetType: 'category',
+          targetId: catDoc._id,
+          targetName: catDoc.name,
+          approvalMode: needsApproval ? 'pending_approval' : 'direct_no_approval',
+          approvalStatus: catDoc.approvalStatus,
+          summary: needsApproval
+            ? `Created category "${catDoc.name}" (pending) with new product`
+            : `Directly created & published category "${catDoc.name}" with new product`,
+          changes: [{ field: 'name', before: null, after: catDoc.name }],
         });
       }
       resolvedCategoryId = catDoc._id;
@@ -317,20 +574,41 @@ exports.createSellerProductRequest = async (req, res, next) => {
       brand: String(brand || 'Local Brand').trim() || 'Local Brand',
       image: String(image || '').trim() || undefined,
       defaultPrice: numericPrice,
-      isMaster: false,
-      approvalStatus: 'pending',
+      isMaster: !needsApproval,
+      approvalStatus: needsApproval ? 'pending' : 'approved',
       submittedByShop: shop._id,
       createdBy: req.user.id,
+      reviewedAt: needsApproval ? undefined : new Date(),
     });
 
+    const effectiveStock = typeof stock === 'undefined' ? 10 : numericStock;
     const shopProduct = await ShopProduct.create({
       shop: shop._id,
       product: product._id,
       price: numericPrice,
       discountPrice: discountPrice ? Number(discountPrice) : null,
-      stock: numericStock || 10,
-      isAvailable: false,
-      approvalStatus: 'pending',
+      stock: effectiveStock,
+      isAvailable: !needsApproval && effectiveStock > 0,
+      approvalStatus: needsApproval ? 'pending' : 'approved',
+    });
+
+    await logSellerCatalogActivity({
+      shop,
+      userId: req.user.id,
+      action: 'product_added',
+      targetType: 'product',
+      targetId: product._id,
+      targetName: product.name,
+      approvalMode: needsApproval ? 'pending_approval' : 'direct_no_approval',
+      approvalStatus: product.approvalStatus,
+      summary: needsApproval
+        ? `Submitted new product "${product.name}" (₹${numericPrice}, Stock: ${effectiveStock}) for Admin approval`
+        : `Directly published new product "${product.name}" (₹${numericPrice}, Stock: ${effectiveStock}) without Admin approval`,
+      changes: [
+        { field: 'price', before: null, after: numericPrice },
+        { field: 'stock', before: null, after: effectiveStock },
+        { field: 'unit', before: null, after: product.unit },
+      ],
     });
 
     const populated = await ShopProduct.findById(shopProduct._id).populate({
@@ -341,7 +619,9 @@ exports.createSellerProductRequest = async (req, res, next) => {
     res.status(201).json({
       success: true,
       item: populated,
-      message: 'New stock request Admin approval ke liye bhej di gayi hai! Approve hone par customers ko dikhegi.',
+      message: needsApproval
+        ? 'New stock request Admin approval ke liye bhej di gayi hai! Approve hone par customers ko dikhegi.'
+        : `Product "${product.name}" directly add aur live ho gaya hai!`,
     });
   } catch (error) {
     next(error);

@@ -170,6 +170,30 @@ const Users = () => {
     }
   };
 
+  const handleToggleCatalogApproval = async (user) => {
+    const shop = user?.stats?.primaryShop;
+    if (!shop?._id) return;
+    setBusyId(user._id);
+    setFeedback(null);
+    try {
+      const nextRequire = shop.requireCatalogApproval === false;
+      const res = await api.put(`/admin/shops/${shop._id}`, {
+        requireCatalogApproval: nextRequire,
+      });
+      if (res.data?.success) {
+        setFeedback({ type: 'success', text: res.data.message });
+        await fetchUsers();
+      }
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err.response?.data?.message || 'Failed to update seller catalog approval mode.',
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleToggleBlock = async (user) => {
     setBusyId(user._id);
     setFeedback(null);
@@ -553,15 +577,32 @@ const Users = () => {
                             </div>
                           )}
                           {u.role === 'seller' && (
-                            <div className="space-y-0.5">
+                            <div className="space-y-1">
                               <p className="font-extrabold text-slate-800 truncate max-w-[190px]">
                                 {u.stats?.primaryShop?.name || 'No shop linked'}
                               </p>
                               {u.stats?.primaryShop && (
-                                <p className="text-[11px] text-slate-500">
-                                  {u.stats.primaryShop.isApproved ? 'Approved' : 'Pending'} •{' '}
-                                  {u.stats.primaryShop.isOpen ? 'Open' : 'Closed'}
-                                </p>
+                                <>
+                                  <p className="text-[11px] text-slate-500">
+                                    {u.stats.primaryShop.isApproved ? 'Approved' : 'Pending'} •{' '}
+                                    {u.stats.primaryShop.isOpen ? 'Open' : 'Closed'}
+                                  </p>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => handleToggleCatalogApproval(u)}
+                                    title="Toggle whether this seller needs Admin approval to add/edit categories & products"
+                                    className={`px-2 py-0.5 rounded-lg border text-[10px] font-black uppercase cursor-pointer transition-colors disabled:opacity-50 ${
+                                      u.stats.primaryShop.requireCatalogApproval === false
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                                        : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                                    }`}
+                                  >
+                                    {u.stats.primaryShop.requireCatalogApproval === false
+                                      ? 'Approval Not Need'
+                                      : 'Approval Need'}
+                                  </button>
+                                </>
                               )}
                             </div>
                           )}
@@ -665,6 +706,22 @@ const Users = () => {
                         >
                           {blocked ? 'Blocked' : 'Active'}
                         </span>
+                        {u.role === 'seller' && u.stats?.primaryShop && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleToggleCatalogApproval(u)}
+                            className={`px-2 py-0.5 rounded-lg border text-[10px] font-black uppercase cursor-pointer ${
+                              u.stats.primaryShop.requireCatalogApproval === false
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                          >
+                            {u.stats.primaryShop.requireCatalogApproval === false
+                              ? 'Approval Not Need'
+                              : 'Approval Need'}
+                          </button>
+                        )}
                       </div>
                     </div>
 

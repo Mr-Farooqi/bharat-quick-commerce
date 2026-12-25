@@ -11,7 +11,12 @@ import {
   Search,
   Check,
   ShieldAlert,
-  Sliders
+  Sliders,
+  History,
+  ShieldCheck,
+  Zap,
+  RefreshCw,
+  Edit3
 } from 'lucide-react';
 
 const Shops = () => {
@@ -23,6 +28,11 @@ const Shops = () => {
   const [sellerMode, setSellerMode] = useState('single');
   const [savingMode, setSavingMode] = useState(false);
   const [modeFeedback, setModeFeedback] = useState('');
+  const [activities, setActivities] = useState([]);
+  const [activitiesLoading, setActivitiesLoading] = useState(true);
+  const [activityShopFilter, setActivityShopFilter] = useState('');
+  const [activityTypeFilter, setActivityTypeFilter] = useState('');
+  const [activitySearch, setActivitySearch] = useState('');
 
   const fetchSellerMode = async () => {
     try {
@@ -67,13 +77,52 @@ const Shops = () => {
     }
   };
 
+  const fetchActivities = async (shopOverride) => {
+    setActivitiesLoading(true);
+    try {
+      const params = new URLSearchParams();
+      const effectiveShop = typeof shopOverride === 'string' ? shopOverride : activityShopFilter;
+      if (effectiveShop) params.set('shopId', effectiveShop);
+      if (activityTypeFilter) params.set('targetType', activityTypeFilter);
+      if (activitySearch.trim()) params.set('search', activitySearch.trim());
+      params.set('limit', '120');
+      const res = await api.get(`/admin/seller-activities?${params.toString()}`);
+      setActivities(res.data?.activities || []);
+    } catch (err) {
+      console.error('Failed to load seller catalog activities:', err);
+    } finally {
+      setActivitiesLoading(false);
+    }
+  };
+
   useEffect(() => {
     fetchSellerMode();
   }, []);
 
   useEffect(() => {
+    fetchActivities();
+  }, [activityShopFilter, activityTypeFilter]);
+
+  useEffect(() => {
     fetchShops();
   }, [filter]);
+
+  const handleToggleCatalogApproval = async (shop) => {
+    const nextRequire = shop.requireCatalogApproval === false;
+    setUpdatingId(shop._id);
+    try {
+      const res = await api.put(`/admin/shops/${shop._id}`, {
+        requireCatalogApproval: nextRequire,
+      });
+      setModeFeedback(res.data?.message || 'Catalog approval setting updated!');
+      setTimeout(() => setModeFeedback(''), 3500);
+      await fetchShops();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to update catalog approval setting');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
 
   const handleUpdateStatus = async (shopId, isApproved) => {
     setUpdatingId(shopId);
@@ -273,6 +322,55 @@ const Shops = () => {
                       Edit %
                     </button>
                   </div>
+
+                  {/* Per-Seller Approval Needed vs Approval Not Needed Toggle */}
+                  <div className="mt-3 pt-3 border-t border-slate-100 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-[11px] font-black text-slate-700 uppercase tracking-wide">
+                          Category / Product Approval
+                        </p>
+                        <p className="text-[10px] text-slate-500">
+                          {shop.requireCatalogApproval === false
+                            ? 'Direct add & edit bina approval (Logged)'
+                            : 'Nayi category/product Admin approve karega'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={updatingId === shop._id}
+                        onClick={() => handleToggleCatalogApproval(shop)}
+                        className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black uppercase inline-flex items-center gap-1 border transition-all cursor-pointer shrink-0 disabled:opacity-50 ${
+                          shop.requireCatalogApproval === false
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                            : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                        }`}
+                      >
+                        {shop.requireCatalogApproval === false ? (
+                          <>
+                            <Zap className="w-3 h-3" />
+                            <span>Approval Not Need</span>
+                          </>
+                        ) : (
+                          <>
+                            <ShieldCheck className="w-3 h-3" />
+                            <span>Approval Need</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActivityShopFilter(shop._id);
+                        document.getElementById('seller-activity-log')?.scrollIntoView({ behavior: 'smooth' });
+                      }}
+                      className="w-full py-1.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <History className="w-3.5 h-3.5" />
+                      <span>View Add / Edit Records</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -304,6 +402,159 @@ const Shops = () => {
           ))}
         </div>
       )}
+
+      {/* Seller Catalog Add / Edit Activity Log (Audit Trail) */}
+      <div id="seller-activity-log" className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <History className="w-4 h-4 text-indigo-600" />
+              <h3 className="text-sm sm:text-base font-black text-slate-900">
+                Seller Add &amp; Edit Activity Records
+              </h3>
+              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-black">
+                {activities.length}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Kis seller ne kaunsi category, product ya stock kab add ya edit kiya — poora audit record
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={activityShopFilter}
+              onChange={(e) => setActivityShopFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800"
+            >
+              <option value="">All Sellers / Shops</option>
+              {shops.map((s) => (
+                <option key={s._id} value={s._id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+            <select
+              value={activityTypeFilter}
+              onChange={(e) => setActivityTypeFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800"
+            >
+              <option value="">All Actions</option>
+              <option value="category">Categories</option>
+              <option value="product">Products</option>
+              <option value="inventory">Stock &amp; Price</option>
+            </select>
+            <input
+              type="text"
+              value={activitySearch}
+              onChange={(e) => setActivitySearch(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && fetchActivities()}
+              placeholder="Search item or seller..."
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 w-44"
+            />
+            <button
+              type="button"
+              onClick={() => fetchActivities()}
+              className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${activitiesLoading ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
+            </button>
+          </div>
+        </div>
+
+        {activitiesLoading ? (
+          <div className="p-10 flex justify-center">
+            <div className="w-7 h-7 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+          </div>
+        ) : activities.length === 0 ? (
+          <div className="p-10 text-center text-xs text-slate-500">
+            Abhi tak koi seller add/edit record nahi mila. Jab seller category ya product add/edit karega, yahan turant dikhega.
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100 max-h-[520px] overflow-y-auto">
+            {activities.map((act) => {
+              const isEdit = act.action?.endsWith('_edited');
+              const isDirect = act.approvalMode === 'direct_no_approval';
+              return (
+                <div key={act._id} className="p-4 hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                  <div className="space-y-1.5 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
+                          isEdit
+                            ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                            : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        }`}
+                      >
+                        {act.action?.replace(/_/g, ' ')}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                          isDirect
+                            ? 'bg-teal-50 text-teal-700 border border-teal-200'
+                            : 'bg-amber-50 text-amber-800 border border-amber-200'
+                        }`}
+                      >
+                        {isDirect ? 'No Approval Mode (Direct)' : 'Approval Needed Mode'}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
+                          act.approvalStatus === 'approved'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : act.approvalStatus === 'rejected'
+                              ? 'bg-rose-100 text-rose-800'
+                              : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {act.approvalStatus}
+                      </span>
+                    </div>
+
+                    <p className="text-xs sm:text-sm font-black text-slate-900">
+                      {act.targetName}{' '}
+                      <span className="font-semibold text-slate-500 text-xs">
+                        • {act.shopName} ({act.sellerName || act.sellerEmail || 'Seller'})
+                      </span>
+                    </p>
+                    <p className="text-xs text-slate-600">{act.summary}</p>
+
+                    {Array.isArray(act.changes) && act.changes.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {act.changes.map((chg, idx) => (
+                          <span
+                            key={idx}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-[10px] font-bold text-slate-700"
+                          >
+                            <span className="text-slate-500">{chg.field}:</span>
+                            {chg.before !== null && chg.before !== undefined && chg.before !== '' ? (
+                              <>
+                                <span className="line-through text-rose-600">{String(chg.before)}</span>
+                                <span>→</span>
+                              </>
+                            ) : null}
+                            <span className="text-emerald-700">{String(chg.after ?? '—')}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="text-[11px] font-bold text-slate-500 shrink-0 sm:text-right">
+                    {new Date(act.createdAt).toLocaleString('en-IN', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

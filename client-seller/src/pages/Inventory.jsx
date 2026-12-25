@@ -55,6 +55,16 @@ const Inventory = () => {
   const [npStock, setNpStock] = useState('10');
   const [npSubmitting, setNpSubmitting] = useState(false);
   const [statusBanner, setStatusBanner] = useState(null);
+  const [requireCatalogApproval, setRequireCatalogApproval] = useState(true);
+  const [editingCategory, setEditingCategory] = useState(null);
+  const [editCatSubmitting, setEditCatSubmitting] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editBrand, setEditBrand] = useState('');
+  const [editUnit, setEditUnit] = useState('');
+  const [editImage, setEditImage] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editCategoryId, setEditCategoryId] = useState('');
+  const [editStockVal, setEditStockVal] = useState('');
 
   const handleLocalImageSelect = (file, setter) => {
     if (!file) return;
@@ -134,6 +144,7 @@ const Inventory = () => {
       const catList = res.data.categories || [];
       setCategories(catList);
       setSellerCategories(res.data.sellerCategories || []);
+      setRequireCatalogApproval(res.data.requireCatalogApproval !== false);
       if (catList.length > 0 && !npCategoryId) {
         setNpCategoryId(catList[0]._id);
       }
@@ -180,6 +191,32 @@ const Inventory = () => {
     setEditingItem(item);
     setEditPriceVal(String(item.price || ''));
     setEditDiscountVal(item.discountPrice ? String(item.discountPrice) : '');
+    setEditStockVal(String(item.stock ?? 0));
+    setEditName(item.product?.name || '');
+    setEditBrand(item.product?.brand || '');
+    setEditUnit(item.product?.unit || '');
+    setEditImage(item.product?.image || '');
+    setEditDescription(item.product?.description || '');
+    setEditCategoryId(item.product?.category?._id || '');
+  };
+
+  const handleSaveCategoryEdit = async (e) => {
+    e.preventDefault();
+    if (!editingCategory || !editingCategory.name?.trim()) return;
+    setEditCatSubmitting(true);
+    try {
+      const res = await api.put(`/seller/categories/${editingCategory._id}`, {
+        name: editingCategory.name.trim(),
+        image: editingCategory.image || '',
+      });
+      setStatusBanner({ type: 'success', text: res.data.message || 'Category updated!' });
+      setEditingCategory(null);
+      await fetchInventory();
+    } catch (err) {
+      setStatusBanner({ type: 'error', text: err.response?.data?.message || 'Category update failed' });
+    } finally {
+      setEditCatSubmitting(false);
+    }
   };
 
   const handleSavePriceEdit = async (e) => {
@@ -191,17 +228,30 @@ const Inventory = () => {
       return;
     }
     const numDiscount = editDiscountVal ? parseFloat(editDiscountVal) : null;
+    const payload = {
+      price: numPrice,
+      discountPrice: numDiscount,
+      stock: editStockVal !== '' ? Math.max(0, Number(editStockVal)) : undefined,
+    };
+    if (!requireCatalogApproval) {
+      payload.name = editName.trim();
+      payload.brand = editBrand.trim();
+      payload.unit = editUnit.trim();
+      payload.image = editImage.trim();
+      payload.description = editDescription.trim();
+      if (editCategoryId) payload.categoryId = editCategoryId;
+    }
     setSubmitting(true);
     try {
-      await api.put(`/seller/inventory/${editingItem._id}`, {
-        price: numPrice,
-        discountPrice: numDiscount,
-      });
+      await api.put(`/seller/inventory/${editingItem._id}`, payload);
       setEditingItem(null);
-      setFeedback({ type: 'success', text: 'Product pricing updated!' });
+      setFeedback({
+        type: 'success',
+        text: requireCatalogApproval ? 'Product pricing & stock updated!' : 'Product & stock updated directly!',
+      });
       fetchInventory();
-    } catch {
-      setFeedback({ type: 'error', text: 'Failed to update price.' });
+    } catch (err) {
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to update product.' });
     } finally {
       setSubmitting(false);
     }
@@ -274,11 +324,23 @@ const Inventory = () => {
       {/* Top Bar */}
       <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 bg-white p-4 sm:p-6 rounded-2xl border border-slate-200/80 shadow-xs">
         <div>
-          <h2 className="text-base sm:text-lg font-black text-slate-900">
-            Inventory &amp; Shelf Pricing
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base sm:text-lg font-black text-slate-900">
+              Inventory &amp; Shelf Pricing
+            </h2>
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase border ${
+                requireCatalogApproval
+                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                  : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              }`}
+            >
+              {requireCatalogApproval ? 'Admin Approval Needed' : 'Direct Add & Edit ON'}
+            </span>
+          </div>
           <p className="text-xs text-slate-500 mt-0.5">
             {inStockCount} in stock • {outStockCount} out of stock • {inventory.length} total items
+            {!requireCatalogApproval && ' • Nayi category & product seedhe live honge'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
@@ -288,7 +350,7 @@ const Inventory = () => {
             className="flex-1 sm:flex-none px-3.5 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-extrabold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
           >
             <FolderPlus className="w-4 h-4" />
-            <span>Request Category</span>
+            <span>{requireCatalogApproval ? 'Request Category' : 'Add Category'}</span>
           </button>
           <button
             type="button"
@@ -335,10 +397,10 @@ const Inventory = () => {
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
           <div className="flex items-center justify-between mb-2.5">
             <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
-              Your Submitted Categories ({sellerCategories.length})
+              Your Categories ({sellerCategories.length})
             </h3>
             <span className="text-[11px] font-semibold text-slate-400">
-              Admin approve karne par live hongi
+              {requireCatalogApproval ? 'Admin approve karne par live hongi' : 'Direct live & editable'}
             </span>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -364,6 +426,16 @@ const Inventory = () => {
                 <span className="text-[10px] uppercase opacity-75">
                   ({cat.approvalStatus === 'approved' ? 'Approved' : cat.approvalStatus === 'rejected' ? 'Rejected' : 'Pending Approval'})
                 </span>
+                {(!requireCatalogApproval || cat.approvalStatus === 'pending') && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingCategory({ _id: cat._id, name: cat.name, image: cat.image || '' })}
+                    className="p-1 rounded-md hover:bg-black/10 cursor-pointer"
+                    title="Edit Category"
+                  >
+                    <Edit3 className="w-3 h-3" />
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -656,13 +728,13 @@ const Inventory = () => {
         </>
       )}
 
-      {/* Edit Price Modal */}
+      {/* Edit Product / Price Modal */}
       {editingItem && (
-        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 my-auto">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-base font-black text-slate-900 truncate">
-                Edit Price • {editingItem.product?.name}
+                {requireCatalogApproval ? `Edit Price • ${editingItem.product?.name}` : `Edit Product & Stock • ${editingItem.product?.name}`}
               </h3>
               <button
                 type="button"
@@ -672,31 +744,119 @@ const Inventory = () => {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={handleSavePriceEdit} className="space-y-3.5">
-              <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Selling Price (₹)</label>
-                <input
-                  type="number"
-                  min="1"
-                  required
-                  value={editPriceVal}
-                  onChange={(e) => setEditPriceVal(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-black text-slate-900"
-                />
+            <form onSubmit={handleSavePriceEdit} className="space-y-3 max-h-[75vh] overflow-y-auto pr-1">
+              {!requireCatalogApproval && (
+                <>
+                  <div>
+                    <label className="text-xs font-bold text-slate-700 block mb-1">Product Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">Brand</label>
+                      <input
+                        type="text"
+                        value={editBrand}
+                        onChange={(e) => setEditBrand(e.target.value)}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">Unit</label>
+                      <input
+                        type="text"
+                        value={editUnit}
+                        onChange={(e) => setEditUnit(e.target.value)}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900"
+                      />
+                    </div>
+                  </div>
+                  {categories.length > 0 && (
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">Category</label>
+                      <select
+                        value={editCategoryId}
+                        onChange={(e) => setEditCategoryId(e.target.value)}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900"
+                      >
+                        {categories.map((c) => (
+                          <option key={c._id} value={c._id}>{c.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  <div>
+                    <label className="text-xs font-bold text-slate-700 block mb-1">Image URL or Upload</label>
+                    <input
+                      type="text"
+                      value={editImage}
+                      onChange={(e) => setEditImage(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900"
+                    />
+                    <label className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer">
+                      <Upload className="w-3 h-3" />
+                      <span>Upload Image</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => handleLocalImageSelect(e.target.files?.[0], setEditImage)}
+                      />
+                    </label>
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-700 block mb-1">Description</label>
+                    <textarea
+                      rows="2"
+                      value={editDescription}
+                      onChange={(e) => setEditDescription(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900"
+                    />
+                  </div>
+                </>
+              )}
+
+              <div className="grid grid-cols-3 gap-2.5">
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Price (₹)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={editPriceVal}
+                    onChange={(e) => setEditPriceVal(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-black text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Offer (₹)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={editDiscountVal}
+                    onChange={(e) => setEditDiscountVal(e.target.value)}
+                    placeholder="None"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Stock</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editStockVal}
+                    onChange={(e) => setEditStockVal(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-black text-slate-900"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">
-                  Offer / Discount Price (₹) (Optional)
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  value={editDiscountVal}
-                  onChange={(e) => setEditDiscountVal(e.target.value)}
-                  placeholder="Leave blank if none"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900"
-                />
-              </div>
+
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -710,7 +870,7 @@ const Inventory = () => {
                   disabled={submitting}
                   className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
                 >
-                  {submitting ? 'Saving...' : 'Save Price'}
+                  {submitting ? 'Saving...' : requireCatalogApproval ? 'Save Price' : 'Save Changes'}
                 </button>
               </div>
             </form>
@@ -829,8 +989,14 @@ const Inventory = () => {
           <div className="bg-white rounded-3xl w-full max-w-md border border-slate-200 shadow-2xl overflow-hidden">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
               <div>
-                <h3 className="text-base font-black text-slate-900">Request New Category</h3>
-                <p className="text-[11px] text-slate-500">Admin approval ke baad hi customers ko dikhegi</p>
+                <h3 className="text-base font-black text-slate-900">
+                  {requireCatalogApproval ? 'Request New Category' : 'Add New Category (Direct Live)'}
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  {requireCatalogApproval
+                    ? 'Admin approval ke baad hi customers ko dikhegi'
+                    : 'Bina approval ke turant live hogi (Admin record me save hoga)'}
+                </p>
               </div>
               <button
                 type="button"
@@ -888,7 +1054,83 @@ const Inventory = () => {
                   disabled={catSubmitting}
                   className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black cursor-pointer disabled:opacity-60"
                 >
-                  {catSubmitting ? 'Submitting...' : 'Submit for Approval'}
+                  {catSubmitting
+                    ? 'Saving...'
+                    : requireCatalogApproval
+                      ? 'Submit for Approval'
+                      : 'Add & Publish Now'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Edit Category */}
+      {editingCategory && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl w-full max-w-md border border-slate-200 shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+              <div>
+                <h3 className="text-base font-black text-slate-900">Edit Category</h3>
+                <p className="text-[11px] text-slate-500">Changes Admin activity record me save honge</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingCategory(null)}
+                className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveCategoryEdit} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-extrabold text-slate-700 mb-1.5">Category Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={editingCategory.name}
+                  onChange={(e) => setEditingCategory({ ...editingCategory, name: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:border-amber-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-extrabold text-slate-700 mb-1.5">Category Image URL</label>
+                <input
+                  type="text"
+                  value={editingCategory.image}
+                  onChange={(e) => setEditingCategory({ ...editingCategory, image: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium"
+                />
+                <label className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Upload Image</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) =>
+                      handleLocalImageSelect(e.target.files?.[0], (url) =>
+                        setEditingCategory((prev) => ({ ...prev, image: url }))
+                      )
+                    }
+                  />
+                </label>
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingCategory(null)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-extrabold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editCatSubmitting}
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer disabled:opacity-60"
+                >
+                  {editCatSubmitting ? 'Saving...' : 'Save Category'}
                 </button>
               </div>
             </form>
@@ -902,8 +1144,14 @@ const Inventory = () => {
           <div className="bg-white rounded-3xl w-full max-w-lg border border-slate-200 shadow-2xl overflow-hidden my-auto">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
               <div>
-                <h3 className="text-base font-black text-slate-900">Add New Stock / Product</h3>
-                <p className="text-[11px] text-slate-500">Product aur stock Admin approve karne ke baad store me live hoga</p>
+                <h3 className="text-base font-black text-slate-900">
+                  {requireCatalogApproval ? 'Add New Stock / Product' : 'Add & Publish Stock Directly'}
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  {requireCatalogApproval
+                    ? 'Product aur stock Admin approve karne ke baad store me live hoga'
+                    : 'Bina Admin approval ke turant store me live hoga'}
+                </p>
               </div>
               <button
                 type="button"
@@ -1071,7 +1319,11 @@ const Inventory = () => {
                   disabled={npSubmitting}
                   className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black cursor-pointer disabled:opacity-60"
                 >
-                  {npSubmitting ? 'Submitting...' : 'Send for Admin Approval'}
+                  {npSubmitting
+                    ? 'Submitting...'
+                    : requireCatalogApproval
+                      ? 'Send for Admin Approval'
+                      : 'Add & Publish Now'}
                 </button>
               </div>
             </form>

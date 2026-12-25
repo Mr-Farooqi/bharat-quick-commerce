@@ -4,6 +4,7 @@ const Order = require('../models/Order');
 const Category = require('../models/Category');
 const Product = require('../models/Product');
 const ShopProduct = require('../models/ShopProduct');
+const SellerCatalogActivity = require('../models/SellerCatalogActivity');
 
 // @desc    Get Admin Dashboard Stats
 // @route   GET /api/admin/stats
@@ -75,12 +76,12 @@ exports.getAllShops = async (req, res, next) => {
   }
 };
 
-// @desc    Approve or update shop status & commission
+// @desc    Approve or update shop status, commission & catalog approval toggle
 // @route   PUT /api/admin/shops/:id
 // @access  Private (Admin only)
 exports.updateShopStatus = async (req, res, next) => {
   try {
-    const { isApproved, isOpen, commissionPercent } = req.body;
+    const { isApproved, isOpen, commissionPercent, requireCatalogApproval } = req.body;
     const shop = await Shop.findById(req.params.id);
 
     if (!shop) {
@@ -90,14 +91,48 @@ exports.updateShopStatus = async (req, res, next) => {
     if (typeof isApproved !== 'undefined') shop.isApproved = isApproved;
     if (typeof isOpen !== 'undefined') shop.isOpen = isOpen;
     if (typeof commissionPercent !== 'undefined') shop.commissionPercent = commissionPercent;
+    if (typeof requireCatalogApproval === 'boolean') {
+      shop.requireCatalogApproval = requireCatalogApproval;
+    }
 
     await shop.save();
 
     res.json({
       success: true,
       shop,
-      message: `Shop '${shop.name}' updated successfully. Approved: ${shop.isApproved}`,
+      message:
+        typeof requireCatalogApproval === 'boolean'
+          ? `${shop.name}: ${requireCatalogApproval ? 'Admin Approval Needed ON' : 'Approval Not Needed (Direct Add/Edit) ON'}`
+          : `Shop '${shop.name}' updated successfully. Approved: ${shop.isApproved}`,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get Seller Catalog Add/Edit Activity Log (who added/edited what and when)
+// @route   GET /api/admin/seller-activities
+// @access  Private (Admin only)
+exports.getSellerCatalogActivities = async (req, res, next) => {
+  try {
+    const { shopId, sellerId, action, targetType, search, limit } = req.query;
+    const filter = {};
+    if (shopId) filter.shop = shopId;
+    if (sellerId) filter.seller = sellerId;
+    if (action) filter.action = action;
+    if (targetType) filter.targetType = targetType;
+    if (search && String(search).trim()) {
+      const rx = new RegExp(String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = [{ targetName: rx }, { shopName: rx }, { sellerName: rx }, { sellerEmail: rx }, { summary: rx }];
+    }
+
+    const maxRows = Math.min(250, Math.max(10, Number(limit) || 100));
+    const activities = await SellerCatalogActivity.find(filter)
+      .sort({ createdAt: -1 })
+      .limit(maxRows)
+      .lean();
+
+    res.json({ success: true, count: activities.length, activities });
   } catch (error) {
     next(error);
   }
@@ -144,6 +179,10 @@ exports.reviewCategoryRequest = async (req, res, next) => {
     }
 
     await category.save();
+    await SellerCatalogActivity.updateMany(
+      { targetType: 'category', targetId: category._id, approvalStatus: 'pending' },
+      { $set: { approvalStatus: category.approvalStatus } }
+    );
     res.json({
       success: true,
       category,
@@ -258,6 +297,11 @@ exports.reviewProductRequest = async (req, res, next) => {
     } else {
       return res.status(400).json({ success: false, message: 'Action must be approve or reject' });
     }
+
+    await SellerCatalogActivity.updateMany(
+      { targetType: 'product', targetId: product._id, approvalStatus: 'pending' },
+      { $set: { approvalStatus: product.approvalStatus } }
+    );
 
     res.json({
       success: true,

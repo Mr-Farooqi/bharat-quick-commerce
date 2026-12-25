@@ -11,6 +11,7 @@ const {
   getMasterProducts,
   createMasterProduct,
   reviewProductRequest,
+  getSellerCatalogActivities,
   getAllOrders,
 } = require('../controllers/adminController');
 const {
@@ -54,6 +55,7 @@ router.use(authorize('admin'));
 router.get('/stats', getDashboardStats);
 router.get('/shops', getAllShops);
 router.put('/shops/:id', updateShopStatus);
+router.get('/seller-activities', getSellerCatalogActivities);
 
 router.get('/categories', getCategories);
 router.post('/categories', createCategory);

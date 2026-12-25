@@ -46,6 +46,10 @@ const ShopSchema = new mongoose.Schema({
     type: Boolean,
     default: false, // Must be approved by Super Admin
   },
+  requireCatalogApproval: {
+    type: Boolean,
+    default: true, // true = Approval Needed for new categories/products; false = Direct add/edit without Admin approval
+  },
   isOpen: {
     type: Boolean,
     default: true,
