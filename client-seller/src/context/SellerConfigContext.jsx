@@ -3,9 +3,11 @@ import { io } from 'socket.io-client';
 import api from '../api';
 
 const STORAGE_KEY = 'bharat_seller_live_branding';
+const MODE_STORAGE_KEY = 'bharat_seller_live_mode';
 
 const SellerConfigContext = createContext({
   sellerLogoUrl: '/logo.webp',
+  sellerMode: 'single',
   refreshBranding: () => {},
 });
 
@@ -17,15 +19,25 @@ export const SellerConfigProvider = ({ children }) => {
     } catch {}
     return '/logo.webp';
   });
+  const [sellerMode, setSellerMode] = useState(() => {
+    try {
+      const savedMode = localStorage.getItem(MODE_STORAGE_KEY);
+      if (savedMode === 'multiple' || savedMode === 'single') return savedMode;
+    } catch {}
+    return 'single';
+  });
   const [configVersion, setConfigVersion] = useState('1');
 
   const applyBranding = (cfg) => {
     if (!cfg || typeof cfg !== 'object') return;
     const nextLogo = String(cfg.sellerLogoUrl || '').trim() || '/logo.webp';
+    const nextMode = cfg.sellerMode === 'multiple' ? 'multiple' : 'single';
     setSellerLogoUrl(nextLogo);
+    setSellerMode(nextMode);
     if (cfg.updatedAt) setConfigVersion(String(cfg.updatedAt));
     try {
       localStorage.setItem(STORAGE_KEY, nextLogo);
+      localStorage.setItem(MODE_STORAGE_KEY, nextMode);
     } catch {}
   };
 
@@ -94,7 +106,7 @@ export const SellerConfigProvider = ({ children }) => {
   }, [sellerLogoUrl, configVersion]);
 
   return (
-    <SellerConfigContext.Provider value={{ sellerLogoUrl, refreshBranding: fetchBranding }}>
+    <SellerConfigContext.Provider value={{ sellerLogoUrl, sellerMode, refreshBranding: fetchBranding }}>
       {children}
     </SellerConfigContext.Provider>
   );

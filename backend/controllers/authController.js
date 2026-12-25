@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const User = require('../models/User');
 const Shop = require('../models/Shop');
+const CustomerAppConfig = require('../models/CustomerAppConfig');
 const OtpVerification = require('../models/OtpVerification');
 const generateToken = require('../utils/generateToken');
 const { sendOtpEmail, encryptSecret, decryptSecret } = require('../utils/sendOtpEmail');
@@ -61,6 +62,18 @@ exports.register = async (req, res, next) => {
 
     // Restrict direct admin creation via public register endpoint
     const userRole = (role === 'admin') ? 'customer' : (role || 'customer');
+
+    // Enforce Single Seller vs Multiple Seller toggle configured by Admin
+    if (userRole === 'seller') {
+      const appConfig = await CustomerAppConfig.findOne({ configKey: 'main' }).lean();
+      const sellerMode = appConfig?.sellerMode || 'single';
+      if (sellerMode === 'single') {
+        return res.status(403).json({
+          success: false,
+          message: 'Single Seller mode is active. New seller registration is currently disabled by Admin.',
+        });
+      }
+    }
 
     const cleanPhone = normalizePhoneLast10(phone) || String(phone || '').trim();
 

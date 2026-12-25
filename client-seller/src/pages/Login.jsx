@@ -1,12 +1,18 @@
-import React, { useState } from 'react';
-import { Lock, Mail, ArrowRight, KeyRound, ShieldCheck } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Lock, Mail, ArrowRight, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSellerConfig } from '../context/SellerConfigContext';
 
 const Login = () => {
   const { login, register } = useAuth();
-  const { sellerLogoUrl } = useSellerConfig();
+  const { sellerLogoUrl, sellerMode } = useSellerConfig();
   const [tab, setTab] = useState('login');
+
+  useEffect(() => {
+    if (sellerMode === 'single' && tab !== 'login') {
+      setTab('login');
+    }
+  }, [sellerMode, tab]);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -65,20 +71,6 @@ const Login = () => {
     }
   };
 
-  const handleDemoFillApproved = () => {
-    setTab('login');
-    setEmail('seller@bharat.com');
-    setPassword('vendor1234');
-    setError('');
-  };
-
-  const handleDemoFillPending = () => {
-    setTab('login');
-    setEmail('pending@bharat.com');
-    setPassword('vendor1234');
-    setError('');
-  };
-
   return (
     <div className="min-h-[100dvh] bg-[#0B0F19] flex items-center justify-center px-4 py-8 relative overflow-y-auto overflow-x-hidden">
       <div className="absolute top-1/4 -left-24 w-80 h-80 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
@@ -105,33 +97,42 @@ const Login = () => {
           </p>
         </div>
 
-        {/* Tab switch */}
-        <div className="flex bg-slate-900/90 p-1 rounded-2xl mb-5 border border-white/10">
-          <button
-            type="button"
-            onClick={() => {
-              setTab('login');
-              setError('');
-            }}
-            className={`flex-1 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
-              tab === 'login' ? 'bg-emerald-500 text-slate-950 shadow-md' : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            Merchant Login
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTab('register');
-              setError('');
-            }}
-            className={`flex-1 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
-              tab === 'register' ? 'bg-emerald-500 text-slate-950 shadow-md' : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            Register New Shop
-          </button>
-        </div>
+        {/* Tab switch (only allow New Shop Registration in Multiple Seller mode) */}
+        {sellerMode === 'multiple' ? (
+          <div className="flex bg-slate-900/90 p-1 rounded-2xl mb-5 border border-white/10">
+            <button
+              type="button"
+              onClick={() => {
+                setTab('login');
+                setError('');
+              }}
+              className={`flex-1 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+                tab === 'login' ? 'bg-emerald-500 text-slate-950 shadow-md' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Merchant Login
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab('register');
+                setError('');
+              }}
+              className={`flex-1 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+                tab === 'register' ? 'bg-emerald-500 text-slate-950 shadow-md' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Register New Shop
+            </button>
+          </div>
+        ) : (
+          <div className="mb-5 px-4 py-2.5 rounded-2xl bg-slate-900/90 border border-emerald-500/25 text-center">
+            <p className="text-xs font-extrabold text-emerald-300">Single Seller Mode Active</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              New seller registration is disabled by Admin. Partner Store login only.
+            </p>
+          </div>
+        )}
 
         <div className="bg-slate-900/90 border border-white/10 rounded-3xl p-5 sm:p-7 shadow-2xl backdrop-blur-xl">
           {error && (
@@ -189,25 +190,6 @@ const Login = () => {
                 <span>{loading ? 'Authenticating...' : 'Enter Merchant Terminal'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
-
-              <div className="pt-4 border-t border-white/10 space-y-2">
-                <button
-                  type="button"
-                  onClick={handleDemoFillApproved}
-                  className="w-full py-2.5 px-3 rounded-xl bg-slate-950/60 hover:bg-slate-800 text-slate-300 text-xs font-semibold flex items-center justify-center gap-2 border border-white/10 cursor-pointer"
-                >
-                  <KeyRound className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span className="truncate">Demo Approved Store (Ramesh Groceries)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDemoFillPending}
-                  className="w-full py-2.5 px-3 rounded-xl bg-slate-950/60 hover:bg-slate-800 text-slate-300 text-xs font-semibold flex items-center justify-center gap-2 border border-white/10 cursor-pointer"
-                >
-                  <KeyRound className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span className="truncate">Demo Pending Verification Store</span>
-                </button>
-              </div>
             </form>
           ) : (
             <form onSubmit={handleRegister} className="space-y-3.5 max-h-[64dvh] overflow-y-auto pr-1">

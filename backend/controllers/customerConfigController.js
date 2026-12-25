@@ -210,6 +210,7 @@ const DEFAULT_CONFIG = {
   brandSuffix: 'Basket',
   logoUrl: '/logo.webp',
   sellerLogoUrl: '/logo.webp',
+  sellerMode: 'single',
   searchPlaceholder: 'Search "milk", "lays", "onions"...',
   productsSectionTitle: 'Bestsellers',
   productsSectionSubtitle: '',
@@ -323,6 +324,10 @@ async function getOrCreateCustomerConfig() {
     }
     if (!config.sellerLogoUrl) {
       config.sellerLogoUrl = '/logo.webp';
+      dirty = true;
+    }
+    if (!['single', 'multiple'].includes(config.sellerMode)) {
+      config.sellerMode = 'single';
       dirty = true;
     }
     const hasLegacyNav =
@@ -568,6 +573,8 @@ exports.updateCustomerConfig = async (req, res, next) => {
           field === 'referralShareText'
         ) {
           config[field] = String(req.body[field] ?? '').trim().slice(0, 320);
+        } else if (field === 'sellerMode') {
+          config.sellerMode = req.body[field] === 'multiple' ? 'multiple' : 'single';
         } else if (field === 'logoUrl' || field === 'sellerLogoUrl' || field === 'flashSaleImageUrl') {
           const val = String(req.body[field] ?? '').trim();
           if (field === 'flashSaleImageUrl') {
