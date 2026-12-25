@@ -14,7 +14,9 @@ import {
   ExternalLink,
   Radio,
   CheckCircle,
-  Truck
+  Truck,
+  ShieldCheck,
+  X
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useAuth } from '../context/AuthContext';
@@ -31,6 +33,10 @@ const DeliveryDashboard = () => {
   const [historyData, setHistoryData] = useState({ totalDeliveries: 0, totalEarnings: 0, todayDeliveries: 0, todayEarnings: 0, orders: [] });
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
+  const [showOtpModal, setShowOtpModal] = useState(false);
+  const [otpDigits, setOtpDigits] = useState(['', '', '', '']);
+  const [otpError, setOtpError] = useState('');
+  const otpInputRefs = React.useRef([]);
 
   // Fetch available orders, active order, and history
   const fetchData = async () => {
@@ -115,23 +121,67 @@ const DeliveryDashboard = () => {
     }
   };
 
-  // Handle confirming delivery to customer
-  const handleDeliver = async (orderId) => {
+  // Handle confirming delivery to customer with 4-digit OTP
+  const handleOpenOtpModal = () => {
+    setOtpDigits(['', '', '', '']);
+    setOtpError('');
+    setShowOtpModal(true);
+    setTimeout(() => otpInputRefs.current[0]?.focus(), 100);
+  };
+
+  const handleOtpDigitChange = (index, val) => {
+    const clean = val.replace(/\D/g, '');
+    if (!clean) {
+      const next = [...otpDigits];
+      next[index] = '';
+      setOtpDigits(next);
+      return;
+    }
+    if (clean.length > 1) {
+      const chars = clean.slice(0, 4).split('');
+      const next = ['', '', '', ''];
+      chars.forEach((c, idx) => {
+        next[idx] = c;
+      });
+      setOtpDigits(next);
+      otpInputRefs.current[Math.min(3, chars.length)]?.focus();
+      return;
+    }
+    const next = [...otpDigits];
+    next[index] = clean[0];
+    setOtpDigits(next);
+    if (index < 3) otpInputRefs.current[index + 1]?.focus();
+  };
+
+  const handleOtpKeyDown = (index, e) => {
+    if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
+      otpInputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const handleDeliverWithOtp = async (e) => {
+    e.preventDefault();
+    const otpCode = otpDigits.join('');
+    if (!activeOrder?._id || otpCode.length !== 4) return;
     setActionLoading(true);
+    setOtpError('');
     try {
-      const res = await api.put(`/delivery/orders/${orderId}/deliver`);
+      const res = await api.put(`/delivery/orders/${activeOrder._id}/deliver`, { otp: otpCode });
       if (res.data.success) {
-        confetti({
-          particleCount: 100,
-          spread: 70,
-          origin: { y: 0.6 },
-        });
+        try {
+          confetti({
+            particleCount: 100,
+            spread: 70,
+            origin: { y: 0.6 },
+          });
+        } catch {}
+        setShowOtpModal(false);
         setActiveOrder(null);
         setActiveTab('history');
         fetchData();
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to complete delivery.');
+      setOtpError(err.response?.data?.message || 'Invalid 4-digit OTP. Please check with customer.');
     } finally {
       setActionLoading(false);
     }
@@ -453,15 +503,82 @@ const DeliveryDashboard = () => {
                   </button>
                 ) : (
                   <button
-                    onClick={() => handleDeliver(activeOrder._id)}
+                    onClick={handleOpenOtpModal}
                     disabled={actionLoading}
                     className="flex-1 py-3.5 sm:py-4 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm shadow-xl shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    <CheckCircle2 className="w-5 h-5 shrink-0" />
-                    <span className="hidden sm:inline">CONFIRM DELIVERY (HANDED OVER TO CUSTOMER) ✅</span>
-                    <span className="sm:hidden">CONFIRM DELIVERY ✅</span>
+                    <ShieldCheck className="w-5 h-5 shrink-0" />
+                    <span className="hidden sm:inline">ENTER CUSTOMER OTP &amp; COMPLETE DELIVERY ✅</span>
+                    <span className="sm:hidden">ENTER OTP &amp; DELIVER ✅</span>
                   </button>
                 )}
+              </div>
+            </div>
+          )}
+
+          {/* 4-Digit Customer Delivery OTP Verification Modal */}
+          {showOtpModal && activeOrder && (
+            <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-6 shadow-2xl relative space-y-4">
+                <button
+                  type="button"
+                  onClick={() => setShowOtpModal(false)}
+                  className="absolute right-4 top-4 p-1.5 rounded-full hover:bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-white">Customer Delivery OTP</h3>
+                    <p className="text-[11px] text-slate-400 font-semibold">
+                      {activeOrder.orderNumber} • {activeOrder.customer?.name || 'Customer'}
+                    </p>
+                  </div>
+                </div>
+
+                <p className="text-xs text-slate-300 bg-slate-950/80 border border-slate-800 rounded-2xl p-3 leading-relaxed">
+                  Customer se unke <strong className="text-emerald-400">Orders screen</strong> par dikh raha <strong className="text-white">4-digit PIN</strong> pooch kar enter karein:
+                </p>
+
+                {otpError && (
+                  <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-bold flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{otpError}</span>
+                  </div>
+                )}
+
+                <form onSubmit={handleDeliverWithOtp} className="space-y-4">
+                  <div className="grid grid-cols-4 gap-2.5">
+                    {otpDigits.map((d, idx) => (
+                      <input
+                        key={idx}
+                        ref={(el) => {
+                          otpInputRefs.current[idx] = el;
+                        }}
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={d}
+                        onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
+                        onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                        className="h-14 rounded-2xl border-2 border-slate-700 focus:border-emerald-400 bg-slate-950 text-center text-xl font-black text-white focus:outline-none tabular-nums"
+                      />
+                    ))}
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={otpDigits.join('').length !== 4 || actionLoading}
+                    className="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg disabled:opacity-50 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>{actionLoading ? 'Verifying OTP...' : 'Verify OTP & Complete Delivery'}</span>
+                  </button>
+                </form>
               </div>
             </div>
           )}

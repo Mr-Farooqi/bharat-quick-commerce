@@ -16,7 +16,8 @@ import {
   AlertCircle,
   RefreshCw,
   Receipt,
-  Bike
+  Bike,
+  ShieldCheck
 } from 'lucide-react';
 
 const ACTIVE_STATUSES = new Set(['placed', 'confirmed', 'packing', 'ready_for_pickup', 'out_for_delivery']);
@@ -164,7 +165,17 @@ const MyOrders = ({ onBack, onTrackOrder, refreshKey = 0 }) => {
       setOrders((prev) =>
         prev.map((o) =>
           String(o._id) === String(data.orderId)
-            ? { ...o, status: data.status || o.status, deliveryPartner: data.deliveryPartner || o.deliveryPartner }
+            ? {
+                ...o,
+                status: data.status || o.status,
+                deliveryPartner: data.deliveryPartner || o.deliveryPartner,
+                deliveryOtp:
+                  data.status === 'out_for_delivery'
+                    ? data.deliveryOtp || o.deliveryOtp
+                    : data.status && data.status !== 'out_for_delivery'
+                      ? undefined
+                      : o.deliveryOtp,
+              }
             : o
         )
       );
@@ -516,6 +527,38 @@ const MyOrders = ({ onBack, onTrackOrder, refreshKey = 0 }) => {
                       isDelivered={progress.isDelivered}
                       showMilestones
                     />
+                  )}
+
+                  {/* 4-Digit Delivery Verification OTP (shown only when On the way) */}
+                  {ord.status === 'out_for_delivery' && ord.deliveryOtp && (
+                    <div className="mt-2 p-3 sm:p-3.5 rounded-2xl bg-gradient-to-r from-[#052E16] via-[#06371B] to-[#0E532B] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-sm">
+                      <div className="flex items-start gap-2.5">
+                        <div className="w-8 h-8 rounded-xl bg-[#D9F99D] text-[#06371B] flex items-center justify-center shrink-0 mt-0.5">
+                          <ShieldCheck className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-black uppercase tracking-wider text-[#D9F99D] block">
+                            Delivery Verification PIN
+                          </span>
+                          <p className="text-[11px] text-emerald-100/90 font-semibold leading-snug">
+                            Order lene se pehle Rider / Seller ko ye 4-digit OTP batayein
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 self-start sm:self-center">
+                        {String(ord.deliveryOtp)
+                          .slice(0, 4)
+                          .split('')
+                          .map((digit, dIdx) => (
+                            <span
+                              key={dIdx}
+                              className="w-9 h-10 rounded-xl bg-[#D9F99D] text-[#052E16] font-black text-lg flex items-center justify-center shadow-xs tabular-nums"
+                            >
+                              {digit}
+                            </span>
+                          ))}
+                      </div>
+                    </div>
                   )}
                 </div>
 

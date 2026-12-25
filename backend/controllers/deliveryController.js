@@ -1,5 +1,10 @@
 const Order = require('../models/Order');
 const User = require('../models/User');
+const {
+  ensureOrderDeliveryOtp,
+  verifyDeliveryOtpInput,
+  sanitizeOrderForStaff,
+} = require('../utils/deliveryOtpHelper');
 
 // @desc    Get all available orders ready for delivery partner pickup
 // @route   GET /api/delivery/available
@@ -125,6 +130,7 @@ exports.pickupOrder = async (req, res, next) => {
       _id: req.params.id,
       deliveryPartner: req.user.id,
     })
+      .select('+deliveryOtp')
       .populate('shop', 'name phone address')
       .populate('customer', 'name phone');
 
@@ -132,6 +138,7 @@ exports.pickupOrder = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Order not found or not assigned to you' });
     }
 
+    await ensureOrderDeliveryOtp(order);
     order.status = 'out_for_delivery';
     order.pickedUpAt = new Date();
     order.statusHistory.push({
@@ -147,6 +154,7 @@ exports.pickupOrder = async (req, res, next) => {
       io.to(`order_${order._id}`).emit('orderStatusUpdated', {
         orderId: order._id,
         status: 'out_for_delivery',
+        deliveryOtp: order.deliveryOtp,
         note: 'Order is out for delivery with rider!',
       });
       io.to(`shop_${order.shop._id}`).emit('orderStatusUpdated', {
@@ -156,13 +164,14 @@ exports.pickupOrder = async (req, res, next) => {
       io.to(`customer_${order.customer._id}`).emit('customerOrderNotification', {
         orderId: order._id,
         status: 'out_for_delivery',
+        deliveryOtp: order.deliveryOtp,
         message: 'Your BharatBasket order is out for delivery! Rider is on the way.',
       });
     }
 
     res.json({
       success: true,
-      order,
+      order: sanitizeOrderForStaff(order),
       message: 'Store pickup confirmed! Now delivering to customer.',
     });
   } catch (error) {
@@ -179,11 +188,21 @@ exports.deliverOrder = async (req, res, next) => {
       _id: req.params.id,
       deliveryPartner: req.user.id,
     })
+      .select('+deliveryOtp')
       .populate('shop', 'name phone address')
       .populate('customer', 'name phone');
 
     if (!order) {
       return res.status(404).json({ success: false, message: 'Order not found or not assigned to you' });
+    }
+
+    await ensureOrderDeliveryOtp(order);
+    const otpCheck = verifyDeliveryOtpInput(order, req.body?.otp);
+    if (!otpCheck.ok) {
+      return res.status(otpCheck.statusCode).json({
+        success: false,
+        message: otpCheck.message,
+      });
     }
 
     order.status = 'delivered';
@@ -192,7 +211,7 @@ exports.deliverOrder = async (req, res, next) => {
     order.statusHistory.push({
       status: 'delivered',
       timestamp: new Date(),
-      note: `Order safely delivered to customer by rider ${req.user.name}.`,
+      note: `Order safely delivered to customer by rider ${req.user.name} (OTP verified).`,
     });
 
     await order.save();
@@ -217,7 +236,7 @@ exports.deliverOrder = async (req, res, next) => {
 
     res.json({
       success: true,
-      order,
+      order: sanitizeOrderForStaff(order),
       payoutEarned: order.deliveryPartnerPayout || 45,
       message: `Delivery completed successfully! ₹${order.deliveryPartnerPayout || 45} added to your earnings.`,
     });

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const crypto = require('crypto');
 
 const OrderItemSchema = new mongoose.Schema({
   product: {
@@ -98,6 +99,11 @@ const OrderSchema = new mongoose.Schema({
   deliveredAt: {
     type: Date,
   },
+  deliveryOtp: {
+    type: String,
+    default: '',
+    select: false,
+  },
   paymentMethod: {
     type: String,
     enum: ['COD', 'ONLINE'],
@@ -111,11 +117,14 @@ const OrderSchema = new mongoose.Schema({
   statusHistory: [OrderStatusHistorySchema],
 }, { timestamps: true });
 
-// Auto generate orderNumber
+// Auto generate orderNumber & 4-digit delivery verification OTP
 OrderSchema.pre('validate', function (next) {
   if (!this.orderNumber) {
     const random = Math.floor(100000 + Math.random() * 900000);
     this.orderNumber = `BHT-${random}`;
+  }
+  if (!this.deliveryOtp) {
+    this.deliveryOtp = String(crypto.randomInt(1000, 10000));
   }
   next();
 });

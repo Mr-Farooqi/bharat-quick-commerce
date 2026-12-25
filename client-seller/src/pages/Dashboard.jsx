@@ -19,6 +19,7 @@ import {
   Bike,
   Store
 } from 'lucide-react';
+import DeliveryOtpModal from '../components/DeliveryOtpModal';
 
 const STATUS_BADGE = {
   placed: 'bg-amber-100 text-amber-900 border-amber-200',
@@ -50,6 +51,8 @@ const Dashboard = ({ onOpenSelfDeliver, onSelfDeliverCountChange }) => {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [otpModalOrder, setOtpModalOrder] = useState(null);
+  const [otpError, setOtpError] = useState('');
 
   const fetchOrdersAndStats = async () => {
     try {
@@ -75,6 +78,29 @@ const Dashboard = ({ onOpenSelfDeliver, onSelfDeliverCountChange }) => {
     const interval = setInterval(fetchOrdersAndStats, 6000);
     return () => clearInterval(interval);
   }, []);
+
+  const handleConfirmDeliveredWithOtp = async (otpCode) => {
+    if (!otpModalOrder?._id) return;
+    setActionLoading(otpModalOrder._id);
+    setOtpError('');
+    setNotice(null);
+    try {
+      await api.put(`/seller/orders/${otpModalOrder._id}/status`, {
+        status: 'delivered',
+        otp: otpCode,
+      });
+      await fetchOrdersAndStats();
+      setOtpModalOrder(null);
+      setNotice({
+        type: 'success',
+        text: `Order #${otpModalOrder.orderNumber || ''} OTP verified & completed!`,
+      });
+    } catch (err) {
+      setOtpError(err.response?.data?.message || 'Invalid 4-digit OTP. Please try again.');
+    } finally {
+      setActionLoading(null);
+    }
+  };
 
   const handleUpdateStatus = async (orderId, newStatus, orderMeta = null) => {
     setActionLoading(orderId);
@@ -674,11 +700,14 @@ const Dashboard = ({ onOpenSelfDeliver, onSelfDeliverCountChange }) => {
                           <button
                             type="button"
                             disabled={actionLoading === ord._id}
-                            onClick={() => handleUpdateStatus(ord._id, 'delivered')}
+                            onClick={() => {
+                              setOtpError('');
+                              setOtpModalOrder(ord);
+                            }}
                             className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-2xl shadow-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95 transition-all"
                           >
                             <CheckCircle className="w-4 h-4" />
-                            <span>{actionLoading === ord._id ? 'Saving...' : 'Mark Delivered'}</span>
+                            <span>{actionLoading === ord._id ? 'Saving...' : 'Enter OTP & Deliver'}</span>
                           </button>
                         ) : (
                           <span className="text-[11px] font-black text-purple-800 bg-purple-100 border border-purple-200 px-3 py-1.5 rounded-xl inline-flex items-center gap-1.5">
@@ -704,6 +733,17 @@ const Dashboard = ({ onOpenSelfDeliver, onSelfDeliverCountChange }) => {
           </div>
         )}
       </div>
+
+      <DeliveryOtpModal
+        order={otpModalOrder}
+        loading={Boolean(otpModalOrder && actionLoading === otpModalOrder._id)}
+        error={otpError}
+        onClose={() => {
+          setOtpError('');
+          setOtpModalOrder(null);
+        }}
+        onConfirm={handleConfirmDeliveredWithOtp}
+      />
     </div>
   );
 };

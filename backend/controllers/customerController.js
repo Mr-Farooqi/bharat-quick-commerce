@@ -9,6 +9,7 @@ const {
   linkReferralForCustomer,
   processFirstOrderReferralReward,
 } = require('../utils/referralHelper');
+const { ensureOrderDeliveryOtp } = require('../utils/deliveryOtpHelper');
 
 // Helper for distance calculation in kilometers (Haversine formula)
 function getDistanceFromLatLonInKm(lat1, lon1, lat2, lon2) {
@@ -439,10 +440,22 @@ exports.placeOrder = async (req, res, next) => {
 exports.getCustomerOrders = async (req, res, next) => {
   try {
     const orders = await Order.find({ customer: req.user.id })
+      .select('+deliveryOtp')
       .populate('shop', 'name phone address bannerImage')
       .sort({ createdAt: -1 });
 
-    res.json({ success: true, count: orders.length, orders });
+    const serialized = [];
+    for (const ord of orders) {
+      const obj = ord.toObject();
+      if (ord.status === 'out_for_delivery') {
+        obj.deliveryOtp = await ensureOrderDeliveryOtp(ord);
+      } else {
+        delete obj.deliveryOtp;
+      }
+      serialized.push(obj);
+    }
+
+    res.json({ success: true, count: serialized.length, orders: serialized });
   } catch (error) {
     next(error);
   }
@@ -454,6 +467,7 @@ exports.getCustomerOrders = async (req, res, next) => {
 exports.getOrderDetails = async (req, res, next) => {
   try {
     const order = await Order.findById(req.params.id)
+      .select('+deliveryOtp')
       .populate('shop', 'name phone address bannerImage rating')
       .populate('customer', 'name email phone');
 
@@ -466,7 +480,14 @@ exports.getOrderDetails = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Not authorized to view this order' });
     }
 
-    res.json({ success: true, order });
+    const obj = order.toObject();
+    if (order.status === 'out_for_delivery') {
+      obj.deliveryOtp = await ensureOrderDeliveryOtp(order);
+    } else {
+      delete obj.deliveryOtp;
+    }
+
+    res.json({ success: true, order: obj });
   } catch (error) {
     next(error);
   }

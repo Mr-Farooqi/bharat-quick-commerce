@@ -2,6 +2,11 @@ const Shop = require('../models/Shop');
 const ShopProduct = require('../models/ShopProduct');
 const Product = require('../models/Product');
 const Order = require('../models/Order');
+const {
+  ensureOrderDeliveryOtp,
+  verifyDeliveryOtpInput,
+  sanitizeOrderForStaff,
+} = require('../utils/deliveryOtpHelper');
 
 // Helper to get or verify seller's shop
 const getSellerShop = async (userId) => {
@@ -210,8 +215,9 @@ exports.updateOrderStatus = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Shop not found' });
     }
 
-    const { status, note } = req.body;
+    const { status, note, otp } = req.body;
     const order = await Order.findOne({ _id: req.params.id, shop: shop._id })
+      .select('+deliveryOtp')
       .populate('customer', 'name email phone');
 
     if (!order) {
@@ -223,6 +229,22 @@ exports.updateOrderStatus = async (req, res, next) => {
         success: false,
         message: 'Partner fleet orders can only be marked delivered by the assigned rider.',
       });
+    }
+
+    if (status === 'delivered') {
+      await ensureOrderDeliveryOtp(order);
+      const otpCheck = verifyDeliveryOtpInput(order, otp);
+      if (!otpCheck.ok) {
+        return res.status(otpCheck.statusCode).json({
+          success: false,
+          message: otpCheck.message,
+        });
+      }
+      order.deliveredAt = new Date();
+    }
+
+    if (status === 'out_for_delivery') {
+      await ensureOrderDeliveryOtp(order);
     }
 
     order.status = status;
@@ -245,12 +267,14 @@ exports.updateOrderStatus = async (req, res, next) => {
         orderId: order._id,
         orderNumber: order.orderNumber,
         status: order.status,
+        deliveryOtp: order.status === 'out_for_delivery' ? order.deliveryOtp : undefined,
         updatedAt: order.updatedAt,
       });
       io.to(`customer_${order.customer._id}`).emit('customerOrderNotification', {
         orderId: order._id,
         orderNumber: order.orderNumber,
         status: order.status,
+        deliveryOtp: order.status === 'out_for_delivery' ? order.deliveryOtp : undefined,
       });
 
       // If delivery is by partner and not yet claimed, notify delivery partners
@@ -271,7 +295,11 @@ exports.updateOrderStatus = async (req, res, next) => {
       }
     }
 
-    res.json({ success: true, order, message: `Order status updated to '${status}'` });
+    res.json({
+      success: true,
+      order: sanitizeOrderForStaff(order),
+      message: `Order status updated to '${status}'`,
+    });
   } catch (error) {
     next(error);
   }

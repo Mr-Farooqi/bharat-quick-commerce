@@ -11,7 +11,8 @@ import {
   MapPin,
   Store,
   X,
-  Phone
+  Phone,
+  ShieldCheck
 } from 'lucide-react';
 
 const steps = [
@@ -42,6 +43,12 @@ const OrderTrackingModal = ({ order, onClose }) => {
         ...prev,
         status: data.status,
         deliveryPartner: data.deliveryPartner || prev.deliveryPartner,
+        deliveryOtp:
+          data.status === 'out_for_delivery'
+            ? data.deliveryOtp || prev.deliveryOtp
+            : data.status && data.status !== 'out_for_delivery'
+              ? undefined
+              : prev.deliveryOtp,
       }));
     });
 
@@ -99,6 +106,38 @@ const OrderTrackingModal = ({ order, onClose }) => {
             showMilestones={false}
           />
         </div>
+
+        {/* 4-Digit Delivery Verification OTP (shown only when On the way) */}
+        {currentOrder.status === 'out_for_delivery' && currentOrder.deliveryOtp && (
+          <div className="mt-4 p-3.5 rounded-2xl bg-gradient-to-r from-[#052E16] via-[#06371B] to-[#0E532B] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-sm">
+            <div className="flex items-start gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-[#D9F99D] text-[#06371B] flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#D9F99D] block">
+                  Delivery Verification OTP
+                </span>
+                <p className="text-[11px] text-emerald-100/90 font-semibold leading-snug">
+                  Share this 4-digit PIN with the delivery partner / seller on arrival
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 self-start sm:self-center">
+              {String(currentOrder.deliveryOtp)
+                .slice(0, 4)
+                .split('')
+                .map((digit, idx) => (
+                  <span
+                    key={idx}
+                    className="w-9 h-10 rounded-xl bg-[#D9F99D] text-[#052E16] font-black text-lg flex items-center justify-center shadow-xs tabular-nums"
+                  >
+                    {digit}
+                  </span>
+                ))}
+            </div>
+          </div>
+        )}
 
         {/* Live Stepper */}
         <div className="my-6 p-5 rounded-2xl bg-slate-50 border border-slate-200/80">
