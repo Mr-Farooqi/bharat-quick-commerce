@@ -15,6 +15,7 @@ import SellerBottomNavigation from './components/SellerBottomNavigation';
 import SellerSupportModal from './components/SellerSupportModal';
 import AppUpdatePopup from './components/AppUpdatePopup';
 import SellerAndroidAppPopup from './components/SellerAndroidAppPopup';
+import { startAppTelemetry } from './utils/appTelemetry';
 
 const checkIsNativeSellerApp = () => {
   try {
@@ -32,6 +33,10 @@ const SellerApp = () => {
   const [unreadSupportCount, setUnreadSupportCount] = useState(0);
   const [selfDeliverCount, setSelfDeliverCount] = useState(0);
   const isNativeApp = checkIsNativeSellerApp();
+
+  useEffect(() => {
+    return startAppTelemetry(api, user?._id || user?.id || null);
+  }, [user?._id, user?.id]);
 
   useEffect(() => {
     if (!user?._id) return;

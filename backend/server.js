@@ -18,8 +18,12 @@ const sellerRoutes = require('./routes/sellerRoutes');
 const customerRoutes = require('./routes/customerRoutes');
 const deliveryRoutes = require('./routes/deliveryRoutes');
 const appUpdateRoutes = require('./routes/appUpdateRoutes');
+const telemetryRoutes = require('./routes/telemetryRoutes');
+const AppDeviceSession = require('./models/AppDeviceSession');
+const { getSocketIp, upsertDeviceSession } = require('./utils/telemetryHelper');
 
 const app = express();
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 
 // Allowed frontend origins
@@ -105,8 +109,53 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('disconnect', () => {
+  socket.on('telemetry:hello', async (payload = {}) => {
+    try {
+      const appKey = ['customer', 'seller', 'delivery'].includes(payload.appKey)
+        ? payload.appKey
+        : null;
+      const deviceId = String(payload.deviceId || '').trim();
+      if (!appKey || !deviceId) return;
+      const hadRegistration = Boolean(socket.data?.telemetryRegistered);
+      socket.data.telemetryAppKey = appKey;
+      socket.data.telemetryDeviceId = deviceId;
+      socket.data.telemetryRegistered = true;
+
+      await upsertDeviceSession({
+        appKey,
+        deviceId,
+        ipAddress: getSocketIp(socket),
+        userAgent: socket.handshake?.headers?.['user-agent'] || '',
+        platformHint: payload.platform || '',
+        deviceNameHint: payload.deviceName || '',
+        isAppInstalled: Boolean(payload.isAppInstalled),
+        installedVersionCode: payload.versionCode,
+        installedVersionName: payload.versionName,
+        appliedReleaseNumber: payload.releaseNumber,
+        userId: payload.userId || null,
+        isOnline: true,
+        socketDelta: hadRegistration ? 0 : 1,
+      });
+    } catch (err) {
+      console.warn('[Telemetry Socket] hello error:', err.message);
+    }
+  });
+
+  socket.on('disconnect', async () => {
     console.log(`[Socket.io] Client disconnected: ${socket.id}`);
+    try {
+      if (socket.data?.telemetryRegistered && socket.data?.telemetryAppKey && socket.data?.telemetryDeviceId) {
+        await upsertDeviceSession({
+          appKey: socket.data.telemetryAppKey,
+          deviceId: socket.data.telemetryDeviceId,
+          ipAddress: getSocketIp(socket),
+          socketDelta: -1,
+          isOnline: false,
+        });
+      }
+    } catch (err) {
+      console.warn('[Telemetry Socket] disconnect error:', err.message);
+    }
   });
 });
 
@@ -149,6 +198,7 @@ app.use('/api/customer', customerRoutes);
 app.use('/api/delivery', deliveryRoutes);
 app.use('/delivery', deliveryRoutes);
 app.use('/api/app-updates', appUpdateRoutes);
+app.use('/api/telemetry', telemetryRoutes);
 
 // Central Error Handler
 app.use(errorHandler);
@@ -158,6 +208,11 @@ const PORT = process.env.PORT || 5000;
 // Connect to Database and start server
 connectDB().then(async () => {
   await autoSeedIfEmpty();
+  try {
+    await AppDeviceSession.updateMany({ isOnline: true }, { isOnline: false, activeSocketCount: 0 });
+  } catch (e) {
+    console.warn('[Telemetry] Reset online flags warning:', e.message);
+  }
   server.listen(PORT, () => {
     console.log(`=======================================================`);
     console.log(`🚀 BharatBasket Quick-Commerce Central API running on PORT: ${PORT}`);

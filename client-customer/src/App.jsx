@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { Wrench } from 'lucide-react';
 import api from './api';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { startAppTelemetry } from './utils/appTelemetry';
 import { ConfigProvider, useConfig } from './context/ConfigContext';
 import { LocationProvider, useLocation } from './context/LocationContext';
 import { ShopProvider, useShop } from './context/ShopContext';
@@ -126,6 +127,10 @@ const CustomerAppContent = () => {
 
   const { user } = useAuth();
   const { showLocationModal, setShowLocationModal } = useLocation();
+
+  useEffect(() => {
+    return startAppTelemetry(api, user?._id || user?.id || null);
+  }, [user?._id, user?.id]);
   const { showShopModal, setShowShopModal } = useShop();
   const { itemCount, isOpenCart, setIsOpenCart } = useCart();
   const { config } = useConfig();

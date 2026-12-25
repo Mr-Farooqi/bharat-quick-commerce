@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useAuth } from './context/AuthContext';
+import api from './api';
+import { startAppTelemetry } from './utils/appTelemetry';
 import Navbar from './components/Navbar';
 import AppUpdatePopup from './components/AppUpdatePopup';
 import DeliveryDashboard from './pages/DeliveryDashboard';
@@ -7,6 +9,10 @@ import Login from './pages/Login';
 
 function App() {
   const { user, loading } = useAuth();
+
+  useEffect(() => {
+    return startAppTelemetry(api, user?._id || user?.id || null);
+  }, [user?._id, user?.id]);
 
   if (loading) {
     return (

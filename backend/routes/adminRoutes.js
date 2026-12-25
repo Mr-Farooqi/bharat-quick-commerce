@@ -42,6 +42,7 @@ const {
   saveEmailSettings,
   testEmailSettings,
 } = require('../controllers/emailSettingsController');
+const { getAdminAppTelemetry } = require('../controllers/telemetryController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 
 // Strictly require Admin Role for all routes in this file
@@ -85,5 +86,7 @@ router.post('/users/:id/impersonate', impersonateUser);
 router.get('/email-settings', getEmailSettings);
 router.put('/email-settings', saveEmailSettings);
 router.post('/email-settings/test', testEmailSettings);
+
+router.get('/telemetry', getAdminAppTelemetry);
 
 module.exports = router;

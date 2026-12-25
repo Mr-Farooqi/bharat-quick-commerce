@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Capacitor } from '@capacitor/core';
+import api from '../api';
+import { reportAppDownload } from '../utils/appTelemetry';
 import { useSellerConfig } from '../context/SellerConfigContext';
 import {
   Download,
@@ -56,6 +58,7 @@ const SellerAndroidAppPopup = () => {
   if (!isOpen) return null;
 
   const handleDownloadApk = () => {
+    reportAppDownload(api, 'popup_download');
     try {
       const link = document.createElement('a');
       link.href = APK_URL;

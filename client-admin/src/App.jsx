@@ -14,6 +14,7 @@ import Notifications from './pages/Notifications';
 import CustomerControl from './pages/CustomerControl';
 import EmailSettings from './pages/EmailSettings';
 import AppUpdates from './pages/AppUpdates';
+import AppTelemetry from './pages/AppTelemetry';
 import Sidebar from './components/Sidebar';
 import Navbar from './components/Navbar';
 import { LayoutDashboard, Store, ShoppingBag, Smartphone, Sliders, Headphones, Users as UsersIcon } from 'lucide-react';
@@ -84,6 +85,10 @@ const AdminApp = () => {
       subtitle: 'Organized control center for branding, sky themes, banners, pricing & rules',
     },
     app_updates: { title: 'OTA App Update Center', subtitle: 'Publish instant syncs & APK releases for mobile apps' },
+    app_telemetry: {
+      title: 'App Downloads, IP & Device Tracking',
+      subtitle: 'Live Customer, Seller & Rider downloads, active IPs, multi-device logins, wrong passwords & outdated apps',
+    },
   };
 
   const currentMeta = titles[activeTab] || titles.dashboard;
@@ -123,6 +128,7 @@ const AdminApp = () => {
           {activeTab === 'email_settings' && <EmailSettings />}
           {activeTab === 'customer_control' && <CustomerControl />}
           {activeTab === 'app_updates' && <AppUpdates />}
+          {activeTab === 'app_telemetry' && <AppTelemetry />}
         </main>
 
         {/* Bottom Floating Dock for Mobile Phones */}

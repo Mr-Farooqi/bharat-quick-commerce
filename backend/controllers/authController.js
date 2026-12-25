@@ -9,6 +9,7 @@ const {
   ensureUserReferralCode,
   linkReferralForCustomer,
 } = require('../utils/referralHelper');
+const { recordAuthAttempt } = require('../utils/telemetryHelper');
 
 const OTP_SECRET = process.env.JWT_SECRET || 'super_secret_jwt_key_blinkit_production_2026_secure';
 
@@ -101,6 +102,13 @@ exports.register = async (req, res, next) => {
 
     const token = generateToken(user._id, user.role);
 
+    recordAuthAttempt({
+      req,
+      eventType: 'register',
+      user,
+      identifier: user.email || user.phone,
+    });
+
     res.status(201).json({
       success: true,
       token,
@@ -135,16 +143,36 @@ exports.login = async (req, res, next) => {
     // Check user exists with password included
     const user = await User.findOne({ email }).select('+password');
     if (!user) {
+      await recordAuthAttempt({
+        req,
+        eventType: 'login_failed',
+        identifier: email,
+        reason: 'Account not found',
+      });
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
     // Check password
     const isMatch = await user.matchPassword(password);
     if (!isMatch) {
+      await recordAuthAttempt({
+        req,
+        eventType: 'login_failed',
+        user,
+        identifier: email,
+        reason: 'Wrong password',
+      });
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
     if (user.isActive === false) {
+      await recordAuthAttempt({
+        req,
+        eventType: 'login_failed',
+        user,
+        identifier: email,
+        reason: 'Account blocked by Admin',
+      });
       return res.status(403).json({
         success: false,
         message: 'Your account has been blocked by Admin. Please contact support.',
@@ -153,11 +181,25 @@ exports.login = async (req, res, next) => {
 
     // Role verification (if user logs into Admin portal, verify role is admin)
     if (requestedRole && user.role !== requestedRole) {
+      await recordAuthAttempt({
+        req,
+        eventType: 'login_failed',
+        user,
+        identifier: email,
+        reason: `Role mismatch (${user.role} vs ${requestedRole})`,
+      });
       return res.status(403).json({
         success: false,
         message: `Unauthorized portal access. You are registered as '${user.role}', not '${requestedRole}'.`,
       });
     }
+
+    await recordAuthAttempt({
+      req,
+      eventType: 'login_success',
+      user,
+      identifier: email,
+    });
 
     let shop = null;
     if (user.role === 'seller') {
@@ -580,6 +622,14 @@ exports.verifyCustomerEmailOtp = async (req, res, next) => {
       if (user.loginOtpHash !== expectedHash) {
         user.loginOtpAttempts = (user.loginOtpAttempts || 0) + 1;
         await user.save({ validateBeforeSave: false });
+        await recordAuthAttempt({
+          req,
+          appKey: 'customer',
+          eventType: 'otp_failed',
+          user,
+          identifier: last10,
+          reason: 'Invalid 6-digit OTP',
+        });
         return res.status(400).json({
           success: false,
           message: 'Invalid OTP code. Please check your email and try again.',
@@ -608,6 +658,13 @@ exports.verifyCustomerEmailOtp = async (req, res, next) => {
       if (pending.otpHash !== expectedHash) {
         pending.attempts = (pending.attempts || 0) + 1;
         await pending.save();
+        await recordAuthAttempt({
+          req,
+          appKey: 'customer',
+          eventType: 'otp_failed',
+          identifier: `${last10} (${pending.email})`,
+          reason: 'Invalid signup OTP',
+        });
         return res.status(400).json({
           success: false,
           message: 'Invalid OTP code. Please check your email and try again.',
@@ -637,6 +694,13 @@ exports.verifyCustomerEmailOtp = async (req, res, next) => {
     }
 
     await ensureUserReferralCode(user);
+    await recordAuthAttempt({
+      req,
+      appKey: 'customer',
+      eventType: 'otp_success',
+      user,
+      identifier: user.email || last10,
+    });
     const token = generateToken(user._id, user.role);
     res.json({
       success: true,

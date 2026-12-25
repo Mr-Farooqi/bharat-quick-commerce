@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { io } from 'socket.io-client';
 import { Sparkles, Download, X, RefreshCw, ShieldCheck, Zap } from 'lucide-react';
 import api from '../api';
+import { reportAppDownload } from '../utils/appTelemetry';
 import {
   APP_VERSION_CODE,
   APP_VERSION_NAME,
@@ -254,6 +255,7 @@ const AppUpdatePopup = () => {
     }
 
     if (updateInfo.needsApkBinary) {
+      reportAppDownload(api, 'apk_update');
       const targetUrl = `${updateInfo.apkUrl}?v=${updateInfo.versionCode}&r=${updateInfo.releaseNumber}`;
       const opened = window.open(targetUrl, '_system');
       if (!opened) {
