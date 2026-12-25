@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { Wrench } from 'lucide-react';
 import api from './api';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { ConfigProvider, useConfig } from './context/ConfigContext';
 import { LocationProvider, useLocation } from './context/LocationContext';
 import { ShopProvider, useShop } from './context/ShopContext';
@@ -124,6 +124,7 @@ const CustomerAppContent = () => {
     fetchCategories();
   }, []);
 
+  const { user } = useAuth();
   const { showLocationModal, setShowLocationModal } = useLocation();
   const { showShopModal, setShowShopModal } = useShop();
   const { itemCount, isOpenCart, setIsOpenCart } = useCart();
@@ -293,15 +294,7 @@ const CustomerAppContent = () => {
           />
         )}
 
-        <main
-          className={
-            isKeyboardOpen
-              ? 'pb-6'
-              : itemCount > 0 && config?.showBottomCartBar !== false
-              ? 'pb-40 sm:pb-44'
-              : 'pb-20 sm:pb-24'
-          }
-        >
+        <main className="pb-6 sm:pb-8">
           {currentView === 'home' ? (
             <Home
               search={search}
@@ -337,19 +330,106 @@ const CustomerAppContent = () => {
         </main>
       </div>
 
-      {/* Footer */}
-      <footer className="bg-white/85 border-t border-[#06371B]/[0.08] py-7 text-center text-xs text-[#4A6151] space-y-1.5">
-        <div className="font-extrabold text-sm text-[#06371B] flex items-center justify-center gap-2">
-          <img
-            src={config?.logoUrl || '/logo.webp'}
-            alt="BharatBasket"
-            className="w-6 h-6 rounded-lg object-contain shadow-xs"
-          />
-          <span>{config?.footerTagline || 'BharatBasket - 10-Minute Quick Commerce'}</span>
+      {/* Responsive Footer with clean clearance above BottomNavigation & BottomCartBar */}
+      <footer
+        className={`bg-white/95 border-t border-[#06371B]/[0.08] pt-6 sm:pt-8 px-4 sm:px-6 text-xs text-[#4A6151] ${
+          isKeyboardOpen || config?.showBottomNav === false
+            ? 'pb-7 sm:pb-8'
+            : itemCount > 0 && config?.showBottomCartBar !== false
+              ? 'pb-[calc(9.5rem+env(safe-area-inset-bottom))] sm:pb-44'
+              : 'pb-[calc(5.75rem+env(safe-area-inset-bottom))] sm:pb-24'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            {/* Brand & Tagline */}
+            <div className="flex items-start sm:items-center gap-3">
+              <img
+                src={config?.logoUrl || '/logo.webp'}
+                alt="BharatBasket"
+                className="w-9 h-9 rounded-xl object-contain shadow-xs border border-[#06371B]/10 bg-white shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="font-black text-sm sm:text-base text-[#06371B] tracking-tight">
+                  <span>{config?.brandPrefix || 'Bharat'}</span>
+                  <span className="text-[#F97316]">{config?.brandSuffix || 'Basket'}</span>
+                </div>
+                <p className="text-[11px] sm:text-xs font-semibold text-[#4A6151] leading-snug">
+                  {config?.footerTagline || 'BharatBasket - 10-Minute Quick Commerce'}
+                </p>
+              </div>
+            </div>
+
+            {/* Quick Responsive Navigation Links */}
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              {[
+                {
+                  label: 'Home',
+                  onClick: () => {
+                    setCurrentView('home');
+                    setActiveCategory('all');
+                    setDealsOnly(false);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  },
+                },
+                {
+                  label: 'Categories',
+                  onClick: () => setShowCategoriesSheet(true),
+                },
+                {
+                  label: 'Orders',
+                  onClick: () => {
+                    if (user) {
+                      setCurrentView('orders');
+                      window.scrollTo({ top: 0 });
+                    } else {
+                      setShowLoginModal(true);
+                    }
+                  },
+                },
+                {
+                  label: 'Profile',
+                  onClick: () => {
+                    setCurrentView('profile');
+                    window.scrollTo({ top: 0 });
+                  },
+                },
+                {
+                  label: 'Support',
+                  onClick: () => setShowSupportModal(true),
+                },
+              ].map((link) => (
+                <button
+                  key={link.label}
+                  type="button"
+                  onClick={link.onClick}
+                  className="px-3 py-1.5 rounded-xl bg-[#F3F8F4] hover:bg-[#E3F5E7] text-[#06371B] font-bold text-[11px] transition-colors cursor-pointer"
+                >
+                  {link.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Trust Pills + Copyright Strip */}
+          <div className="pt-4 border-t border-[#06371B]/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-center sm:text-left">
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 text-[10px] font-extrabold text-[#166534]">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#E9F9EC] border border-[#BBF7D0]">
+                ⚡ 10-Min Delivery
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full bg-[#E9F9EC] border border-[#BBF7D0]">
+                🥬 Fresh Daily Stock
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full bg-[#E9F9EC] border border-[#BBF7D0]">
+                🔒 Verified Stores
+              </span>
+            </div>
+
+            <p className="text-[11px] text-[#4A6151]/85 font-semibold">
+              {config?.footerCopyright || '© 2027 BharatBasket • Adil. All rights reserved.'}
+            </p>
+          </div>
         </div>
-        <p className="text-[11px] text-[#4A6151]/75 font-medium">
-          {config?.footerCopyright || '© 2027 BharatBasket • Adil. All rights reserved.'}
-        </p>
       </footer>
 
       {/* Bottom Floating Cart Bar (Hidden while soft keyboard is open so it never overlaps Search Bar) */}

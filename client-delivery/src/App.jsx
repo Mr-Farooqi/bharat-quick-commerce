@@ -32,7 +32,7 @@ function App() {
         </main>
       </div>
 
-      <footer className="py-6 border-t border-slate-900 text-center text-[11px] text-slate-600 space-y-1">
+      <footer className="px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] border-t border-slate-900 text-center text-[11px] text-slate-600 space-y-1">
         <p className="font-extrabold text-slate-400">
           Bharat<span className="text-emerald-400">Basket</span> Delivery Partner Fleet • Real-Time POS Sync
         </p>
