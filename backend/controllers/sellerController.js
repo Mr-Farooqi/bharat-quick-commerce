@@ -353,6 +353,68 @@ exports.updateInventoryItem = async (req, res, next) => {
   }
 };
 
+// @desc    Delete product item from Seller's shop inventory
+// @route   DELETE /api/seller/inventory/:id
+// @access  Private (Seller only)
+exports.deleteInventoryItem = async (req, res, next) => {
+  try {
+    const shop = await getSellerShop(req.user.id);
+    if (!shop) {
+      return res.status(404).json({ success: false, message: 'Shop not found' });
+    }
+
+    const item = await ShopProduct.findOne({ _id: req.params.id, shop: shop._id }).populate('product');
+    if (!item) {
+      return res.status(404).json({ success: false, message: 'Inventory item not found' });
+    }
+
+    const prodDoc = item.product;
+    const targetName = prodDoc?.name || 'Product Item';
+    const prevPrice = item.price;
+    const prevStock = item.stock;
+    const itemId = item._id;
+
+    await ShopProduct.findByIdAndDelete(item._id);
+
+    let removedProductDoc = false;
+    if (prodDoc && String(prodDoc.submittedByShop) === String(shop._id)) {
+      const [otherShopCount, orderRefCount] = await Promise.all([
+        ShopProduct.countDocuments({ product: prodDoc._id }),
+        Order.countDocuments({ 'items.product': prodDoc._id }),
+      ]);
+      if (otherShopCount === 0 && orderRefCount === 0) {
+        await Product.findByIdAndDelete(prodDoc._id);
+        removedProductDoc = true;
+      }
+    }
+
+    await logSellerCatalogActivity({
+      shop,
+      userId: req.user.id,
+      action: removedProductDoc ? 'product_deleted' : 'inventory_deleted',
+      targetType: removedProductDoc ? 'product' : 'inventory',
+      targetId: removedProductDoc ? prodDoc._id : itemId,
+      targetName,
+      approvalMode: shop.requireCatalogApproval !== false ? 'pending_approval' : 'direct_no_approval',
+      approvalStatus: item.approvalStatus || 'approved',
+      summary: `Deleted "${targetName}" from shop inventory (was ₹${prevPrice}, Stock: ${prevStock})`,
+      changes: [
+        { field: 'price', before: prevPrice, after: null },
+        { field: 'stock', before: prevStock, after: null },
+      ],
+    });
+
+    res.json({
+      success: true,
+      deletedId: String(itemId),
+      removedProductDoc,
+      message: `"${targetName}" inventory se delete kar diya gaya hai.`,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // @desc    Seller adds a Category (direct live if Approval Not Needed, else pending Admin approval)
 // @route   POST /api/seller/categories
 // @access  Private (Seller only)

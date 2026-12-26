@@ -12,7 +12,8 @@ import {
   Sparkles,
   Clock,
   XCircle,
-  Upload
+  Upload,
+  Trash2
 } from 'lucide-react';
 
 const Inventory = () => {
@@ -65,6 +66,29 @@ const Inventory = () => {
   const [editDescription, setEditDescription] = useState('');
   const [editCategoryId, setEditCategoryId] = useState('');
   const [editStockVal, setEditStockVal] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleConfirmDeleteItem = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      const res = await api.delete(`/seller/inventory/${deleteTarget._id}`);
+      setStatusBanner({
+        type: 'success',
+        text: res.data?.message || `"${deleteTarget.product?.name || 'Item'}" deleted from inventory.`,
+      });
+      setDeleteTarget(null);
+      await fetchInventory();
+    } catch (err) {
+      setStatusBanner({
+        type: 'error',
+        text: err.response?.data?.message || 'Failed to delete inventory item.',
+      });
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const handleLocalImageSelect = (file, setter) => {
     if (!file) return;
@@ -619,13 +643,23 @@ const Inventory = () => {
                           )}
                         </td>
                         <td className="py-3.5 px-6 text-right">
-                          <button
-                            type="button"
-                            onClick={() => openPriceEditor(item)}
-                            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold cursor-pointer"
-                          >
-                            Edit Price
-                          </button>
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openPriceEditor(item)}
+                              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold cursor-pointer"
+                            >
+                              {requireCatalogApproval ? 'Edit Price' : 'Edit'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(item)}
+                              title="Delete Product Item"
+                              className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/70 cursor-pointer transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -685,17 +719,27 @@ const Inventory = () => {
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                    <button
-                      type="button"
-                      onClick={() => openPriceEditor(item)}
-                      className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <span>₹{item.price}</span>
-                      {item.discountPrice && (
-                        <span className="text-[10px] text-emerald-700">(₹{item.discountPrice})</span>
-                      )}
-                      <Edit3 className="w-3 h-3 text-slate-500" />
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openPriceEditor(item)}
+                        className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <span>₹{item.price}</span>
+                        {item.discountPrice && (
+                          <span className="text-[10px] text-emerald-700">(₹{item.discountPrice})</span>
+                        )}
+                        <Edit3 className="w-3 h-3 text-slate-500" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(item)}
+                        title="Delete Item"
+                        className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/70 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
 
                     <div className="flex items-center gap-1.5">
                       <button
@@ -1327,6 +1371,43 @@ const Inventory = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Confirm Delete Inventory Item */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl w-full max-w-sm border border-slate-200 shadow-2xl p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-base font-black text-slate-900">Delete Product Item?</h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Kya aap <span className="font-bold text-slate-800">{deleteTarget.product?.name}</span> ko apne store inventory se delete karna chahte hain?
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-extrabold cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleConfirmDeleteItem}
+                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer disabled:opacity-60"
+              >
+                {deleting ? 'Deleting...' : 'Delete Item'}
+              </button>
+            </div>
           </div>
         </div>
       )}

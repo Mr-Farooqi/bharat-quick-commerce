@@ -6,6 +6,7 @@ const {
   getInventory,
   addToInventory,
   updateInventoryItem,
+  deleteInventoryItem,
   createSellerCategoryRequest,
   updateSellerCategory,
   createSellerProductRequest,
@@ -32,6 +33,7 @@ router.get('/stats', getSellerStats);
 router.get('/inventory', getInventory);
 router.post('/inventory', addToInventory);
 router.put('/inventory/:id', updateInventoryItem);
+router.delete('/inventory/:id', deleteInventoryItem);
 router.post('/categories', createSellerCategoryRequest);
 router.put('/categories/:id', updateSellerCategory);
 router.post('/products/request', createSellerProductRequest);

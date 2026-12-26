@@ -475,6 +475,7 @@ const Shops = () => {
           <div className="divide-y divide-slate-100 max-h-[520px] overflow-y-auto">
             {activities.map((act) => {
               const isEdit = act.action?.endsWith('_edited');
+              const isDelete = act.action?.endsWith('_deleted');
               const isDirect = act.approvalMode === 'direct_no_approval';
               return (
                 <div key={act._id} className="p-4 hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -482,9 +483,11 @@ const Shops = () => {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
                         className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
-                          isEdit
-                            ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
-                            : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          isDelete
+                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                            : isEdit
+                              ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                              : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                         }`}
                       >
                         {act.action?.replace(/_/g, ' ')}
