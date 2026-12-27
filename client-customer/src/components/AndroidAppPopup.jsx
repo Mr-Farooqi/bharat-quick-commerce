@@ -3,7 +3,6 @@ import { useConfig } from '../context/ConfigContext';
 import {
   isNativeOrStandaloneApp,
   isMobileWebBrowser,
-  isIosBrowser,
   getPwaInstallState,
   subscribePwaInstallState,
   triggerBrowserHomeScreenInstall,
@@ -15,8 +14,6 @@ import {
   Zap,
   ShieldCheck,
   PlusSquare,
-  MoreVertical,
-  Share,
 } from 'lucide-react';
 
 const SESSION_DISMISS_KEY = 'bb_pwa_shortcut_dismissed';
@@ -26,7 +23,7 @@ const AndroidAppPopup = () => {
   const showShortcutPrompt = config?.showAndroidDownloadPopup !== false;
   const [isOpen, setIsOpen] = useState(false);
   const [installState, setInstallState] = useState(() => getPwaInstallState());
-  const [installOutcome, setInstallOutcome] = useState('idle'); // 'idle' | 'installing' | 'installed' | 'manual_guide'
+  const [installOutcome, setInstallOutcome] = useState('idle'); // 'idle' | 'installing' | 'installed'
 
   useEffect(() => {
     const unsub = subscribePwaInstallState((next) => {
@@ -34,48 +31,64 @@ const AndroidAppPopup = () => {
       if (next.installed) {
         setInstallOutcome('installed');
       }
+      // As soon as browser makes native prompt ready on mobile web, show popup if enabled and not dismissed
+      if (
+        next.canPrompt &&
+        !next.installed &&
+        showShortcutPrompt &&
+        !isNativeOrStandaloneApp() &&
+        isMobileWebBrowser()
+      ) {
+        try {
+          if (sessionStorage.getItem(SESSION_DISMISS_KEY) !== '1') {
+            setIsOpen(true);
+          }
+        } catch {}
+      }
     });
     return unsub;
-  }, []);
+  }, [showShortcutPrompt]);
 
-  // Auto-show lightweight Web App Shortcut prompt on mobile browsers (never locks browser or downloads APK)
+  // Auto-show only when native beforeinstallprompt is available (or briefly after load on supported browsers)
   useEffect(() => {
-    if (isNativeOrStandaloneApp() || !isMobileWebBrowser()) {
-      setIsOpen(false);
-      return;
-    }
-    if (!showShortcutPrompt) {
+    if (isNativeOrStandaloneApp() || !isMobileWebBrowser() || !showShortcutPrompt) {
       setIsOpen(false);
       return;
     }
     try {
       if (sessionStorage.getItem(SESSION_DISMISS_KEY) === '1') return;
     } catch {}
-    const timer = setTimeout(() => {
-      setIsOpen(true);
-    }, 900);
-    return () => clearTimeout(timer);
+
+    if (getPwaInstallState().canPrompt) {
+      const timer = setTimeout(() => setIsOpen(true), 700);
+      return () => clearTimeout(timer);
+    }
   }, [showShortcutPrompt]);
 
-  // Listen for explicit clicks from Footer / Profile "Download / Add to Home Screen" buttons
+  // Handle explicit button clicks from Footer / Profile when prompt wasn't already handled synchronously
   useEffect(() => {
-    const onOpenManualOrNative = async () => {
+    const onOpenShortcut = async () => {
       if (isNativeOrStandaloneApp()) return;
       const result = await triggerBrowserHomeScreenInstall();
-      if (result.usedNativePrompt && result.outcome === 'accepted') {
+      if (result.outcome === 'accepted') {
         setInstallOutcome('installed');
         setIsOpen(true);
-        return;
-      }
-      if (!result.usedNativePrompt) {
-        setInstallOutcome('manual_guide');
+      } else if (result.outcome === 'opened_chrome' || result.outcome === 'shared') {
+        setIsOpen(false);
       } else {
-        setInstallOutcome('idle');
+        setIsOpen(false);
       }
+    };
+    const onDone = () => {
+      setInstallOutcome('installed');
       setIsOpen(true);
     };
-    window.addEventListener('bb-open-install-shortcut', onOpenManualOrNative);
-    return () => window.removeEventListener('bb-open-install-shortcut', onOpenManualOrNative);
+    window.addEventListener('bb-open-install-shortcut', onOpenShortcut);
+    window.addEventListener('bb-install-shortcut-done', onDone);
+    return () => {
+      window.removeEventListener('bb-open-install-shortcut', onOpenShortcut);
+      window.removeEventListener('bb-install-shortcut-done', onDone);
+    };
   }, []);
 
   const handleClosePopup = () => {
@@ -88,21 +101,20 @@ const AndroidAppPopup = () => {
   const handleAddShortcutClick = async () => {
     setInstallOutcome('installing');
     const result = await triggerBrowserHomeScreenInstall();
-    if (result.usedNativePrompt) {
-      if (result.outcome === 'accepted') {
-        setInstallOutcome('installed');
-      } else {
-        setInstallOutcome('idle');
-      }
+    if (result.outcome === 'accepted') {
+      setInstallOutcome('installed');
       return;
     }
-    // Browser did not expose native beforeinstallprompt (e.g. iOS Safari or already dismissed)
-    setInstallOutcome('manual_guide');
+    if (result.outcome === 'opened_chrome' || result.outcome === 'shared') {
+      setInstallOutcome('idle');
+      setIsOpen(false);
+      return;
+    }
+    setInstallOutcome('idle');
+    handleClosePopup();
   };
 
   if (!isOpen || isNativeOrStandaloneApp()) return null;
-
-  const iosDevice = isIosBrowser();
 
   return (
     <div
@@ -112,7 +124,6 @@ const AndroidAppPopup = () => {
       aria-labelledby="pwa-shortcut-popup-title"
     >
       <div className="bg-white rounded-3xl w-full max-w-md p-5 sm:p-6 shadow-2xl border border-slate-200 relative overflow-hidden">
-        {/* Close Button */}
         <button
           type="button"
           onClick={handleClosePopup}
@@ -122,7 +133,6 @@ const AndroidAppPopup = () => {
           <X className="w-4 h-4" />
         </button>
 
-        {/* Top Header */}
         <div className="flex items-center gap-3.5 pr-8">
           <div className="relative shrink-0">
             <img
@@ -147,12 +157,11 @@ const AndroidAppPopup = () => {
               Add BharatBasket to Home Screen
             </h3>
             <p className="text-[11px] text-slate-500 font-semibold">
-              Browser shortcut • No APK download needed
+              1-tap browser shortcut • No APK download needed
             </p>
           </div>
         </div>
 
-        {/* Highlights */}
         <div className="mt-4 grid grid-cols-2 gap-2 text-[11px] font-bold text-slate-700">
           <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100">
             <Zap className="w-4 h-4 text-amber-500 shrink-0" />
@@ -160,54 +169,22 @@ const AndroidAppPopup = () => {
           </div>
           <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100">
             <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>Zero Storage / Safe</span>
+            <span>Direct Browser Add</span>
           </div>
         </div>
 
-        {/* Action States */}
         <div className="mt-5 space-y-2.5">
           {installOutcome === 'installed' || installState.installed ? (
             <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-300 flex items-start gap-2.5">
               <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
               <div>
                 <p className="text-xs font-black text-emerald-950">
-                  Home Screen Shortcut Added!
+                  Added to Home Screen!
                 </p>
                 <p className="text-[11px] text-emerald-800 font-medium mt-0.5 leading-snug">
-                  Ab aapke phone ki home screen par BharatBasket icon add ho gaya hai — seedhe wahan se open karein.
+                  BharatBasket shortcut aapke phone ki home screen par add ho gaya hai.
                 </p>
               </div>
-            </div>
-          ) : installOutcome === 'manual_guide' ? (
-            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
-              <p className="text-xs font-black text-amber-950">
-                Browser se Home Screen Shortcut kaise add karein:
-              </p>
-              {iosDevice ? (
-                <ol className="text-[11px] text-amber-900 font-semibold space-y-1.5 list-decimal list-inside">
-                  <li className="flex items-center gap-1.5">
-                    <span>1. Neeche browser ke</span>
-                    <Share className="w-3.5 h-3.5 inline text-indigo-600" />
-                    <strong>Share</strong>
-                    <span>button par tap karein</span>
-                  </li>
-                  <li>
-                    2. Neeche scroll karke <strong>&quot;Add to Home Screen&quot;</strong> par tap karein
-                  </li>
-                </ol>
-              ) : (
-                <ol className="text-[11px] text-amber-900 font-semibold space-y-1.5">
-                  <li className="flex items-center gap-1 flex-wrap">
-                    <span>1. Upar browser ke</span>
-                    <MoreVertical className="w-3.5 h-3.5 inline text-slate-700" />
-                    <strong>Menu (3 dots)</strong>
-                    <span>par tap karein</span>
-                  </li>
-                  <li>
-                    2. <strong>&quot;Add to Home screen&quot;</strong> ya <strong>&quot;Install app&quot;</strong> select karke <strong>Add</strong> par tap karein
-                  </li>
-                </ol>
-              )}
             </div>
           ) : (
             <button
@@ -218,11 +195,7 @@ const AndroidAppPopup = () => {
             >
               <PlusSquare className="w-4 h-4 stroke-[2.5]" />
               <span>
-                {installOutcome === 'installing'
-                  ? 'Opening Browser Prompt...'
-                  : installState.canPrompt
-                    ? 'Add to Home Screen'
-                    : 'Install Shortcut / Add to Home Screen'}
+                {installOutcome === 'installing' ? 'Adding Shortcut...' : 'Add to Home Screen'}
               </span>
             </button>
           )}

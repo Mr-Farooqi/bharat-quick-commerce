@@ -20,6 +20,11 @@ function notifyListeners() {
 if (typeof window !== 'undefined' && !window.__bbPwaListenersBound) {
   window.__bbPwaListenersBound = true;
 
+  // Register Service Worker as early as possible so beforeinstallprompt fires quickly
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+  }
+
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
@@ -56,9 +61,10 @@ export function isMobileWebBrowser() {
   return /android|iphone|ipad|ipod|mobile/i.test(ua) || /android|ios/i.test(platform);
 }
 
-export function isIosBrowser() {
+export function isAndroidInAppBrowser() {
   if (typeof navigator === 'undefined') return false;
-  return /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+  const ua = navigator.userAgent || '';
+  return /android/i.test(ua) && /;\s*wv\)|FBAN|FBAV|Instagram|WhatsApp|Telegram|Line\//i.test(ua);
 }
 
 export function getPwaInstallState() {
@@ -73,28 +79,67 @@ export function subscribePwaInstallState(callback) {
   return () => listeners.delete(callback);
 }
 
+/**
+ * Triggers the browser's direct native "Add to Home Screen / Install" dialog.
+ * Keeps `.prompt()` synchronous inside the click gesture so Chrome allows it.
+ */
 export async function triggerBrowserHomeScreenInstall() {
   const promptEvt = deferredInstallPrompt || (typeof window !== 'undefined' && window.__bbDeferredInstallPrompt);
-  if (!promptEvt) {
-    return { usedNativePrompt: false, outcome: 'unavailable' };
-  }
-  try {
-    promptEvt.prompt();
-    const choiceResult = await promptEvt.userChoice;
-    if (choiceResult?.outcome === 'accepted') {
-      deferredInstallPrompt = null;
-      window.__bbDeferredInstallPrompt = null;
-      installedInSession = true;
-      notifyListeners();
-      return { usedNativePrompt: true, outcome: 'accepted' };
+  if (promptEvt) {
+    try {
+      promptEvt.prompt();
+      const choiceResult = await promptEvt.userChoice;
+      if (choiceResult?.outcome === 'accepted') {
+        deferredInstallPrompt = null;
+        window.__bbDeferredInstallPrompt = null;
+        installedInSession = true;
+        notifyListeners();
+        return { usedNativePrompt: true, outcome: 'accepted' };
+      }
+      return { usedNativePrompt: true, outcome: choiceResult?.outcome || 'dismissed' };
+    } catch {
+      // fall through
     }
-    return { usedNativePrompt: true, outcome: choiceResult?.outcome || 'dismissed' };
-  } catch {
-    return { usedNativePrompt: false, outcome: 'error' };
   }
+
+  // If inside Android in-app browser (WhatsApp / Instagram / FB), open directly in Chrome where 1-tap install works
+  if (typeof window !== 'undefined' && isAndroidInAppBrowser()) {
+    try {
+      const target = `${window.location.host}${window.location.pathname}${window.location.search}`;
+      window.location.href = `intent://${target}#Intent;scheme=https;package=com.android.chrome;end`;
+      return { usedNativePrompt: false, outcome: 'opened_chrome' };
+    } catch {
+      // ignore
+    }
+  }
+
+  // If browser doesn't implement beforeinstallprompt (e.g., iOS Safari / Firefox), open native Share sheet directly (no tutorial text)
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({
+        title: 'BharatBasket - 10-Min Grocery Delivery',
+        text: 'BharatBasket',
+        url: window.location.origin,
+      });
+      return { usedNativePrompt: false, outcome: 'shared' };
+    } catch {
+      return { usedNativePrompt: false, outcome: 'dismissed' };
+    }
+  }
+
+  return { usedNativePrompt: false, outcome: 'unavailable' };
 }
 
 export function openInstallShortcutModal() {
+  const promptEvt = deferredInstallPrompt || (typeof window !== 'undefined' && window.__bbDeferredInstallPrompt);
+  if (promptEvt) {
+    triggerBrowserHomeScreenInstall().then((res) => {
+      if (res.outcome === 'accepted' && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('bb-install-shortcut-done'));
+      }
+    });
+    return;
+  }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('bb-open-install-shortcut'));
   }
