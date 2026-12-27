@@ -14,6 +14,7 @@ import BroadcastNotificationListener from './components/BroadcastNotificationLis
 import AndroidAppPopup from './components/AndroidAppPopup';
 import AppUpdatePopup from './components/AppUpdatePopup';
 import Home from './pages/Home';
+import { isNativeOrStandaloneApp, openInstallShortcutModal } from './utils/pwaInstall';
 
 const CartDrawer = lazy(() => import('./components/CartDrawer'));
 const NavStatusModal = lazy(() => import('./components/NavStatusModal'));
@@ -413,6 +414,15 @@ const CustomerAppContent = () => {
                   {link.label}
                 </button>
               ))}
+              {!isNativeOrStandaloneApp() && (
+                <button
+                  type="button"
+                  onClick={openInstallShortcutModal}
+                  className="px-3 py-1.5 rounded-xl bg-[#06371B] hover:bg-[#0D522B] text-[#D9F99D] font-extrabold text-[11px] transition-colors cursor-pointer"
+                >
+                  Add to Home Screen
+                </button>
+              )}
             </div>
           </div>
 

@@ -20,7 +20,8 @@ import {
   Clock,
   Sparkles,
   Home as HomeIcon,
-  Bell
+  Bell,
+  PlusSquare
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import api from '../api';
@@ -31,6 +32,7 @@ import { useCart } from '../context/CartContext';
 import { useConfig } from '../context/ConfigContext';
 import { APP_VERSION_NAME, FALLBACK_APK_URL } from '../config/appVersion';
 import { resolveBottomNavMap, buildNavNoticePayload } from '../utils/navConfig';
+import { isNativeOrStandaloneApp, openInstallShortcutModal } from '../utils/pwaInstall';
 import ReferEarnCard from '../components/ReferEarnCard';
 import AddressFormCard from '../components/AddressFormCard';
 
@@ -670,6 +672,29 @@ const Profile = ({
               </span>
             )}
           </div>
+
+          {!isNativeOrStandaloneApp() && (
+            <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                  <PlusSquare className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-xs sm:text-sm font-extrabold text-slate-900">Home Screen Shortcut</p>
+                  <p className="text-[11px] text-slate-500">
+                    Add BharatBasket icon directly to your phone home screen (No APK)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={openInstallShortcutModal}
+                className="px-3 py-1.5 rounded-xl bg-[#06371B] hover:bg-[#0D522B] text-[#D9F99D] text-[11px] font-extrabold cursor-pointer shrink-0"
+              >
+                Add Shortcut
+              </button>
+            </div>
+          )}
 
           <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 bg-slate-50/50">
             <div className="flex items-center gap-3">

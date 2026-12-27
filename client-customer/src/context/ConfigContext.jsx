@@ -193,7 +193,7 @@ export const DEFAULT_CUSTOMER_CONFIG = {
   referralShareText:
     'Order fresh groceries in 10 mins on BharatBasket! Use my referral code {CODE} & get {REWARD}.',
   showAndroidDownloadPopup: true,
-  enforceApkBrowserLock: true,
+  enforceApkBrowserLock: false,
   maintenanceMode: false,
   maintenanceTitle: 'Quick Maintenance Break',
   maintenanceMessage:
@@ -312,12 +312,8 @@ export const ConfigProvider = ({ children }) => {
       });
 
       const manifestLink = document.querySelector("link[rel='manifest']");
-      if (manifestLink && isCustom) {
-        manifestLink.setAttribute(
-          'href',
-          `${apiBase}/customer/manifest/customer.json?v=${encodeURIComponent(config?.updatedAt || '1')}`
-        );
-      } else if (manifestLink) {
+      // Keep manifest same-origin (/manifest.json) so Chrome PWA Add-to-Home-Screen works cleanly
+      if (manifestLink && manifestLink.getAttribute('href') !== '/manifest.json') {
         manifestLink.setAttribute('href', '/manifest.json');
       }
     } catch {}

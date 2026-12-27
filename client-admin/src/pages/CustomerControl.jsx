@@ -1672,13 +1672,13 @@ const CustomerControl = () => {
                 },
                 {
                   key: 'showAndroidDownloadPopup',
-                  title: 'Android Browser APK Popup',
-                  desc: 'Show "Download App Now" popup on Android browsers.',
+                  title: 'Mobile Home Screen Shortcut Prompt',
+                  desc: 'Show "Add to Home Screen" browser shortcut prompt on mobile browsers (no APK).',
                 },
                 {
                   key: 'enforceApkBrowserLock',
-                  title: 'Block Mobile Browser If APK Installed',
-                  desc: 'Redirect mobile browser to native BharatBasket APK.',
+                  title: 'Legacy Browser Lock (Disabled on Customer Web)',
+                  desc: 'Customer web now stays open on mobile browsers with Add-to-Home-Screen shortcut.',
                 },
               ].map((item) => {
                 const enabled = Boolean(config[item.key]);

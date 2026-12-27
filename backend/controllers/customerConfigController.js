@@ -274,7 +274,7 @@ const DEFAULT_CONFIG = {
   referralShareText:
     'Order fresh groceries in 10 mins on BharatBasket! Use my referral code {CODE} & get {REWARD}.',
   showAndroidDownloadPopup: true,
-  enforceApkBrowserLock: true,
+  enforceApkBrowserLock: false,
   maintenanceMode: false,
   maintenanceTitle: 'Quick Maintenance Break',
   maintenanceMessage:

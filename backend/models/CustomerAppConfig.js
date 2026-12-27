@@ -223,7 +223,7 @@ const CustomerAppConfigSchema = new mongoose.Schema(
 
     // Mobile & Maintenance Controls
     showAndroidDownloadPopup: { type: Boolean, default: true },
-    enforceApkBrowserLock: { type: Boolean, default: true },
+    enforceApkBrowserLock: { type: Boolean, default: false },
     maintenanceMode: { type: Boolean, default: false },
     maintenanceTitle: { type: String, default: 'Quick Maintenance Break' },
     maintenanceMessage: {
